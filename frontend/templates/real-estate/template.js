@@ -125,8 +125,9 @@
       this.onConfigChange = options.onConfigChange || null;
       this.apiSubmitInquiry = options.apiSubmitInquiry || null;
 
+      const initialTabs = this.getSearchTabs();
       this.state = {
-        tab: "all", // all | sale | land | commercial | off-plan
+        tab: initialTabs[0]?.id || "sale", // sale | land | commercial | off-plan (never "both")
         locationQuery: "",
         categoryFilter: "",
         houseTypeFilter: "",
@@ -166,11 +167,12 @@
 
     getSearchTabs() {
       const caps = this.getEnabledCapabilities();
-      const tabs = [{ id: "all", label: "All Properties" }];
+      const tabs = [];
       if (caps.hasSale) tabs.push({ id: "sale", label: "Houses & Apts" });
       if (caps.hasLand) tabs.push({ id: "land", label: "Land & Plots" });
       if (caps.hasCommercial) tabs.push({ id: "commercial", label: "Commercial" });
       if (caps.hasOffPlan) tabs.push({ id: "off-plan", label: "Projects" });
+      if (tabs.length === 0) tabs.push({ id: "sale", label: "Houses & Apts" });
       return tabs;
     }
 
@@ -262,6 +264,9 @@
 
       const caps = this.getEnabledCapabilities();
       const tabs = this.getSearchTabs();
+      if (!tabs.some((t) => t.id === this.state.tab)) {
+        this.state.tab = tabs[0]?.id || "sale";
+      }
       const filtered = this.getFilteredListings();
       const waGeneral = buildWhatsappUrl(
         this.agency.contact.whatsapp || this.agency.contact.phone,
@@ -312,9 +317,8 @@
               </span>
             </a>
 
-            <nav class="re-nav-links" aria-label="Property categories">
+            <nav class="re-nav-links" aria-label="Switch property category">
               ${tabs
-                .filter((t) => t.id !== "all")
                 .map(
                   (t) =>
                     `<button type="button" class="re-nav-btn ${this.state.tab === t.id ? "is-active" : ""}" data-re-tab="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`
@@ -347,7 +351,7 @@
           <div class="re-hero-bg" ${bgStyle}></div>
           <div class="re-hero-overlay"></div>
           <div class="re-container re-hero-content">
-            <span class="re-hero-kicker">🇰🇪 Verified Kenyan Real Estate • Ready Title Deeds</span>
+            <span class="re-hero-kicker">🇰🇪 ${escapeHtml(this.agency.heroBadge || "Verified Kenyan Real Estate • Ready Title Deeds")}</span>
             <h1 class="re-hero-title">${escapeHtml(this.agency.tagline)}</h1>
             <p class="re-hero-sub">${escapeHtml(this.agency.description || "")}</p>
 
@@ -434,14 +438,8 @@
     renderListingsSectionHtml(filtered, caps) {
       const tabs = this.getSearchTabs();
       const isLandTab = this.state.tab === "land";
-      const isHomeTab =
-        this.state.tab === "sale" ||
-        this.state.tab === "commercial" ||
-        this.state.tab === "off-plan";
-      const isAllTab = this.state.tab === "all";
 
       const tabCounts = {
-        all: this.listings.length,
         sale: this.listings.filter((l) => l.category !== "land").length,
         land: this.listings.filter((l) => l.category === "land").length,
         commercial: this.listings.filter((l) => l.category === "commercial").length,
@@ -481,9 +479,7 @@
 
       const relevantAmenitiesSource = isLandTab
         ? this.listings.filter((l) => l.category === "land")
-        : isHomeTab
-          ? this.listings.filter((l) => l.category !== "land")
-          : this.listings;
+        : this.listings.filter((l) => l.category !== "land");
 
       const baseAmenities = isLandTab
         ? ["Water", "School", "Hospital", "Electricity", "Access Road", "Beaconed"]
@@ -501,8 +497,8 @@
           <div class="re-container">
             <div class="re-section-head">
               <div>
-                <h2 class="re-section-title">Featured &amp; Available Properties</h2>
-                <p class="re-section-sub re-tabular">Showing ${filtered.length} verified listing${filtered.length === 1 ? "" : "s"}</p>
+                <h2 class="re-section-title">${isLandTab ? "Land &amp; Titled Plots For Sale" : "Houses &amp; Apartments For Sale"}</h2>
+                <p class="re-section-sub re-tabular">Showing ${filtered.length} verified ${isLandTab ? "plot" : "property"} listing${filtered.length === 1 ? "" : "s"}</p>
               </div>
               <div style="display:flex;align-items:center;gap:0.6rem">
                 <label for="re-sort-select" style="font-size:0.78rem;font-weight:700;color:var(--brand-muted)">Sort:</label>
@@ -534,7 +530,7 @@
               ${
                 isLandTab && caps.hasSale
                   ? `<button type="button" data-re-inline-tab="sale" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Houses &amp; Apts ⇄</button>`
-                  : isHomeTab && caps.hasLand
+                  : !isLandTab && caps.hasLand
                     ? `<button type="button" data-re-inline-tab="land" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Land &amp; Plots ⇄</button>`
                     : ""
               }
@@ -571,44 +567,28 @@
                           .join("")}
                       </select>
                     `
-                    : isHomeTab
-                      ? `
-                        <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
-                          <option value="">All House Styles</option>
-                          ${dynamicHouseTypes
-                            .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
-                            .join("")}
-                        </select>
-                        <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
-                          <option value="">Any Bedrooms</option>
-                          <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
-                          <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
-                          <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
-                          <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
-                          <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
-                        </select>
-                        <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house amenities">
-                          <option value="">Any Amenity (Water, Schools...)</option>
-                          ${dynamicAmenities
-                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
-                            .join("")}
-                        </select>
-                      `
-                      : `
-                        <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by amenities">
-                          <option value="">Any Amenity (Water, Schools...)</option>
-                          ${dynamicAmenities
-                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
-                            .join("")}
-                        </select>
-                        <span style="font-size:0.78rem;color:var(--brand-muted);font-weight:600">
-                          Select
-                          ${caps.hasSale ? `<button type="button" data-re-inline-tab="sale" style="background:none;border:0;padding:0;color:var(--brand-primary);font-weight:800;cursor:pointer;text-decoration:underline">Houses &amp; Apts</button>` : ""}
-                          ${caps.hasSale && caps.hasLand ? " or " : ""}
-                          ${caps.hasLand ? `<button type="button" data-re-inline-tab="land" style="background:none;border:0;padding:0;color:var(--brand-primary);font-weight:800;cursor:pointer;text-decoration:underline">Land &amp; Plots</button>` : ""}
-                          above for dedicated filters
-                        </span>
-                      `
+                    : `
+                      <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
+                        <option value="">All House Styles</option>
+                        ${dynamicHouseTypes
+                          .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
+                          .join("")}
+                      </select>
+                      <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
+                        <option value="">Any Bedrooms</option>
+                        <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
+                        <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
+                        <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
+                        <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
+                        <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
+                      </select>
+                      <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house amenities">
+                        <option value="">Any Amenity (Water, Schools...)</option>
+                        ${dynamicAmenities
+                          .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                          .join("")}
+                      </select>
+                    `
                 }
               </div>
               <button type="button" id="re-reset-filters-btn" class="re-btn-secondary" style="padding:0.42rem 0.8rem;font-size:0.78rem">Reset Filters</button>
@@ -1364,7 +1344,6 @@
       });
 
       const resetAll = () => {
-        this.state.tab = "all";
         this.state.locationQuery = "";
         this.state.categoryFilter = "";
         this.state.houseTypeFilter = "";

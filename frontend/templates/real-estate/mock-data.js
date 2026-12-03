@@ -704,6 +704,9 @@
       id: tenant?.id || "store",
       name: tenant?.name || "Real Estate Agency",
       subdomain: tenant?.subdomain || "",
+      heroBadge:
+        String(settings.heroBadge || "").trim() ||
+        "Verified Kenyan Real Estate • Ready Title Deeds",
       tagline:
         settings.tagline ||
         "Verified Properties, Ready Title Deeds & Guided Site Visits Across Kenya",

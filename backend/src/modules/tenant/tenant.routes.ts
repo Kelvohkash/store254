@@ -188,6 +188,7 @@ export const updateStoreProfileSchema = z.object({
     .object({
       logoUrl: optionalMediaPath,
       bannerUrl: optionalMediaPath,
+      heroBadge: z.string().max(120).optional(),
       tagline: z.string().max(160).optional(),
       description: z.string().max(1000).optional(),
       contactEmail: z.union([z.string().email(), z.literal("")]).optional(),

@@ -785,6 +785,8 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reTplJs, /id="re-mode-switcher"/);
   assert.match(reTplJs, /Switch to Houses &amp; Apts/);
   assert.match(reTplJs, /Switch to Land &amp; Plots/);
+  assert.doesNotMatch(reTplJs, /label:\s*"All Properties"/);
+  assert.match(reTplJs, /this\.agency\.heroBadge/);
 
   const [
     reAdminStandaloneHtml,
@@ -810,6 +812,10 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reAdminStandaloneHtml, /id="re-prop-house-type"/);
   assert.match(reAdminStandaloneHtml, /id="re-prop-acres"/);
   assert.match(reAdminStandaloneHtml, /id="re-prop-custom-amenity"/);
+  assert.match(reAdminStandaloneHtml, /id="re-hero-badge-input"/);
+  assert.match(reAdminStandaloneHtml, /id="re-hero-tagline-input"/);
+  assert.match(reAdminStandaloneHtml, /id="re-hero-desc-input"/);
+  assert.match(reAdminStandaloneJs, /saveHeroCopy/);
 
   // Completely independent Admin shells with M-Pesa / Payments & Settings removed entirely
   for (const [label, html] of [

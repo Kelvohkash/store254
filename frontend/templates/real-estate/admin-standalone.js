@@ -750,12 +750,50 @@
         "--re-admin-primary",
         STATE.tenant.settings?.primaryColor || "#16805a"
       );
+      const s = STATE.tenant.settings || {};
+      const badgeIn = document.getElementById("re-hero-badge-input");
+      const tagIn = document.getElementById("re-hero-tagline-input");
+      const descIn = document.getElementById("re-hero-desc-input");
+      if (badgeIn) badgeIn.value = s.heroBadge || "";
+      if (tagIn) tagIn.value = s.tagline || "";
+      if (descIn) descIn.value = s.description || "";
     }
 
     await loadProducts();
     renderAutoCategoriesPanel();
     if (global.lucide?.createIcons) global.lucide.createIcons();
   }
+
+  global.saveHeroCopy = async () => {
+    const heroBadge = (document.getElementById("re-hero-badge-input")?.value || "").trim();
+    const tagline = (document.getElementById("re-hero-tagline-input")?.value || "").trim();
+    const description = (document.getElementById("re-hero-desc-input")?.value || "").trim();
+    const btn = document.getElementById("re-save-hero-btn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+    }
+    const res = await apiFetch("/store", {
+      method: "PATCH",
+      body: JSON.stringify({
+        settings: {
+          heroBadge,
+          tagline,
+          description,
+        },
+      }),
+    });
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Save Hero Copy";
+    }
+    if (res.ok) {
+      STATE.tenant = res.data?.data || STATE.tenant;
+      showToast("Hero headline & description saved!");
+    } else {
+      showToast(apiErrorMessage(res, "Could not update Hero copy."), true);
+    }
+  };
 
   async function handleLogout(msg = "") {
     STATE.token = null;
