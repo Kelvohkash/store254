@@ -319,7 +319,137 @@ async function loadSettings() {
   }
   updateAdminPinUi();
   window.refreshAdminLocationMap();
+  hydrateAdminRealEstateSetup(currentStoreDesign);
 }
+
+function hydrateAdminRealEstateSetup(storeDesign) {
+  const card = document.getElementById("settings-real-estate-card");
+  if (!card) return;
+  const isRealEstate =
+    storeDesign?.businessType === "REAL_ESTATE" ||
+    storeDesign?.settings?.templateId === "real-estate";
+  card.classList.toggle("hidden", !isRealEstate);
+  if (!isRealEstate) return;
+
+  const cfg = storeDesign?.settings?.templateConfig || {};
+  const propTypes = new Set(Array.isArray(cfg.propertyTypes) ? cfg.propertyTypes : ["houses", "apartments", "land"]);
+  const txTypes = new Set(Array.isArray(cfg.transactionTypes) ? cfg.transactionTypes : ["sale", "rent", "installment"]);
+
+  document.querySelectorAll('input[name="admin-re-prop-type"]').forEach((cb) => {
+    cb.checked = propTypes.has(cb.value);
+  });
+  document.querySelectorAll('input[name="admin-re-tx-type"]').forEach((cb) => {
+    cb.checked = txTypes.has(cb.value);
+  });
+  const setNum = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val !== undefined) el.value = String(val);
+  };
+  setNum("admin-re-years", cfg.agencyStats?.yearsExperience ?? 5);
+  setNum("admin-re-sold", cfg.agencyStats?.propertiesSold ?? 120);
+  setNum("admin-re-clients", cfg.agencyStats?.happyClients ?? 350);
+
+  const titlesEl = document.getElementById("admin-re-titles");
+  if (titlesEl) titlesEl.checked = cfg.trustSignals?.readyTitleDeeds !== false;
+  const visitsEl = document.getElementById("admin-re-visits");
+  if (visitsEl) visitsEl.checked = cfg.trustSignals?.freeSiteVisits !== false;
+
+  void loadAdminInquiries();
+}
+
+async function saveRealEstateTune(event) {
+  event.preventDefault();
+  const propertyTypes = [...document.querySelectorAll('input[name="admin-re-prop-type"]:checked')].map((el) => el.value);
+  const transactionTypes = [...document.querySelectorAll('input[name="admin-re-tx-type"]:checked')].map((el) => el.value);
+  if (!propertyTypes.length || !transactionTypes.length) {
+    setAdminInlineFeedback("admin-re-tune-status", "Select at least one property type and one transaction type.", true);
+    return;
+  }
+  const payload = {
+    propertyTypes,
+    transactionTypes,
+    trustSignals: {
+      readyTitleDeeds: Boolean(document.getElementById("admin-re-titles")?.checked),
+      verifiedProperties: true,
+      freeSiteVisits: Boolean(document.getElementById("admin-re-visits")?.checked),
+      flexibleInstallments: transactionTypes.includes("installment"),
+      ardhisasaVerified: Boolean(document.getElementById("admin-re-titles")?.checked),
+    },
+    agencyStats: {
+      yearsExperience: Math.max(0, parseInt(document.getElementById("admin-re-years")?.value || "5", 10) || 0),
+      propertiesSold: Math.max(0, parseInt(document.getElementById("admin-re-sold")?.value || "0", 10) || 0),
+      happyClients: Math.max(0, parseInt(document.getElementById("admin-re-clients")?.value || "0", 10) || 0),
+    },
+  };
+  const res = await apiFetch("/store/settings/real-estate-tune", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (res.ok && res.data?.success) {
+    const info = res.data.data || {};
+    setAdminInlineFeedback(
+      "admin-re-tune-status",
+      `Backend tuned! ${info.categoriesProvisioned || 0} new categories and ${info.attributesProvisioned || 0} new filters added.`
+    );
+    if (typeof tenantInfo === "object" && tenantInfo !== null) {
+      tenantInfo.settings = { ...(tenantInfo.settings || {}), templateConfig: info.templateConfig || payload };
+    }
+    if (window.Store254RealEstateAdmin?.init) {
+      await window.Store254RealEstateAdmin.init(tenantInfo || currentStoreDesign);
+    }
+    showToast("Real estate backend tuned!");
+  } else {
+    setAdminInlineFeedback("admin-re-tune-status", apiErrorMessage(res, "Could not tune real estate backend."), true);
+  }
+}
+
+async function loadAdminInquiries() {
+  const container = document.getElementById("admin-re-inquiries-list");
+  if (!container) return;
+  const res = await apiFetch("/store/inquiries");
+  if (!res.ok) return;
+  const rows = Array.isArray(res.data?.data) ? res.data.data : [];
+  if (!rows.length) {
+    container.innerHTML = '<p class="text-slate-400">No site visits or buyer leads recorded yet.</p>';
+    return;
+  }
+  container.innerHTML = rows
+    .slice(0, 20)
+    .map(
+      (inq) => `
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <strong class="text-slate-900">${escapeDesignHtml(inq.customerName)}</strong>
+          <span class="text-slate-500">· ${escapeDesignHtml(inq.customerPhone)}</span>
+          <span class="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">${escapeDesignHtml(inq.inquiryType)}</span>
+          <div class="text-[11px] text-slate-600 mt-0.5">
+            ${inq.itemTitle ? `${escapeDesignHtml(inq.itemTitle)} · ` : ""}
+            ${inq.preferredDate ? `Date: ${escapeDesignHtml(inq.preferredDate)} ${escapeDesignHtml(inq.preferredTime || "")}` : ""}
+            ${inq.preferredLocation ? `Location: ${escapeDesignHtml(inq.preferredLocation)}` : ""}
+            ${inq.budgetKes ? ` · Budget: KES ${Number(inq.budgetKes).toLocaleString()}` : ""}
+          </div>
+        </div>
+        <select onchange="updateAdminInquiryStatus(${JSON.stringify(inq.id)}, this.value)" class="input text-xs py-1 w-auto">
+          ${["NEW", "CONTACTED", "SCHEDULED", "COMPLETED", "CLOSED"]
+            .map((st) => `<option value="${st}" ${inq.status === st ? "selected" : ""}>${st}</option>`)
+            .join("")}
+        </select>
+      </div>`
+    )
+    .join("");
+}
+
+async function updateAdminInquiryStatus(inquiryId, status) {
+  const res = await apiFetch(`/store/inquiries/${encodeURIComponent(inquiryId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+  if (res.ok) showToast("Inquiry status updated.");
+}
+
+window.saveRealEstateTune = saveRealEstateTune;
+window.loadAdminInquiries = loadAdminInquiries;
+window.updateAdminInquiryStatus = updateAdminInquiryStatus;
 
 async function saveStoreSettings(event) {
   event.preventDefault();
@@ -378,6 +508,12 @@ async function saveStoreSettings(event) {
     const sideName = document.getElementById("sidebar-store-name");
     if (sideName) sideName.textContent = name;
     if (status) status.textContent = "Your store profile and accent colour are live.";
+    if (
+      document.documentElement.getAttribute("data-admin-workspace") === "real-estate" &&
+      window.Store254RealEstateAdmin?.init
+    ) {
+      await window.Store254RealEstateAdmin.init(currentStoreDesign);
+    }
     showToast("Store settings saved!");
   } else {
     if (status) status.textContent = "We could not save those settings. Try again.";

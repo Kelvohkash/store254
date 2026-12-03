@@ -1,3 +1,101 @@
+function ensureStylesheetLoaded(href, id) {
+  if (document.getElementById(id)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const link = document.createElement("link");
+    link.id = id;
+    link.rel = "stylesheet";
+    link.href = href;
+    link.onload = resolve;
+    link.onerror = resolve;
+    document.head.appendChild(link);
+  });
+}
+
+function ensureScriptLoaded(src) {
+  if (document.querySelector(`script[data-template-src="${src}"]`)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.templateSrc = src;
+    script.onload = resolve;
+    script.onerror = resolve;
+    document.body.appendChild(script);
+  });
+}
+
+async function mountRealEstateTemplateIfActive(tenant) {
+  const tplMeta = window.Store254Templates?.resolveForTenant?.(tenant);
+  const isRealEstate =
+    tplMeta?.id === "real-estate" ||
+    tenant?.businessType === "REAL_ESTATE" ||
+    tenant?.settings?.templateId === "real-estate";
+
+  const mountEl = document.getElementById("real-estate-template-mount");
+  if (!isRealEstate || !mountEl) {
+    mountEl?.classList.add("hidden");
+    return false;
+  }
+
+  await ensureStylesheetLoaded("/templates/real-estate/styles.css?v=20261202", "re-template-styles");
+  await ensureScriptLoaded("/templates/real-estate/theme-palette.js?v=20261202");
+  await ensureScriptLoaded("/templates/real-estate/mock-data.js?v=20261202");
+  await ensureScriptLoaded("/templates/real-estate/template.js?v=20261202");
+
+  if (!window.Store254RealEstateData || !window.Store254RealEstateApp) {
+    return false;
+  }
+
+  // Hide generic e-commerce storefront shell so the Real Estate template owns the canvas cleanly
+  document.documentElement.setAttribute("data-active-template", "real-estate");
+  document.getElementById("site-header")?.classList.add("hidden");
+  document.getElementById("store-info-banner")?.classList.add("hidden");
+  document.getElementById("storefront-view")?.classList.add("hidden");
+  document.getElementById("whatsapp-quick-contact")?.classList.add("hidden");
+  document.querySelector(".mobile-bottom-nav")?.classList.add("hidden");
+  document.getElementById("site-footer")?.classList.add("hidden");
+  document.getElementById("cart-drawer")?.classList.add("hidden");
+  document.getElementById("orders-drawer")?.classList.add("hidden");
+
+  const agency = window.Store254RealEstateData.buildAgencyConfigFromTenant(tenant);
+  const listings = window.Store254RealEstateData.mapStoreItemsToListings(
+    state.items || [],
+    state.categories || [],
+    agency
+  );
+
+  mountEl.classList.remove("hidden");
+  const app = new window.Store254RealEstateApp({
+    mountEl,
+    agency,
+    listings,
+    isPreview: false,
+    apiSubmitInquiry: async (payload) => {
+      const res = await apiFetch("/api/store/inquiries", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (res.ok && res.data?.success) {
+        return { ok: true, message: res.data.message || "Request sent! Our team will contact you shortly." };
+      }
+      return {
+        ok: false,
+        message: res.data?.error?.message || "Could not submit your request. Please try again or call us directly.",
+      };
+    },
+  });
+  app.render();
+  window.activeRealEstateStorefrontApp = app;
+
+  if (state.initialItemSlug) {
+    const targetSlug = state.initialItemSlug;
+    state.initialItemSlug = "";
+    app.openPropertyDetail(targetSlug);
+  }
+  return true;
+}
+
 // Store / Tenant Loading
 async function loadStoreProfile() {
   const storeInfoBanner = document.getElementById("store-info-banner");
@@ -69,29 +167,43 @@ async function loadStoreProfile() {
   }
   // Show Store Admin button on store subdomains, NEVER show Super Admin
   document.getElementById("store-admin-footer-btn")?.classList.remove("hidden");
-  if (typeof renderSkeletonCards === "function" && !document.getElementById("items-grid")?.children.length) {
-    renderSkeletonCards();
-  }
   const [res] = await Promise.all([
     apiFetch("/api/store", { cache: "no-store" }),
     loadCategories(),
-    loadDynamicFilters(),
     loadItems(),
   ]);
   if (res.ok && res.data.success) {
     state.activeTenant = res.data.data;
-    await applyStorefrontSettings(state.activeTenant.settings);
-    await loadCategories();
-    renderStoreBanner();
-    document.getElementById("storefront-loading-screen")?.classList.add("hidden");
-    document.documentElement.removeAttribute("data-storefront-pending");
-    document.getElementById("storefront-view")?.classList.remove("hidden");
-    syncStorefrontStickyOffset();
+    const tplMeta = window.Store254Templates?.resolveForTenant?.(state.activeTenant);
+    const usesSpecializedTemplate = Boolean(
+      tplMeta?.id === "real-estate" ||
+      state.activeTenant?.businessType === "REAL_ESTATE" ||
+      state.activeTenant?.settings?.templateId === "real-estate"
+    );
+
+    if (usesSpecializedTemplate) {
+      document.documentElement.setAttribute("data-active-template", "real-estate");
+      await mountRealEstateTemplateIfActive(state.activeTenant);
+      document.getElementById("storefront-loading-screen")?.classList.add("hidden");
+      document.documentElement.removeAttribute("data-storefront-pending");
+    } else {
+      document.documentElement.removeAttribute("data-active-template");
+      await Promise.all([
+        applyStorefrontSettings(state.activeTenant.settings),
+        loadDynamicFilters(),
+      ]);
+      await loadCategories();
+      renderStoreBanner();
+      document.getElementById("storefront-loading-screen")?.classList.add("hidden");
+      document.documentElement.removeAttribute("data-storefront-pending");
+      document.getElementById("storefront-view")?.classList.remove("hidden");
+      syncStorefrontStickyOffset();
+    }
     updateWishlistButton();
     if (typeof hydrateStorefrontCustomerSession === "function") {
       await hydrateStorefrontCustomerSession();
     }
-    if (state.initialItemSlug && typeof viewItemDetails === "function") {
+    if (!usesSpecializedTemplate && state.initialItemSlug && typeof viewItemDetails === "function") {
       const targetSlug = state.initialItemSlug;
       state.initialItemSlug = "";
       let matchedItem = (state.items || []).find((i) => i.slug === targetSlug);

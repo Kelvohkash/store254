@@ -168,6 +168,12 @@ function filterProducts() {
 
 function renderProductsTable(products) {
   currentFilteredProducts = products || [];
+  if (
+    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    window.Store254RealEstateAdmin?.renderPropertiesTableOverride?.(currentFilteredProducts)
+  ) {
+    return;
+  }
   updateProductCountBadge(currentFilteredProducts.length);
   const tbody = document.getElementById('products-table-body');
   if (!tbody) return;
@@ -297,6 +303,58 @@ window.setProductsPage = function(page) {
   if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 
+function syncRealEstateItemFields(reMeta = null) {
+  const section = document.getElementById('product-real-estate-section');
+  if (!section) return;
+  const storeInfo = typeof getAdminStoreInfo === 'function' ? getAdminStoreInfo() : (typeof tenantInfo !== 'undefined' ? tenantInfo : null);
+  const isRealEstate = storeInfo?.businessType === 'REAL_ESTATE' || storeInfo?.settings?.templateId === 'real-estate';
+  section.classList.toggle('hidden', !isRealEstate);
+  if (!isRealEstate) return;
+  const meta = reMeta || {};
+  const setV = (elId, val) => {
+    const el = document.getElementById(elId);
+    if (el) el.value = val ?? '';
+  };
+  setV('re-item-tx-type', meta.transactionType || 'sale');
+  setV('re-item-category', meta.category || 'house');
+  setV('re-item-status', meta.status || 'available');
+  setV('re-item-landmark', meta.landmarkDistance || '');
+  setV('re-item-video', meta.videoUrl || '');
+  setV('re-item-deposit-pct', meta.installmentPlan?.depositPercent ?? '');
+  setV('re-item-months', meta.installmentPlan?.months ?? '');
+  setV('re-item-rent-deposit', meta.deposit ?? '');
+  setV('re-item-service-charge', meta.serviceCharge ?? '');
+}
+
+function collectRealEstateItemMetadata() {
+  const section = document.getElementById('product-real-estate-section');
+  if (!section || section.classList.contains('hidden')) return null;
+  const txType = document.getElementById('re-item-tx-type')?.value || 'sale';
+  const category = document.getElementById('re-item-category')?.value || 'house';
+  const status = document.getElementById('re-item-status')?.value || 'available';
+  const landmarkDistance = (document.getElementById('re-item-landmark')?.value || '').trim();
+  const videoUrl = (document.getElementById('re-item-video')?.value || '').trim();
+  const depPct = parseInt(document.getElementById('re-item-deposit-pct')?.value || '', 10);
+  const months = parseInt(document.getElementById('re-item-months')?.value || '', 10);
+  const rentDep = parseInt(document.getElementById('re-item-rent-deposit')?.value || '', 10);
+  const serviceCharge = parseInt(document.getElementById('re-item-service-charge')?.value || '', 10);
+
+  const out = {
+    transactionType: txType,
+    category,
+    status,
+    period: txType === 'rent' || txType === 'lease' ? 'month' : 'once',
+  };
+  if (landmarkDistance) out.landmarkDistance = landmarkDistance;
+  if (videoUrl) out.videoUrl = videoUrl;
+  if (Number.isFinite(depPct) && depPct > 0 && Number.isFinite(months) && months > 0) {
+    out.installmentPlan = { depositPercent: depPct, months };
+  }
+  if (Number.isFinite(rentDep) && rentDep >= 0) out.deposit = rentDep;
+  if (Number.isFinite(serviceCharge) && serviceCharge >= 0) out.serviceCharge = serviceCharge;
+  return out;
+}
+
 function openAddProductModal() {
   productAttributeDraft = {};
   const isStorePortfolio = typeof isStorePortfolioModeEnabled === 'function'
@@ -339,6 +397,13 @@ function openAddProductModal() {
   if (typeof renderVariantRows === 'function') renderVariantRows([]);
   document.getElementById('product-category').value = '';
   loadProductAttributeFields('');
+  syncRealEstateItemFields(null);
+  if (
+    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    window.Store254RealEstateAdmin?.syncPropertyModalUI
+  ) {
+    window.Store254RealEstateAdmin.syncPropertyModalUI(false);
+  }
   document.getElementById('product-modal-error').classList.add('hidden');
   document.getElementById('product-modal').classList.remove('hidden');
   if (typeof handleItemArtworkPreviewInput === 'function') handleItemArtworkPreviewInput();
@@ -392,6 +457,13 @@ async function openEditProductModal(id) {
   document.getElementById('product-category').value = p.categoryId || '';
   productAttributeDraft = { ...(p.attributes || {}) };
   await loadProductAttributeFields(p.categoryId || '', p.attributes || {});
+  syncRealEstateItemFields(p.metadata?.realEstate || null);
+  if (
+    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    window.Store254RealEstateAdmin?.syncPropertyModalUI
+  ) {
+    window.Store254RealEstateAdmin.syncPropertyModalUI(true);
+  }
   document.getElementById('product-modal-error').classList.add('hidden');
   document.getElementById('product-modal').classList.remove('hidden');
   if (explicitArtwork && typeof selectManualItemArtwork === 'function') {
@@ -460,6 +532,10 @@ async function handleSaveProduct(e) {
       duration: document.getElementById('service-duration-label')?.value?.trim() || '',
     };
   }
+  const realEstateMeta = collectRealEstateItemMetadata();
+  if (realEstateMeta) {
+    metadata.realEstate = realEstateMeta;
+  }
 
   btn.disabled = true;
   btn.innerHTML = 'Saving...';
@@ -498,6 +574,12 @@ async function handleSaveProduct(e) {
   closeModal('product-modal');
   showToast(id ? `${isService ? 'Service' : 'Product'} updated!` : `${isService ? 'Service' : 'Product'} added!`);
   await loadProducts();
+  if (
+    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    window.Store254RealEstateAdmin?.refreshDashboard
+  ) {
+    await window.Store254RealEstateAdmin.refreshDashboard();
+  }
 }
 
 async function deleteProduct(id, title) {

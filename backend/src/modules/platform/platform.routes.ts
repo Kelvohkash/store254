@@ -19,6 +19,12 @@ import { AppError } from "../../security/error-handler";
 import { rateLimiter } from "../../security/rate-limiter";
 import { SECURITY_LIMITS } from "../../config/constants";
 import { businessTypeSchema } from "../../config/business-types";
+import {
+  normalizeRealEstateTemplateConfig,
+  realEstateTemplateConfigSchema,
+  resolveTemplateIdForBusinessType,
+  tuneTemplateBackendForTenant,
+} from "../../templates";
 import { EmailService } from "../../services/email.service";
 import { locationsRouter } from "./locations.routes";
 import { searchRouter } from "./search.routes";
@@ -76,6 +82,8 @@ const PUBLIC_TENANT_SETTINGS_KEYS = new Set([
   "productCardStyle",
   "portfolioMode",
   "exactLocation",
+  "templateId",
+  "templateConfig",
 ]);
 
 /**
@@ -193,6 +201,9 @@ const registerStoreSchema = z
     subdomain: z.string().min(2).max(32),
     businessType: businessTypeSchema.default("GENERAL"),
     portfolioMode: z.boolean().optional(),
+    primaryColor: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/).optional(),
+    templateId: z.enum(["real-estate"]).optional(),
+    templateConfig: realEstateTemplateConfigSchema.optional(),
     currency: z.string().length(3).default("KES"),
     ownerEmail: z.string().email("Valid email address required").optional(),
     ownerPassword: z
@@ -450,6 +461,19 @@ platformRouter.post(
     const userId = generateUUID();
     const hashedPassword = await hashPassword(body.ownerPassword);
     const isPortfolioMode = body.businessType === "PORTFOLIO" || body.portfolioMode === true;
+    const resolvedTemplateId = resolveTemplateIdForBusinessType(
+      body.businessType,
+      body.templateId
+    );
+    const resolvedTemplateConfig =
+      resolvedTemplateId === "real-estate"
+        ? normalizeRealEstateTemplateConfig(body.templateConfig)
+        : undefined;
+    const resolvedPrimaryColor = body.primaryColor
+      ? body.primaryColor.toLowerCase()
+      : resolvedTemplateId === "real-estate"
+        ? "#16805a"
+        : "#2563eb";
 
     // 1. Create Tenant with status = PENDING (Admin approval required)
     await db.insert(tenants).values({
@@ -465,9 +489,15 @@ platformRouter.post(
       locationLabel: resolvedLocation.locationLabel,
       settings: {
         theme: "default",
-        primaryColor: "#2563eb",
+        primaryColor: resolvedPrimaryColor,
         contactEmail: verifiedOwnerEmail,
         contactPhone: body.ownerPhone,
+        ...(resolvedTemplateId
+          ? {
+              templateId: resolvedTemplateId,
+              templateConfig: resolvedTemplateConfig,
+            }
+          : {}),
         ...(isPortfolioMode
           ? {
               portfolioMode: true,
@@ -514,6 +544,17 @@ platformRouter.post(
       tokenVersion: 0,
     });
 
+    // 2b. Tune backend categories and filterable attributes to the selected business template
+    let templateTuneSummary = null;
+    if (resolvedTemplateId) {
+      templateTuneSummary = await tuneTemplateBackendForTenant(
+        db,
+        tenantId,
+        resolvedTemplateId,
+        resolvedTemplateConfig
+      );
+    }
+
     const primaryDomain = c.env?.PRIMARY_DOMAIN || "store254.co.ke";
     const storeUrl = `https://${sanitizedSub}.${primaryDomain}`;
 
@@ -543,6 +584,14 @@ platformRouter.post(
             subdomain: sanitizedSub,
             businessType: body.businessType,
             portfolioMode: isPortfolioMode,
+            templateId: resolvedTemplateId,
+            templateConfig: resolvedTemplateConfig,
+            templateTuning: templateTuneSummary
+              ? {
+                  categoriesProvisioned: templateTuneSummary.categoriesProvisioned,
+                  attributesProvisioned: templateTuneSummary.attributesProvisioned,
+                }
+              : null,
             storeUrl,
             status: "PENDING",
             currency: body.currency.toUpperCase(),

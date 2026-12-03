@@ -33,6 +33,7 @@ import { paymentSettingsRouter } from "./modules/payments/settings.routes";
 import { mpesaRouter } from "./modules/payments/mpesa.routes";
 import { isSafeMediaSegment, tenantSettingsRouter } from "./modules/tenant/tenant.routes";
 import { tenantBillingRouter } from "./modules/tenant/billing.routes";
+import { inquiriesRouter } from "./modules/tenant/inquiries.routes";
 import { seoPlatformRouter, seoTenantRouter } from "./modules/seo/seo.routes";
 
 const app = new Hono<AppEnv>();
@@ -240,6 +241,7 @@ tenantScope.get("/store", async (c) => {
 // Store Profile & Custom Domain Management (Owners/Admins)
 tenantScope.route("/seo", seoTenantRouter);
 tenantScope.route("/store/settings", tenantSettingsRouter);
+tenantScope.route("/store/inquiries", inquiriesRouter);
 tenantScope.route("/billing", tenantBillingRouter);
 
 // Tenant Sub-routes

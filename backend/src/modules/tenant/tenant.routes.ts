@@ -12,6 +12,11 @@ import { authMiddleware, requireRole, requirePermission } from "../../middleware
 import { AppError } from "../../security/error-handler";
 import { generateSecureToken, generateUUID } from "../../security/crypto";
 import { businessTypeSchema } from "../../config/business-types";
+import {
+  normalizeRealEstateTemplateConfig,
+  realEstateTemplateConfigSchema,
+  tuneRealEstateBackend,
+} from "../../templates";
 import { detectImageMimeFromBytes } from "../../lib/media-validation";
 import { rateLimiter } from "../../security/rate-limiter";
 import { DEFAULT_PRIMARY_DOMAIN } from "../../config/constants";
@@ -214,6 +219,8 @@ export const updateStoreProfileSchema = z.object({
       headerVariant: z.enum(["compact-search-first", "centered-brand", "minimal-nav"]).optional(),
       productCardStyle: z.enum(["grid-card", "service-card"]).optional(),
       portfolioMode: z.boolean().optional(),
+      templateId: z.enum(["real-estate"]).optional(),
+      templateConfig: realEstateTemplateConfigSchema.optional(),
       exactLocation: z
         .object({
           lat: z.number().min(-90).max(90),
@@ -387,6 +394,59 @@ tenantSettingsRouter.patch(
       success: true,
       message: "Store profile and branding updated successfully.",
       data: updated,
+    });
+  }
+);
+
+// Tune Real Estate Backend (Categories, Filter Attributes & Store Config) from Merchant Setup
+tenantSettingsRouter.post(
+  "/real-estate-tune",
+  authMiddleware(true),
+  requirePermission("manage_settings", "manage_categories"),
+  zValidator("json", realEstateTemplateConfigSchema),
+  async (c) => {
+    const tenant = c.get("tenant")!;
+    const rawConfig = c.req.valid("json");
+    if (!c.env?.DB) throw new AppError("Database not ready", 500);
+    const db = createDb(c.env.DB);
+
+    const normalizedConfig = normalizeRealEstateTemplateConfig(rawConfig);
+    const tuneSummary = await tuneRealEstateBackend(db, tenant.id, normalizedConfig);
+
+    const [latestTenant] = await db
+      .select({ settings: tenants.settings })
+      .from(tenants)
+      .where(eq(tenants.id, tenant.id))
+      .limit(1);
+
+    const currentSettings = ((latestTenant?.settings as Record<string, unknown>) ||
+      (tenant.settings as Record<string, unknown>) ||
+      {});
+
+    const nextSettings: Record<string, unknown> = {
+      ...currentSettings,
+      templateId: "real-estate",
+      templateConfig: normalizedConfig,
+    };
+
+    await db
+      .update(tenants)
+      .set({
+        businessType: tenant.businessType === "REAL_ESTATE" ? tenant.businessType : "REAL_ESTATE",
+        settings: nextSettings,
+        updatedAt: new Date(),
+      })
+      .where(eq(tenants.id, tenant.id));
+
+    return c.json({
+      success: true,
+      message: "Real estate categories, filters, and storefront configuration updated.",
+      data: {
+        templateId: "real-estate",
+        templateConfig: normalizedConfig,
+        categoriesProvisioned: tuneSummary.categoriesProvisioned,
+        attributesProvisioned: tuneSummary.attributesProvisioned,
+      },
     });
   }
 );

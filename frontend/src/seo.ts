@@ -1070,6 +1070,29 @@ function buildItemSchemaNode(
           },
         };
 
+  if (tenant.businessType === "REAL_ESTATE" || tenant.settings?.templateId === "real-estate") {
+    const attrs = (item.attributes || {}) as Record<string, unknown>;
+    const listingSchema: Record<string, unknown> = {
+      "@type": "RealEstateListing",
+      "@id": `${itemUrl}#listing`,
+      name: item.title,
+      description: cleanDescription,
+      url: itemUrl,
+      image: images,
+      offers: offer,
+      ...(attrs.location
+        ? {
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: String(attrs.location),
+              addressCountry: "KE",
+            },
+          }
+        : {}),
+    };
+    return listingSchema;
+  }
+
   if (item.itemType === "SERVICE") {
     const serviceSchema: Record<string, unknown> = {
       "@type": "Service",

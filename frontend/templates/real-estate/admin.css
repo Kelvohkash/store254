@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Store254 Real Estate Agency Admin Template
+   Activated when html[data-admin-workspace="real-estate"] is present
+   ========================================================================== */
+
+html[data-admin-workspace="real-estate"] {
+  --re-admin-primary: #16805a;
+}
+
+/* Hide retail/e-commerce only clutter inside the Property Editor modal */
+html[data-admin-workspace="real-estate"] #product-inventory-section,
+html[data-admin-workspace="real-estate"] #product-artwork-section,
+html[data-admin-workspace="real-estate"] #service-setup-section,
+html[data-admin-workspace="real-estate"] #digital-setup-section {
+  display: none !important;
+}
+
+html[data-admin-workspace="real-estate"] #product-modal form > .border-indigo-200 {
+  display: none !important;
+}
+
+html[data-admin-workspace="real-estate"] #product-type-wrap {
+  display: none !important;
+}
+
+html[data-admin-workspace="real-estate"] .sidebar-link.active {
+  background: color-mix(in srgb, var(--re-admin-primary) 12%, #ffffff);
+  color: var(--re-admin-primary);
+}
+
+html[data-admin-workspace="real-estate"] .btn-primary {
+  background-color: var(--re-admin-primary);
+  border-color: var(--re-admin-primary);
+}
+
+html[data-admin-workspace="real-estate"] .btn-primary:hover {
+  background-color: color-mix(in srgb, var(--re-admin-primary) 85%, #000000);
+}
+
+.re-admin-focus-banner {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--re-admin-primary) 12%, #ffffff), #ffffff);
+  border: 1px solid color-mix(in srgb, var(--re-admin-primary) 26%, #e2e8f0);
+  border-radius: 1.15rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.re-admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--re-admin-primary) 28%, #cbd5e1);
+  color: var(--re-admin-primary);
+}
+
+.re-admin-lead-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.re-admin-lead-card:hover {
+  border-color: color-mix(in srgb, var(--re-admin-primary) 35%, #cbd5e1);
+}
+
+.re-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.re-admin-pill.is-sale { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.re-admin-pill.is-rent { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.re-admin-pill.is-featured { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.re-admin-pill.is-sold { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.re-admin-pill.is-reserved { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }

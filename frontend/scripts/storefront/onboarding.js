@@ -841,13 +841,38 @@ async function handleOnboardSubmit(e) {
   const portfolioMode = Boolean(
     document.getElementById("onboard-portfolio-mode")?.checked || businessType === "PORTFOLIO"
   );
+  const selectedColor = document.getElementById("onboard-primary-color")?.value || "#2563eb";
+
+  let realEstateConfig = null;
+  if (businessType === "REAL_ESTATE") {
+    const propertyTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-prop-type"]:checked')].map((el) => el.value);
+    const transactionTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-tx-type"]:checked')].map((el) => el.value);
+    if (propertyTypes.length === 0) {
+      return failValidation("Please select at least one property type your agency deals in.", document.querySelector('#onboard-real-estate-setup input[name="re-prop-type"]'));
+    }
+    if (transactionTypes.length === 0) {
+      return failValidation("Please select at least one transaction type (For Sale, Rent, or Installments).", document.querySelector('#onboard-real-estate-setup input[name="re-tx-type"]'));
+    }
+    realEstateConfig = {
+      propertyTypes,
+      transactionTypes,
+      trustSignals: {
+        readyTitleDeeds: Boolean(document.getElementById("onboard-re-titles")?.checked),
+        verifiedProperties: true,
+        freeSiteVisits: Boolean(document.getElementById("onboard-re-visits")?.checked),
+        flexibleInstallments: transactionTypes.includes("installment"),
+        ardhisasaVerified: Boolean(document.getElementById("onboard-re-titles")?.checked),
+      },
+    };
+  }
 
   const payload = {
     storeName,
     subdomain,
     businessType,
     portfolioMode,
-    primaryColor: "#2563eb",
+    primaryColor: businessType === "REAL_ESTATE" ? selectedColor : "#2563eb",
+    ...(realEstateConfig ? { templateId: "real-estate", templateConfig: realEstateConfig } : {}),
     ownerFullName,
     ownerPhone,
     ownerEmail,
@@ -947,12 +972,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const onboardTypeEl = document.getElementById("onboard-type");
   const onboardPortfolioEl = document.getElementById("onboard-portfolio-mode");
-  if (onboardTypeEl && onboardPortfolioEl) {
-    onboardTypeEl.addEventListener("change", () => {
-      if (onboardTypeEl.value === "PORTFOLIO") {
-        onboardPortfolioEl.checked = true;
-      }
-    });
+  const realEstateSetupEl = document.getElementById("onboard-real-estate-setup");
+  const syncOnboardBusinessSetup = () => {
+    if (!onboardTypeEl) return;
+    if (onboardPortfolioEl && onboardTypeEl.value === "PORTFOLIO") {
+      onboardPortfolioEl.checked = true;
+    }
+    if (realEstateSetupEl) {
+      realEstateSetupEl.classList.toggle("hidden", onboardTypeEl.value !== "REAL_ESTATE");
+    }
+  };
+  if (onboardTypeEl) {
+    onboardTypeEl.addEventListener("change", syncOnboardBusinessSetup);
+    syncOnboardBusinessSetup();
   }
 
   const pinToggleBtn = document.getElementById("onboard-pin-toggle-btn");

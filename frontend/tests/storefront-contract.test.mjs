@@ -658,3 +658,62 @@ test("Boda/Taxi live street map, store exact pinning, and Find Store automatic p
   assert.match(platformJs, /data-platform-action="find-store"/);
   assert.match(cartJs, /data-mp-cart-action="find-store"/);
 });
+
+test("Real Estate template lives in templates/ folder, offers all 9 Store254 colours, and wires pre-start questions", async () => {
+  const [
+    registryJs,
+    paletteJs,
+    mockDataJs,
+    templateJs,
+    previewHtml,
+    indexHtml,
+    onboardingJs,
+    storefrontJs,
+    adminHtml,
+  ] = await Promise.all([
+    read("../templates/registry.js"),
+    read("../templates/real-estate/theme-palette.js"),
+    read("../templates/real-estate/mock-data.js"),
+    read("../templates/real-estate/template.js"),
+    read("../templates/real-estate/index.html"),
+    read("../index.html"),
+    read("../scripts/storefront/onboarding.js"),
+    read("../scripts/storefront/storefront.js"),
+    read("../admin.html"),
+  ]);
+
+  assert.match(registryJs, /"real-estate"/);
+  for (const hex of ["#2563eb", "#0284c7", "#16805a", "#0d9488", "#8b3fa5", "#4f46e5", "#9a3412", "#d97706", "#0f172a"]) {
+    assert.match(paletteJs, new RegExp(hex, "i"));
+    assert.match(indexHtml, new RegExp(`value="${hex}"`, "i"));
+    assert.match(previewHtml, new RegExp(`value="${hex}"`, "i"));
+  }
+
+  assert.match(mockDataJs, /DEMO_PROPERTY_LISTINGS/);
+  assert.match(mockDataJs, /buildAgencyConfigFromTenant/);
+  assert.match(templateJs, /class RealEstateStorefrontApp/);
+  assert.match(templateJs, /Payment Plan &amp; Installment Calculator/);
+  assert.match(templateJs, /How to Buy Land With Us/);
+
+  assert.match(indexHtml, /id="onboard-real-estate-setup"/);
+  assert.match(indexHtml, /id="real-estate-template-mount"/);
+  assert.match(indexHtml, /id="site-header"/);
+  assert.match(indexHtml, /data-active-template="real-estate"/);
+  assert.match(indexHtml, /html:not\(\[data-storefront="true"\]\) #storefront-loading-screen/);
+  assert.match(onboardingJs, /re-prop-type/);
+  assert.match(onboardingJs, /templateConfig:\s*realEstateConfig/);
+  assert.match(storefrontJs, /mountRealEstateTemplateIfActive/);
+  assert.match(adminHtml, /id="settings-real-estate-card"/);
+  assert.doesNotMatch(adminHtml, /template|theme picker/i);
+
+  const [reAdminJs, reAdminCss, adminCoreJs] = await Promise.all([
+    read("../templates/real-estate/admin.js"),
+    read("../templates/real-estate/admin.css"),
+    read("../scripts/admin/core.js"),
+  ]);
+  assert.match(reAdminJs, /Store254RealEstateAdmin/);
+  assert.match(reAdminJs, /Properties & Plots/);
+  assert.match(reAdminJs, /Site Visits &amp; Leads/);
+  assert.match(reAdminCss, /data-admin-workspace="real-estate"/);
+  assert.match(adminCoreJs, /\/templates\/real-estate\/admin\.js/);
+});

@@ -981,10 +981,21 @@ export default {
       const ssrShareIconUrl = ssrLogoUrl || ssrBannerUrl;
 
       const directoryHub = getDirectoryHubForBusinessType(storefrontPayload.tenant.businessType);
-      const rewriter = new HTMLRewriter()
+      const isRealEstateTemplate =
+        storefrontPayload.tenant.businessType === "REAL_ESTATE" ||
+        tenantSettings.templateId === "real-estate";
+
+      let rewriter = new HTMLRewriter()
         .on('#platform-hero, .platform-nav-links, #platform-mobile-menu, #footer-platform-links, link[rel="manifest"]', {
           element(el) {
             el.remove();
+          },
+        })
+        .on("html", {
+          element(el) {
+            if (isRealEstateTemplate) {
+              el.setAttribute("data-active-template", "real-estate");
+            }
           },
         })
         .on('link[rel="icon"], link[rel="apple-touch-icon"]', {
@@ -1035,8 +1046,14 @@ export default {
         .on("head", {
           element(el) {
             el.append(seo.headTagsHtml, { html: true });
+            if (isRealEstateTemplate) {
+              el.append('<link id="re-template-styles" rel="stylesheet" href="/templates/real-estate/styles.css?v=20261202">', { html: true });
+            }
           },
-        })
+        });
+
+      if (!isRealEstateTemplate) {
+        rewriter = rewriter
         .on("#store-info-banner", {
           element(el) {
             removeHiddenClass(el);
@@ -1120,6 +1137,7 @@ export default {
             }
           },
         });
+      }
 
       const transformed = rewriter.transform(assetResponse);
       const needsNoIndex = hostInfo.isPreviewHost || seo.status >= 400 || seo.robots.startsWith("noindex");

@@ -171,6 +171,100 @@ export function sanitizePublicItemMetadata(raw: unknown): Record<string, unknown
   if (typeof obj.locationLabel === "string" && obj.locationLabel.trim()) {
     sanitized.locationLabel = obj.locationLabel.trim();
   }
+  if (
+    obj.realEstate &&
+    typeof obj.realEstate === "object" &&
+    !Array.isArray(obj.realEstate)
+  ) {
+    const rawRe = obj.realEstate as Record<string, unknown>;
+    const reMeta: Record<string, unknown> = {};
+    if (typeof rawRe.transactionType === "string" && ["sale", "rent", "lease"].includes(rawRe.transactionType)) {
+      reMeta.transactionType = rawRe.transactionType;
+    }
+    if (
+      typeof rawRe.category === "string" &&
+      ["house", "apartment", "land", "commercial", "off-plan"].includes(rawRe.category)
+    ) {
+      reMeta.category = rawRe.category;
+    }
+    if (
+      typeof rawRe.status === "string" &&
+      ["available", "reserved", "sold", "featured"].includes(rawRe.status)
+    ) {
+      reMeta.status = rawRe.status;
+    }
+    if (typeof rawRe.period === "string" && ["month", "year", "once"].includes(rawRe.period)) {
+      reMeta.period = rawRe.period;
+    }
+    if (typeof rawRe.deposit === "number" && Number.isFinite(rawRe.deposit) && rawRe.deposit >= 0) {
+      reMeta.deposit = rawRe.deposit;
+    }
+    if (typeof rawRe.serviceCharge === "number" && Number.isFinite(rawRe.serviceCharge) && rawRe.serviceCharge >= 0) {
+      reMeta.serviceCharge = rawRe.serviceCharge;
+    }
+    if (
+      rawRe.installmentPlan &&
+      typeof rawRe.installmentPlan === "object" &&
+      !Array.isArray(rawRe.installmentPlan)
+    ) {
+      const rawPlan = rawRe.installmentPlan as Record<string, unknown>;
+      const depositPercent = Number(rawPlan.depositPercent);
+      const months = Number(rawPlan.months);
+      if (Number.isFinite(depositPercent) && Number.isFinite(months) && depositPercent > 0 && months > 0) {
+        reMeta.installmentPlan = {
+          depositPercent,
+          months,
+          ...(Number.isFinite(Number(rawPlan.totalInstallmentPrice))
+            ? { totalInstallmentPrice: Number(rawPlan.totalInstallmentPrice) }
+            : {}),
+        };
+      }
+    }
+    if (typeof rawRe.landmarkDistance === "string" && rawRe.landmarkDistance.trim()) {
+      reMeta.landmarkDistance = rawRe.landmarkDistance.trim().slice(0, 160);
+    }
+    if (typeof rawRe.videoUrl === "string" && isValidHttpUrl(rawRe.videoUrl)) {
+      reMeta.videoUrl = rawRe.videoUrl.trim();
+    }
+    if (typeof rawRe.brochureUrl === "string" && isValidHttpUrl(rawRe.brochureUrl)) {
+      reMeta.brochureUrl = rawRe.brochureUrl.trim();
+    }
+    if (typeof rawRe.floorPlanUrl === "string" && isValidHttpUrl(rawRe.floorPlanUrl)) {
+      reMeta.floorPlanUrl = rawRe.floorPlanUrl.trim();
+    }
+    if (Array.isArray(rawRe.amenities)) {
+      reMeta.amenities = rawRe.amenities
+        .filter((a): a is string => typeof a === "string" && Boolean(a.trim()))
+        .map((a) => a.trim())
+        .slice(0, 24);
+    }
+    if (
+      rawRe.coordinates &&
+      typeof rawRe.coordinates === "object" &&
+      !Array.isArray(rawRe.coordinates)
+    ) {
+      const lat = Number((rawRe.coordinates as Record<string, unknown>).lat);
+      const lng = Number((rawRe.coordinates as Record<string, unknown>).lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        reMeta.coordinates = { lat, lng };
+      }
+    }
+    if (
+      rawRe.agent &&
+      typeof rawRe.agent === "object" &&
+      !Array.isArray(rawRe.agent)
+    ) {
+      const a = rawRe.agent as Record<string, unknown>;
+      reMeta.agent = {
+        name: typeof a.name === "string" ? a.name.trim().slice(0, 80) : "",
+        phone: typeof a.phone === "string" ? a.phone.trim().slice(0, 30) : "",
+        whatsapp: typeof a.whatsapp === "string" ? a.whatsapp.trim().slice(0, 30) : "",
+      };
+    }
+    if (Object.keys(reMeta).length > 0) {
+      sanitized.realEstate = reMeta;
+    }
+  }
   return sanitized;
 }
 

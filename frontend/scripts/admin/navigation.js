@@ -41,21 +41,26 @@ function showPage(name) {
     const nav = document.getElementById(`nav-${p}`);
     if (nav) nav.classList.toggle('active', p === name);
   });
+  const isReWorkspace =
+    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    Boolean(window.Store254RealEstateAdmin);
+  const reText = isReWorkspace ? window.Store254RealEstateAdmin.PAGE_TEXT : null;
+
   const titles = {
-    dashboard: 'Dashboard',
-    products: 'Products',
-    categories: 'Categories',
-    orders: 'Orders',
-    settings: 'Store Settings',
-    payments: 'M-Pesa & Payments',
+    dashboard: reText?.dashboard?.title || 'Dashboard',
+    products: reText?.products?.title || 'Products',
+    categories: reText?.categories?.title || 'Categories',
+    orders: reText?.orders?.title || 'Orders',
+    settings: reText?.settings?.title || 'Store Settings',
+    payments: reText?.payments?.title || 'M-Pesa & Payments',
   };
   const subs = {
-    dashboard: 'Overview of your store activity',
-    products: 'Manage your product catalog',
-    categories: 'Organise products into categories',
-    orders: 'View and manage customer orders',
-    settings: 'Update your store profile and design',
-    payments: 'Configure M-Pesa payment credentials',
+    dashboard: reText?.dashboard?.subtitle || 'Overview of your store activity',
+    products: reText?.products?.subtitle || 'Manage your product catalog',
+    categories: reText?.categories?.subtitle || 'Organise products into categories',
+    orders: reText?.orders?.subtitle || 'View and manage customer orders',
+    settings: reText?.settings?.subtitle || 'Update your store profile and design',
+    payments: reText?.payments?.subtitle || 'Configure M-Pesa payment credentials',
   };
   const titleEl = document.getElementById('page-title');
   if (titleEl) titleEl.textContent = titles[name] || name;
@@ -81,15 +86,25 @@ function showPage(name) {
     } else if (name === 'settings' || name === 'payments' || !canManageProducts) {
       headerAddBtn.classList.add('hidden');
     } else {
-      headerAddBtn.innerHTML = '<i data-lucide="plus" class="w-4 h-4"></i><span>Add Product</span>';
+      const addLabel = isReWorkspace ? 'Add Property / Plot' : 'Add Product';
+      headerAddBtn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>${addLabel}</span>`;
       headerAddBtn.onclick = () => { showPage('products'); setTimeout(openAddProductModal, 100); };
       headerAddBtn.classList.remove('hidden');
     }
   }
 
+  if (name === 'dashboard' && isReWorkspace) {
+    window.Store254RealEstateAdmin.refreshDashboard();
+  }
   if (name === 'products' && typeof loadProducts === 'function') loadProducts();
   if (name === 'categories' && typeof loadCategories === 'function') loadCategories();
-  if (name === 'orders' && typeof loadOrders === 'function') loadOrders();
+  if (name === 'orders') {
+    if (isReWorkspace) {
+      window.Store254RealEstateAdmin.refreshDashboard();
+    } else if (typeof loadOrders === 'function') {
+      loadOrders();
+    }
+  }
   if (name === 'settings') {
     if (typeof loadSettings === 'function' && (typeof hasAdminPermission !== 'function' || hasAdminPermission('manage_settings'))) {
       loadSettings();

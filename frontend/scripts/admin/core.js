@@ -268,6 +268,31 @@ async function handleLogout(message = '') {
   }
 }
 
+function loadAdminWorkspaceStylesheet(href, id) {
+  if (document.getElementById(id)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = resolve;
+    link.onerror = resolve;
+    document.head.appendChild(link);
+  });
+}
+
+function loadAdminWorkspaceScript(src) {
+  if (document.querySelector(`script[data-admin-workspace-src="${src}"]`)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.dataset.adminWorkspaceSrc = src;
+    script.onload = resolve;
+    script.onerror = resolve;
+    document.body.appendChild(script);
+  });
+}
+
 // ═══════════════════════════════════════
 // BOOT
 // ═══════════════════════════════════════
@@ -318,8 +343,25 @@ async function bootApp(user) {
     }
   }
 
+  const isRealEstateWorkspace = Boolean(
+    tenantInfo &&
+      (tenantInfo.businessType === 'REAL_ESTATE' || tenantInfo.settings?.templateId === 'real-estate')
+  );
+  if (isRealEstateWorkspace) {
+    document.documentElement.setAttribute('data-admin-workspace', 'real-estate');
+    await Promise.all([
+      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203', 're-admin-styles'),
+      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203'),
+    ]);
+  } else {
+    document.documentElement.removeAttribute('data-admin-workspace');
+  }
+
   if (!isSuspended && typeof loadDashboard === 'function') {
     await loadDashboard();
+  }
+  if (isRealEstateWorkspace && window.Store254RealEstateAdmin) {
+    await window.Store254RealEstateAdmin.init(tenantInfo);
   }
   lucide.createIcons();
 }
