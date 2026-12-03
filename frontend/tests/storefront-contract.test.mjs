@@ -782,6 +782,9 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reTplJs, /re-filter-house-type/);
   assert.match(reTplJs, /re-filter-acres/);
   assert.match(reTplJs, /re-filter-amenity/);
+  assert.match(reTplJs, /id="re-mode-switcher"/);
+  assert.match(reTplJs, /Switch to Houses &amp; Apts/);
+  assert.match(reTplJs, /Switch to Land &amp; Plots/);
 
   const [
     reAdminStandaloneHtml,

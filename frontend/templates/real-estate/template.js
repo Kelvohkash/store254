@@ -432,8 +432,21 @@
     }
 
     renderListingsSectionHtml(filtered, caps) {
+      const tabs = this.getSearchTabs();
       const isLandTab = this.state.tab === "land";
-      const isHomeTab = this.state.tab === "sale" || this.state.tab === "off-plan";
+      const isHomeTab =
+        this.state.tab === "sale" ||
+        this.state.tab === "commercial" ||
+        this.state.tab === "off-plan";
+      const isAllTab = this.state.tab === "all";
+
+      const tabCounts = {
+        all: this.listings.length,
+        sale: this.listings.filter((l) => l.category !== "land").length,
+        land: this.listings.filter((l) => l.category === "land").length,
+        commercial: this.listings.filter((l) => l.category === "commercial").length,
+        "off-plan": this.listings.filter((l) => l.category === "off-plan").length,
+      };
 
       const dynamicHouseTypes = Array.from(
         new Set([
@@ -466,15 +479,20 @@
         ])
       );
 
+      const relevantAmenitiesSource = isLandTab
+        ? this.listings.filter((l) => l.category === "land")
+        : isHomeTab
+          ? this.listings.filter((l) => l.category !== "land")
+          : this.listings;
+
+      const baseAmenities = isLandTab
+        ? ["Water", "School", "Hospital", "Electricity", "Access Road", "Beaconed"]
+        : ["Water", "School", "Hospital", "DSQ", "KPLC Token", "Parking"];
+
       const dynamicAmenities = Array.from(
         new Set([
-          "Water",
-          "School",
-          "Hospital",
-          "Electricity",
-          "Access Road",
-          "Beaconed",
-          ...this.listings.flatMap((l) => l.amenities || []).filter(Boolean),
+          ...baseAmenities,
+          ...relevantAmenitiesSource.flatMap((l) => l.amenities || []).filter(Boolean),
         ])
       );
 
@@ -497,30 +515,35 @@
               </div>
             </div>
 
+            <div class="re-mode-switcher" id="re-mode-switcher" aria-label="Switch property category filters">
+              <div class="re-mode-tabs" role="tablist">
+                ${tabs
+                  .map(
+                    (t) => `
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected="${this.state.tab === t.id}"
+                        data-re-inline-tab="${escapeHtml(t.id)}"
+                        class="re-mode-pill ${this.state.tab === t.id ? "is-active" : ""}"
+                      >${escapeHtml(t.label)} (${tabCounts[t.id] ?? 0})</button>
+                    `
+                  )
+                  .join("")}
+              </div>
+              ${
+                isLandTab && caps.hasSale
+                  ? `<button type="button" data-re-inline-tab="sale" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Houses &amp; Apts ⇄</button>`
+                  : isHomeTab && caps.hasLand
+                    ? `<button type="button" data-re-inline-tab="land" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Land &amp; Plots ⇄</button>`
+                    : ""
+              }
+            </div>
+
             <div class="re-filter-bar">
               <div class="re-filter-pills">
                 ${
-                  !isLandTab && caps.hasResidential
-                    ? `
-                      <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
-                        <option value="">All House Styles</option>
-                        ${dynamicHouseTypes
-                          .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
-                          .join("")}
-                      </select>
-                      <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
-                        <option value="">Any Bedrooms</option>
-                        <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
-                        <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
-                        <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
-                        <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
-                        <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
-                      </select>
-                    `
-                    : ""
-                }
-                ${
-                  !isHomeTab && caps.hasLand
+                  isLandTab
                     ? `
                       <select id="re-filter-plotsize" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by plot dimension">
                         <option value="">Any Plot Dimension</option>
@@ -534,22 +557,59 @@
                           .map((ac) => `<option value="${escapeHtml(ac)}" ${this.state.acresFilter === ac ? "selected" : ""}>${escapeHtml(ac)}</option>`)
                           .join("")}
                       </select>
+                      <select id="re-filter-title" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by title status">
+                        <option value="">Any Title Status</option>
+                        <option value="Ready Title" ${this.state.titleStatusFilter === "Ready Title" ? "selected" : ""}>Ready Title Deed</option>
+                        <option value="Freehold" ${this.state.titleStatusFilter === "Freehold" ? "selected" : ""}>Freehold</option>
+                        <option value="Leasehold" ${this.state.titleStatusFilter === "Leasehold" ? "selected" : ""}>Leasehold</option>
+                        <option value="Mother Title" ${this.state.titleStatusFilter === "Mother Title" ? "selected" : ""}>Mother Title</option>
+                      </select>
+                      <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by land amenities">
+                        <option value="">Any Land Amenity (Water, Schools...)</option>
+                        ${dynamicAmenities
+                          .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                          .join("")}
+                      </select>
                     `
-                    : ""
+                    : isHomeTab
+                      ? `
+                        <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
+                          <option value="">All House Styles</option>
+                          ${dynamicHouseTypes
+                            .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
+                            .join("")}
+                        </select>
+                        <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
+                          <option value="">Any Bedrooms</option>
+                          <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
+                          <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
+                          <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
+                          <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
+                          <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
+                        </select>
+                        <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house amenities">
+                          <option value="">Any Amenity (Water, Schools...)</option>
+                          ${dynamicAmenities
+                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                            .join("")}
+                        </select>
+                      `
+                      : `
+                        <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by amenities">
+                          <option value="">Any Amenity (Water, Schools...)</option>
+                          ${dynamicAmenities
+                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                            .join("")}
+                        </select>
+                        <span style="font-size:0.78rem;color:var(--brand-muted);font-weight:600">
+                          Select
+                          ${caps.hasSale ? `<button type="button" data-re-inline-tab="sale" style="background:none;border:0;padding:0;color:var(--brand-primary);font-weight:800;cursor:pointer;text-decoration:underline">Houses &amp; Apts</button>` : ""}
+                          ${caps.hasSale && caps.hasLand ? " or " : ""}
+                          ${caps.hasLand ? `<button type="button" data-re-inline-tab="land" style="background:none;border:0;padding:0;color:var(--brand-primary);font-weight:800;cursor:pointer;text-decoration:underline">Land &amp; Plots</button>` : ""}
+                          above for dedicated filters
+                        </span>
+                      `
                 }
-                <select id="re-filter-title" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by title status">
-                  <option value="">Any Title / Status</option>
-                  <option value="Ready Title" ${this.state.titleStatusFilter === "Ready Title" ? "selected" : ""}>Ready Title Deed</option>
-                  <option value="Freehold" ${this.state.titleStatusFilter === "Freehold" ? "selected" : ""}>Freehold</option>
-                  <option value="Leasehold" ${this.state.titleStatusFilter === "Leasehold" ? "selected" : ""}>Leasehold</option>
-                  <option value="Mother Title" ${this.state.titleStatusFilter === "Mother Title" ? "selected" : ""}>Mother Title</option>
-                </select>
-                <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by amenities">
-                  <option value="">Any Amenity (Water, Schools...)</option>
-                  ${dynamicAmenities
-                    .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
-                    .join("")}
-                </select>
               </div>
               <button type="button" id="re-reset-filters-btn" class="re-btn-secondary" style="padding:0.42rem 0.8rem;font-size:0.78rem">Reset Filters</button>
             </div>
@@ -1235,12 +1295,28 @@
     }
 
     bindEvents() {
-      this.mountEl.querySelectorAll("[data-re-tab]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this.state.tab = btn.dataset.reTab;
-          this.render();
+      const switchTab = (nextTab, shouldScroll) => {
+        this.state.tab = nextTab;
+        if (nextTab === "land") {
+          this.state.houseTypeFilter = "";
+          this.state.bedroomsFilter = "";
+        } else if (nextTab !== "all") {
+          this.state.plotSizeFilter = "";
+          this.state.acresFilter = "";
+          this.state.titleStatusFilter = "";
+        }
+        this.render();
+        if (shouldScroll) {
           this.mountEl.querySelector("#re-listings-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
+        }
+      };
+
+      this.mountEl.querySelectorAll("[data-re-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.reTab, true));
+      });
+
+      this.mountEl.querySelectorAll("[data-re-inline-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.reInlineTab, false));
       });
 
       this.mountEl.querySelector("#re-hero-search-form")?.addEventListener("submit", (ev) => {

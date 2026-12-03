@@ -457,6 +457,49 @@
   color: var(--brand-muted);
 }
 
+.re-mode-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.re-mode-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  background: #f1f5f9;
+  padding: 0.32rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--brand-border);
+}
+
+.re-mode-pill {
+  border: 0;
+  background: transparent;
+  color: var(--brand-muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.48rem 0.95rem;
+  border-radius: 0.65rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.re-mode-pill:hover {
+  color: var(--brand-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.re-mode-pill.is-active {
+  background: var(--brand-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.2);
+}
+
 .re-filter-bar {
   display: flex;
   flex-wrap: wrap;
