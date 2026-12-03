@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203e" />
-  <link rel="stylesheet" href="/styles/admin.css?v=20261203e" />
-  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203e" />
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203f" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203f" />
+  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203f" />
 </head>
 <body class="bg-slate-50 min-h-screen">
 
@@ -281,45 +281,104 @@
         </div>
 
         <!-- Residential Sale Specs -->
-        <div id="re-prop-building-specs" class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="label" for="re-prop-bedrooms">Bedrooms</label>
-            <input id="re-prop-bedrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 4" />
+        <div id="re-prop-building-specs" class="rental-section-box space-y-3">
+          <div class="text-xs font-black uppercase tracking-wider text-slate-700">House / Apartment Features</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="label" for="re-prop-house-type">House Style / Name</label>
+              <input id="re-prop-house-type" type="text" list="re-house-type-list" class="input" placeholder="e.g. Bungalow, Maisonette" />
+              <datalist id="re-house-type-list">
+                <option value="Bungalow"></option>
+                <option value="Maisonette"></option>
+                <option value="Villa"></option>
+                <option value="Townhouse"></option>
+                <option value="Apartment"></option>
+                <option value="Penthouse"></option>
+                <option value="Own Compound"></option>
+              </datalist>
+            </div>
+            <div>
+              <label class="label" for="re-prop-bedrooms">Bedrooms</label>
+              <input id="re-prop-bedrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 4" />
+            </div>
+            <div>
+              <label class="label" for="re-prop-bathrooms">Bathrooms</label>
+              <input id="re-prop-bathrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 3" />
+            </div>
+            <div>
+              <label class="label" for="re-prop-area-sqm">Floor Area (sq.m)</label>
+              <input id="re-prop-area-sqm" type="number" min="1" class="input" placeholder="e.g. 240" />
+            </div>
           </div>
-          <div>
-            <label class="label" for="re-prop-bathrooms">Bathrooms</label>
-            <input id="re-prop-bathrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 3" />
-          </div>
-          <div>
-            <label class="label" for="re-prop-area-sqm">Floor Area (sq.m)</label>
-            <input id="re-prop-area-sqm" type="number" min="1" class="input" placeholder="e.g. 240" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="re-prop-parking">Parking Spaces</label>
+              <input id="re-prop-parking" type="number" min="0" max="50" class="input" placeholder="e.g. 2" />
+            </div>
+            <div>
+              <label class="label" for="re-prop-compound-size">Compound / Plot Size (optional)</label>
+              <input id="re-prop-compound-size" type="text" class="input" placeholder="e.g. 50x100 ft compound" />
+            </div>
           </div>
         </div>
 
         <!-- Land & Plots Specs -->
-        <div id="re-prop-land-specs" class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="label" for="re-prop-plot-size">Plot Size</label>
-            <input id="re-prop-plot-size" type="text" class="input" placeholder="e.g. 50x100 ft or 1/8 Acre" />
+        <div id="re-prop-land-specs" class="rental-section-box space-y-3">
+          <div class="text-xs font-black uppercase tracking-wider text-slate-700">Land Features &amp; Dimensions</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="label" for="re-prop-plot-size">Plot Dimension</label>
+              <input id="re-prop-plot-size" type="text" list="re-plot-dim-list" class="input" placeholder="e.g. 50x100 ft" />
+              <datalist id="re-plot-dim-list">
+                <option value="50x100 ft"></option>
+                <option value="100x100 ft"></option>
+                <option value="40x80 ft"></option>
+                <option value="50x50 ft"></option>
+              </datalist>
+            </div>
+            <div>
+              <label class="label" for="re-prop-acres">Number of Acres</label>
+              <input id="re-prop-acres" type="text" list="re-acres-list" class="input" placeholder="e.g. 1/8 Acre or 5 Acres" />
+              <datalist id="re-acres-list">
+                <option value="1/8 Acre"></option>
+                <option value="1/4 Acre"></option>
+                <option value="1/2 Acre"></option>
+                <option value="1 Acre"></option>
+                <option value="2 Acres"></option>
+                <option value="5 Acres"></option>
+                <option value="10 Acres"></option>
+              </datalist>
+            </div>
+            <div>
+              <label class="label" for="re-prop-title-type">Title Type</label>
+              <select id="re-prop-title-type" class="input">
+                <option value="Freehold">Ready Freehold Title</option>
+                <option value="Leasehold">Leasehold Title</option>
+                <option value="Mother Title">Mother Title (Subdivision In Progress)</option>
+                <option value="Share Certificate">Share Certificate</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="re-prop-zoning">Zoning</label>
+              <select id="re-prop-zoning" class="input">
+                <option value="Residential">Residential</option>
+                <option value="Commercial">Commercial</option>
+                <option value="Mixed-Use">Mixed-Use</option>
+                <option value="Agricultural">Agricultural</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label class="label" for="re-prop-title-type">Title Type</label>
-            <select id="re-prop-title-type" class="input">
-              <option value="Freehold">Ready Freehold Title</option>
-              <option value="Leasehold">Leasehold Title</option>
-              <option value="Mother Title">Mother Title (Subdivision In Progress)</option>
-              <option value="Share Certificate">Share Certificate</option>
-            </select>
+        </div>
+
+        <!-- Amenities & Nearby Facilities (User can toggle + add custom) -->
+        <div class="rental-section-box space-y-2.5">
+          <div class="text-xs font-black uppercase tracking-wider text-slate-700">Amenities &amp; Nearby Facilities (Water, Schools, Hospitals...)</div>
+          <div id="re-prop-preset-amenities" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-2">
+            <input id="re-prop-custom-amenity" type="text" class="input flex-1 text-xs" placeholder="Add custom amenity or nearby landmark (e.g. Near St. Mary's School, Borehole Water)..." />
+            <button type="button" onclick="addCustomModalAmenity()" class="btn-secondary text-xs shrink-0">+ Add Amenity</button>
           </div>
-          <div>
-            <label class="label" for="re-prop-zoning">Zoning</label>
-            <select id="re-prop-zoning" class="input">
-              <option value="Residential">Residential</option>
-              <option value="Commercial">Commercial</option>
-              <option value="Mixed-Use">Mixed-Use</option>
-              <option value="Agricultural">Agricultural</option>
-            </select>
-          </div>
+          <div id="re-prop-selected-amenities" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Installment Plan -->
@@ -374,7 +433,7 @@
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="/scripts/admin/media-optimizer.js?v=20261203e"></script>
-  <script src="/templates/real-estate/admin-standalone.js?v=20261203e"></script>
+  <script src="/scripts/admin/media-optimizer.js?v=20261203f"></script>
+  <script src="/templates/real-estate/admin-standalone.js?v=20261203f"></script>
 </body>
 </html>

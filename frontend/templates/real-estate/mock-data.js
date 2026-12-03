@@ -832,12 +832,14 @@
           coordinates: reMeta.coordinates || undefined,
         },
         specs: {
+          houseType: attrs.house_type || attrs.houseType || (category === "house" ? "Maisonette" : category === "apartment" ? "Apartment" : undefined),
           bedrooms,
           bathrooms: Number.isFinite(Number(attrs.bathrooms)) ? Number(attrs.bathrooms) : undefined,
           areaSqm: Number.isFinite(Number(attrs.area_sqm || attrs.areaSqm))
             ? Number(attrs.area_sqm || attrs.areaSqm)
             : undefined,
-          plotSize: attrs.plot_size || attrs.plotSize || (attrs.floor_area_sqft ? `${attrs.floor_area_sqft} sq.ft` : undefined),
+          plotSize: attrs.plot_dimension || attrs.plot_size || attrs.plotSize || (attrs.floor_area_sqft ? `${attrs.floor_area_sqft} sq.ft` : undefined),
+          acres: attrs.acres || attrs.acreage || reMeta.acres || undefined,
           titleType: attrs.title_type || attrs.titleType || undefined,
           zoning: attrs.zoning || undefined,
           parkingSpaces: Number.isFinite(Number(attrs.parking_spaces || attrs.parking))

@@ -29,7 +29,34 @@
     inquiryFilter: "ALL",
     propertyFilter: "ALL",
     modalImages: [],
+    modalAmenities: [],
   };
+
+  const LAND_PRESET_AMENITIES = [
+    "Water on Site",
+    "Near Schools",
+    "Near Hospitals",
+    "Electricity / KPLC",
+    "Graded Access Roads",
+    "Beaconed",
+    "Perimeter Fence",
+    "Gated Community",
+    "Ready Title Deed",
+  ];
+
+  const HOUSE_PRESET_AMENITIES = [
+    "Borehole Water",
+    "Council Water",
+    "Near Schools",
+    "Near Hospitals",
+    "KPLC Token Meter",
+    "Self-Contained DSQ",
+    "Perimeter Wall & Electric Fence",
+    "Cabro Paved",
+    "Backup Generator",
+    "Solar Water Heating",
+    "Swimming Pool",
+  ];
 
   global.allProducts = [];
   global.currentPage = "dashboard";
@@ -495,7 +522,63 @@
     const isLand = cat === "land";
     document.getElementById("re-prop-building-specs")?.classList.toggle("hidden", isLand);
     document.getElementById("re-prop-land-specs")?.classList.toggle("hidden", !isLand);
+    renderModalAmenities();
   }
+
+  function renderModalAmenities() {
+    const cat = document.getElementById("re-prop-category")?.value || "house";
+    const presets = cat === "land" ? LAND_PRESET_AMENITIES : HOUSE_PRESET_AMENITIES;
+    const presetEl = document.getElementById("re-prop-preset-amenities");
+    const selectedEl = document.getElementById("re-prop-selected-amenities");
+    const activeSet = new Set(STATE.modalAmenities);
+
+    if (presetEl) {
+      presetEl.innerHTML = presets
+        .map((am) => {
+          const on = activeSet.has(am);
+          return `<button type="button" onclick="toggleModalAmenity(${JSON.stringify(am)})" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+            on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400"
+          }">${on ? "✓ " : "+ "}${esc(am)}</button>`;
+        })
+        .join("");
+    }
+
+    if (selectedEl) {
+      selectedEl.innerHTML = STATE.modalAmenities.length
+        ? STATE.modalAmenities
+            .map(
+              (am, idx) =>
+                `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">${esc(
+                  am
+                )} <button type="button" onclick="removeModalAmenity(${idx})" class="text-emerald-700 hover:text-red-600 font-black">×</button></span>`
+            )
+            .join("")
+        : '<span class="text-[11px] text-slate-400">No amenities selected yet — tap presets above or add custom ones.</span>';
+    }
+  }
+
+  global.toggleModalAmenity = (label) => {
+    const idx = STATE.modalAmenities.indexOf(label);
+    if (idx >= 0) STATE.modalAmenities.splice(idx, 1);
+    else STATE.modalAmenities.push(label);
+    renderModalAmenities();
+  };
+
+  global.removeModalAmenity = (idx) => {
+    STATE.modalAmenities.splice(idx, 1);
+    renderModalAmenities();
+  };
+
+  global.addCustomModalAmenity = () => {
+    const inp = document.getElementById("re-prop-custom-amenity");
+    const raw = (inp?.value || "").trim();
+    if (!raw) return;
+    if (!STATE.modalAmenities.includes(raw)) {
+      STATE.modalAmenities.push(raw);
+    }
+    if (inp) inp.value = "";
+    renderModalAmenities();
+  };
 
   function renderModalPhotos() {
     const strip = document.getElementById("re-prop-photo-strip");
@@ -542,19 +625,30 @@
       document.getElementById("re-prop-price").value = String(item.basePrice || "");
       document.getElementById("re-prop-location").value = attrs.location || "";
       document.getElementById("re-prop-landmark").value = reMeta.landmarkDistance || "";
+      document.getElementById("re-prop-house-type").value = attrs.house_type || attrs.houseType || "";
       document.getElementById("re-prop-bedrooms").value = attrs.bedrooms != null ? String(attrs.bedrooms) : "";
       document.getElementById("re-prop-bathrooms").value = attrs.bathrooms != null ? String(attrs.bathrooms) : "";
       document.getElementById("re-prop-area-sqm").value = attrs.area_sqm != null ? String(attrs.area_sqm) : "";
-      document.getElementById("re-prop-plot-size").value = attrs.plot_size || attrs.plotSize || "";
+      document.getElementById("re-prop-parking").value = attrs.parking != null ? String(attrs.parking) : "";
+      document.getElementById("re-prop-compound-size").value = attrs.compound_size || "";
+      document.getElementById("re-prop-plot-size").value = attrs.plot_dimension || attrs.plot_size || attrs.plotSize || "";
+      document.getElementById("re-prop-acres").value = attrs.acres || attrs.acreage || "";
       document.getElementById("re-prop-title-type").value = attrs.title_type || attrs.titleType || "Freehold";
       document.getElementById("re-prop-zoning").value = attrs.zoning || "Residential";
       document.getElementById("re-prop-dep-pct").value = reMeta.installmentPlan?.depositPercent != null ? String(reMeta.installmentPlan.depositPercent) : "";
       document.getElementById("re-prop-months").value = reMeta.installmentPlan?.months != null ? String(reMeta.installmentPlan.months) : "";
       document.getElementById("re-prop-video").value = reMeta.videoUrl || "";
       document.getElementById("re-prop-description").value = item.description || "";
+      const existingAm = Array.isArray(reMeta.amenities)
+        ? reMeta.amenities
+        : Array.isArray(attrs.amenities)
+          ? attrs.amenities
+          : [];
+      STATE.modalAmenities = existingAm.slice();
       STATE.modalImages = Array.isArray(item.images) ? item.images.slice(0, 5) : [];
     } else {
       document.getElementById("re-prop-category").value = presetCategory;
+      STATE.modalAmenities = presetCategory === "land" ? ["Water on Site", "Ready Title Deed"] : ["Borehole Water", "KPLC Token Meter"];
       STATE.modalImages = [];
     }
 
@@ -680,6 +774,12 @@
 
   document.getElementById("re-prop-category")?.addEventListener("change", syncPropertyModalCategoryFields);
   document.getElementById("re-prop-photo-upload")?.addEventListener("change", handlePropertyPhotoUpload);
+  document.getElementById("re-prop-custom-amenity")?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      global.addCustomModalAmenity();
+    }
+  });
 
   document.getElementById("re-property-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -705,20 +805,34 @@
     }
 
     const attributes = { location };
+    if (STATE.modalAmenities.length) {
+      attributes.amenities = STATE.modalAmenities.slice();
+    }
     if (category === "land") {
       const plotSize = (document.getElementById("re-prop-plot-size")?.value || "").trim();
+      const acres = (document.getElementById("re-prop-acres")?.value || "").trim();
       const titleType = document.getElementById("re-prop-title-type")?.value || "Freehold";
       const zoning = document.getElementById("re-prop-zoning")?.value || "Residential";
-      if (plotSize) attributes.plot_size = plotSize;
+      if (plotSize) {
+        attributes.plot_size = plotSize;
+        attributes.plot_dimension = plotSize;
+      }
+      if (acres) attributes.acres = acres;
       attributes.title_type = titleType;
       attributes.zoning = zoning;
     } else {
+      const houseType = (document.getElementById("re-prop-house-type")?.value || "").trim();
       const beds = parseInt(document.getElementById("re-prop-bedrooms")?.value || "", 10);
       const baths = parseInt(document.getElementById("re-prop-bathrooms")?.value || "", 10);
       const sqm = parseInt(document.getElementById("re-prop-area-sqm")?.value || "", 10);
+      const parking = parseInt(document.getElementById("re-prop-parking")?.value || "", 10);
+      const compoundSize = (document.getElementById("re-prop-compound-size")?.value || "").trim();
+      if (houseType) attributes.house_type = houseType;
       if (Number.isFinite(beds)) attributes.bedrooms = beds;
       if (Number.isFinite(baths)) attributes.bathrooms = baths;
       if (Number.isFinite(sqm)) attributes.area_sqm = sqm;
+      if (Number.isFinite(parking)) attributes.parking = parking;
+      if (compoundSize) attributes.plot_size = compoundSize;
     }
 
     const depPct = parseInt(document.getElementById("re-prop-dep-pct")?.value || "", 10);
@@ -741,6 +855,7 @@
           transactionType: "sale",
           category,
           status,
+          ...(STATE.modalAmenities.length ? { amenities: STATE.modalAmenities.slice() } : {}),
           ...(landmarkDistance ? { landmarkDistance } : {}),
           ...(videoUrl ? { videoUrl } : {}),
           ...(Number.isFinite(depPct) && depPct > 0 && Number.isFinite(months) && months > 0

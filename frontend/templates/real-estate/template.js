@@ -129,9 +129,12 @@
         tab: "all", // all | sale | land | commercial | off-plan
         locationQuery: "",
         categoryFilter: "",
+        houseTypeFilter: "",
         bedroomsFilter: "",
         plotSizeFilter: "",
+        acresFilter: "",
         titleStatusFilter: "",
+        amenityFilter: "",
         minPrice: "",
         maxPrice: "",
         sort: "featured",
@@ -209,14 +212,29 @@
           }
         }
 
+        if (s.houseTypeFilter) {
+          const hType = `${item.specs?.houseType || ""} ${item.title || ""}`.toLowerCase();
+          if (!hType.includes(s.houseTypeFilter.toLowerCase())) return false;
+        }
+
         if (s.plotSizeFilter) {
           const plot = String(item.specs?.plotSize || "").toLowerCase();
           if (!plot.includes(s.plotSizeFilter.toLowerCase())) return false;
         }
 
+        if (s.acresFilter) {
+          const ac = `${item.specs?.acres || ""} ${item.specs?.plotSize || ""} ${item.title || ""}`.toLowerCase();
+          if (!ac.includes(s.acresFilter.toLowerCase())) return false;
+        }
+
         if (s.titleStatusFilter) {
           const badge = `${item.verificationBadge || ""} ${item.specs?.titleType || ""}`.toLowerCase();
           if (!badge.includes(s.titleStatusFilter.toLowerCase())) return false;
+        }
+
+        if (s.amenityFilter) {
+          const amText = `${(item.amenities || []).join(" ")} ${item.description || ""} ${item.location?.landmarkDistance || ""}`.toLowerCase();
+          if (!amText.includes(s.amenityFilter.toLowerCase())) return false;
         }
 
         if (minP > 0 && Number(item.price?.amount || 0) < minP) return false;
@@ -319,18 +337,10 @@
       `;
     }
 
-    renderHeroSearchHtml(tabs, locations, caps) {
+    renderHeroSearchHtml(tabs, locations) {
       const bgStyle = this.agency.heroBannerUrl
         ? `style="background-image:url('${escapeHtml(this.agency.heroBannerUrl)}')"`
         : "";
-      const propertyTypeOptions = [
-        { val: "", label: "All Property Types" },
-        ...(caps.hasHouses ? [{ val: "house", label: "Maisonette / Villa / Bungalow" }] : []),
-        ...(caps.hasApartments ? [{ val: "apartment", label: "Apartment / Penthouse" }] : []),
-        ...(caps.hasLand ? [{ val: "land", label: "50x100 Plot / Acreage" }] : []),
-        ...(caps.hasCommercial ? [{ val: "commercial", label: "Office / Shop / Godown" }] : []),
-        ...(caps.hasOffPlan ? [{ val: "off-plan", label: "Off-Plan Project" }] : []),
-      ];
 
       return `
         <section id="re-top" class="re-hero">
@@ -357,17 +367,6 @@
                   <datalist id="re-location-suggestions">
                     ${locations.map((loc) => `<option value="${escapeHtml(loc)}"></option>`).join("")}
                   </datalist>
-                </div>
-                <div class="re-field">
-                  <label for="re-type-select">Property Type</label>
-                  <select id="re-type-select" class="re-select">
-                    ${propertyTypeOptions
-                      .map(
-                        (opt) =>
-                          `<option value="${escapeHtml(opt.val)}" ${this.state.categoryFilter === opt.val ? "selected" : ""}>${escapeHtml(opt.label)}</option>`
-                      )
-                      .join("")}
-                  </select>
                 </div>
                 <div class="re-field">
                   <label for="re-min-price">Min Price (KES)</label>
@@ -433,6 +432,52 @@
     }
 
     renderListingsSectionHtml(filtered, caps) {
+      const isLandTab = this.state.tab === "land";
+      const isHomeTab = this.state.tab === "sale" || this.state.tab === "off-plan";
+
+      const dynamicHouseTypes = Array.from(
+        new Set([
+          "Bungalow",
+          "Maisonette",
+          "Villa",
+          "Townhouse",
+          "Apartment",
+          ...this.listings.filter((l) => l.category !== "land").map((l) => l.specs?.houseType).filter(Boolean),
+        ])
+      );
+
+      const dynamicDimensions = Array.from(
+        new Set([
+          "50x100",
+          "100x100",
+          "40x80",
+          ...this.listings.filter((l) => l.category === "land").map((l) => l.specs?.plotSize).filter(Boolean),
+        ])
+      );
+
+      const dynamicAcres = Array.from(
+        new Set([
+          "1/8 Acre",
+          "1/4 Acre",
+          "1/2 Acre",
+          "1 Acre",
+          "5 Acres",
+          ...this.listings.filter((l) => l.category === "land").map((l) => l.specs?.acres).filter(Boolean),
+        ])
+      );
+
+      const dynamicAmenities = Array.from(
+        new Set([
+          "Water",
+          "School",
+          "Hospital",
+          "Electricity",
+          "Access Road",
+          "Beaconed",
+          ...this.listings.flatMap((l) => l.amenities || []).filter(Boolean),
+        ])
+      );
+
       return `
         <section id="re-listings-section" class="re-section">
           <div class="re-container">
@@ -455,8 +500,14 @@
             <div class="re-filter-bar">
               <div class="re-filter-pills">
                 ${
-                  caps.hasResidential
+                  !isLandTab && caps.hasResidential
                     ? `
+                      <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
+                        <option value="">All House Styles</option>
+                        ${dynamicHouseTypes
+                          .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
+                          .join("")}
+                      </select>
                       <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
                         <option value="">Any Bedrooms</option>
                         <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
@@ -469,24 +520,35 @@
                     : ""
                 }
                 ${
-                  caps.hasLand
+                  !isHomeTab && caps.hasLand
                     ? `
-                      <select id="re-filter-plotsize" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by plot size">
-                        <option value="">Any Plot Size</option>
-                        <option value="50x100" ${this.state.plotSizeFilter === "50x100" ? "selected" : ""}>50x100 ft (1/8 Acre)</option>
-                        <option value="1/4" ${this.state.plotSizeFilter === "1/4" ? "selected" : ""}>1/4 Acre</option>
-                        <option value="1/2" ${this.state.plotSizeFilter === "1/2" ? "selected" : ""}>1/2 Acre</option>
-                        <option value="Acre" ${this.state.plotSizeFilter === "Acre" ? "selected" : ""}>1+ Acres</option>
+                      <select id="re-filter-plotsize" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by plot dimension">
+                        <option value="">Any Plot Dimension</option>
+                        ${dynamicDimensions
+                          .map((d) => `<option value="${escapeHtml(d)}" ${this.state.plotSizeFilter === d ? "selected" : ""}>${escapeHtml(d)}</option>`)
+                          .join("")}
+                      </select>
+                      <select id="re-filter-acres" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by acres">
+                        <option value="">Any Acreage</option>
+                        ${dynamicAcres
+                          .map((ac) => `<option value="${escapeHtml(ac)}" ${this.state.acresFilter === ac ? "selected" : ""}>${escapeHtml(ac)}</option>`)
+                          .join("")}
                       </select>
                     `
                     : ""
                 }
                 <select id="re-filter-title" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by title status">
-                  <option value="">Any Verification</option>
+                  <option value="">Any Title / Status</option>
                   <option value="Ready Title" ${this.state.titleStatusFilter === "Ready Title" ? "selected" : ""}>Ready Title Deed</option>
-                  <option value="Controlled" ${this.state.titleStatusFilter === "Controlled" ? "selected" : ""}>Controlled Development</option>
                   <option value="Freehold" ${this.state.titleStatusFilter === "Freehold" ? "selected" : ""}>Freehold</option>
                   <option value="Leasehold" ${this.state.titleStatusFilter === "Leasehold" ? "selected" : ""}>Leasehold</option>
+                  <option value="Mother Title" ${this.state.titleStatusFilter === "Mother Title" ? "selected" : ""}>Mother Title</option>
+                </select>
+                <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by amenities">
+                  <option value="">Any Amenity (Water, Schools...)</option>
+                  ${dynamicAmenities
+                    .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                    .join("")}
                 </select>
               </div>
               <button type="button" id="re-reset-filters-btn" class="re-btn-secondary" style="padding:0.42rem 0.8rem;font-size:0.78rem">Reset Filters</button>
@@ -533,9 +595,11 @@
       const specs = [];
       if (item.category === "land") {
         if (item.specs?.plotSize) specs.push(item.specs.plotSize);
+        if (item.specs?.acres) specs.push(item.specs.acres);
         if (item.specs?.titleType) specs.push(item.specs.titleType);
         if (item.specs?.zoning) specs.push(item.specs.zoning);
       } else {
+        if (item.specs?.houseType) specs.push(item.specs.houseType);
         if (item.specs?.bedrooms !== undefined) {
           specs.push(`${item.specs.bedrooms} Beds`);
         }
@@ -1182,7 +1246,6 @@
       this.mountEl.querySelector("#re-hero-search-form")?.addEventListener("submit", (ev) => {
         ev.preventDefault();
         this.state.locationQuery = this.mountEl.querySelector("#re-loc-input")?.value || "";
-        this.state.categoryFilter = this.mountEl.querySelector("#re-type-select")?.value || "";
         this.state.minPrice = this.mountEl.querySelector("#re-min-price")?.value || "";
         this.state.maxPrice = this.mountEl.querySelector("#re-max-price")?.value || "";
         this.render();
@@ -1191,6 +1254,11 @@
 
       this.mountEl.querySelector("#re-sort-select")?.addEventListener("change", (ev) => {
         this.state.sort = ev.target.value;
+        this.render();
+      });
+
+      this.mountEl.querySelector("#re-filter-house-type")?.addEventListener("change", (ev) => {
+        this.state.houseTypeFilter = ev.target.value;
         this.render();
       });
 
@@ -1204,8 +1272,18 @@
         this.render();
       });
 
+      this.mountEl.querySelector("#re-filter-acres")?.addEventListener("change", (ev) => {
+        this.state.acresFilter = ev.target.value;
+        this.render();
+      });
+
       this.mountEl.querySelector("#re-filter-title")?.addEventListener("change", (ev) => {
         this.state.titleStatusFilter = ev.target.value;
+        this.render();
+      });
+
+      this.mountEl.querySelector("#re-filter-amenity")?.addEventListener("change", (ev) => {
+        this.state.amenityFilter = ev.target.value;
         this.render();
       });
 
@@ -1213,9 +1291,12 @@
         this.state.tab = "all";
         this.state.locationQuery = "";
         this.state.categoryFilter = "";
+        this.state.houseTypeFilter = "";
         this.state.bedroomsFilter = "";
         this.state.plotSizeFilter = "";
+        this.state.acresFilter = "";
         this.state.titleStatusFilter = "";
+        this.state.amenityFilter = "";
         this.state.minPrice = "";
         this.state.maxPrice = "";
         this.render();

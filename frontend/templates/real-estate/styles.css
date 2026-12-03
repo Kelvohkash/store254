@@ -335,7 +335,7 @@
 
 @media (min-width: 768px) {
   .re-search-grid {
-    grid-template-columns: 1.4fr 1.1fr 1fr 1fr auto;
+    grid-template-columns: 1.55fr 1fr 1fr auto;
     align-items: end;
   }
 }
