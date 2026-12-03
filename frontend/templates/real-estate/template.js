@@ -538,8 +538,37 @@
               ? "is-featured"
               : "";
 
+      const isRentalItem =
+        item.transactionType === "rent" || item.transactionType === "lease" || Boolean(item.rental);
       const specs = [];
-      if (item.category === "land") {
+      if (isRentalItem) {
+        const rd = item.rental || {};
+        if (rd.primaryType) {
+          specs.push(
+            rd.primaryType === "commercial"
+              ? "Commercial Rental"
+              : rd.primaryType === "mixed-use"
+                ? "Mixed-Use"
+                : "Residential Rental"
+          );
+        }
+        if (rd.unitType) specs.push(String(rd.unitType).replace(/-/g, " ").toUpperCase());
+        else if (item.specs?.bedrooms !== undefined) {
+          specs.push(item.specs.bedrooms === 0 ? "Bedsitter" : `${item.specs.bedrooms} Bed`);
+        }
+        if (rd.depositStructure) {
+          const depTxt =
+            rd.depositStructure === "no-deposit"
+              ? "No Deposit"
+              : rd.depositStructure === "2-months"
+                ? "2 Months Deposit"
+                : rd.depositStructure === "water-electricity-deposit"
+                  ? "1 Mo + Utility Dep"
+                  : "1 Month Deposit";
+          specs.push(depTxt);
+        }
+        if (item.specs?.parkingSpaces) specs.push(`${item.specs.parkingSpaces} Parking`);
+      } else if (item.category === "land") {
         if (item.specs?.plotSize) specs.push(item.specs.plotSize);
         if (item.specs?.titleType) specs.push(item.specs.titleType);
         if (item.specs?.zoning) specs.push(item.specs.zoning);
@@ -975,11 +1004,13 @@
               isRent
                 ? `
                   <div class="re-calc-box">
-                    <h3 style="margin:0 0 0.5rem;font-size:0.95rem;font-weight:800">Monthly Rent &amp; Move-In Breakdown</h3>
-                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.6rem;font-size:0.84rem" class="re-tabular">
+                    <h3 style="margin:0 0 0.5rem;font-size:0.95rem;font-weight:800">Monthly Rent &amp; Move-In Terms</h3>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0.6rem;font-size:0.84rem" class="re-tabular">
                       <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Monthly Rent</span><strong>${escapeHtml(formatKes(item.price.amount))}</strong></div>
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Security Deposit</span><strong>${escapeHtml(formatKes(item.price.deposit ?? item.price.amount))}</strong></div>
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Service Charge</span><strong>${item.price.serviceCharge ? escapeHtml(formatKes(item.price.serviceCharge)) : "Inclusive"}</strong></div>
+                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Security Deposit</span><strong>${item.rental?.depositStructure === "no-deposit" ? "No Deposit" : escapeHtml(formatKes(item.rental?.depositAmountKsh ?? item.price.deposit ?? item.price.amount))}</strong></div>
+                      ${item.rental?.utilityDepositKsh ? `<div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Water/Power Deposit</span><strong>${escapeHtml(formatKes(item.rental.utilityDepositKsh))}</strong></div>` : ""}
+                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Service Charge</span><strong>${(item.rental?.serviceChargeKsh || item.price.serviceCharge) ? escapeHtml(formatKes(item.rental?.serviceChargeKsh || item.price.serviceCharge)) : "Inclusive"}</strong></div>
+                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Availability</span><strong>${escapeHtml(item.verificationBadge || "Vacant Now")}</strong></div>
                     </div>
                   </div>
                 `

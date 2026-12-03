@@ -9,8 +9,16 @@ import {
   type RealEstateTemplateConfig,
   type RealEstateTuneSummary,
 } from "./real-estate";
+import {
+  DEFAULT_RENTALS_CONFIG,
+  normalizeRentalsTemplateConfig,
+  rentalsTemplateConfigSchema,
+  tuneRentalsBackend,
+  resolveAutoCategoryForListing,
+  type RentalsTemplateConfig,
+} from "./rentals";
 
-export const SUPPORTED_TEMPLATE_IDS = ["real-estate"] as const;
+export const SUPPORTED_TEMPLATE_IDS = ["real-estate", "rentals"] as const;
 export type TemplateId = (typeof SUPPORTED_TEMPLATE_IDS)[number];
 
 export {
@@ -20,12 +28,19 @@ export {
   tuneRealEstateBackend,
   type RealEstateTemplateConfig,
   type RealEstateTuneSummary,
+  DEFAULT_RENTALS_CONFIG,
+  normalizeRentalsTemplateConfig,
+  rentalsTemplateConfigSchema,
+  tuneRentalsBackend,
+  resolveAutoCategoryForListing,
+  type RentalsTemplateConfig,
 };
 
 export function resolveTemplateIdForBusinessType(
   businessType: BusinessTypeValue | string,
   explicitTemplateId?: string | null
 ): TemplateId | null {
+  if (explicitTemplateId === "rentals") return "rentals";
   if (explicitTemplateId === "real-estate" || businessType === "REAL_ESTATE") {
     return "real-estate";
   }
@@ -37,9 +52,12 @@ export async function tuneTemplateBackendForTenant(
   tenantId: string,
   templateId: TemplateId,
   rawConfig: unknown
-): Promise<RealEstateTuneSummary | null> {
+): Promise<{ categoriesProvisioned: number; attributesProvisioned: number } | null> {
   if (templateId === "real-estate") {
     return tuneRealEstateBackend(db, tenantId, rawConfig);
+  }
+  if (templateId === "rentals") {
+    return tuneRentalsBackend(db, tenantId, rawConfig);
   }
   return null;
 }

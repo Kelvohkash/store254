@@ -848,9 +848,18 @@
         status = item.stockQuantity === 0 && item.trackInventory ? "sold" : idx < 2 ? "featured" : "available";
       }
 
-      const verificationBadge =
-        String(attrs.title_status || "").trim() ||
-        (attrs.titleDeedReady ? "Ready Title Deed" : category === "land" ? "Ready Title Deed" : "Verified Listing");
+      const isRentalTx = transactionType === "rent" || transactionType === "lease" || Boolean(item.metadata?.rental);
+      const rentalMeta = item.metadata?.rental || null;
+      const verificationBadge = isRentalTx
+        ? rentalMeta?.availabilityStatus === "next-month"
+          ? `Available ${rentalMeta.availableFrom || "Next Month"}`
+          : rentalMeta?.availabilityStatus === "units-remaining"
+            ? `${rentalMeta.unitsRemaining || 1} Unit${Number(rentalMeta.unitsRemaining) === 1 ? "" : "s"} Left`
+            : rentalMeta?.availabilityStatus === "occupied"
+              ? "Occupied"
+              : "Vacant Now"
+        : String(attrs.title_status || "").trim() ||
+          (attrs.titleDeedReady ? "Ready Title Deed" : category === "land" ? "Ready Title Deed" : "Verified Listing");
 
       return {
         id: item.id,
@@ -861,6 +870,7 @@
         category,
         status,
         verificationBadge,
+        rental: rentalMeta,
         price: {
           amount: Number(item.basePrice || 0),
           currency: "KES",

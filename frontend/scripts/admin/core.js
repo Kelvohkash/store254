@@ -343,15 +343,30 @@ async function bootApp(user) {
     }
   }
 
+  const isRentalsOnlyWorkspace = Boolean(
+    tenantInfo &&
+      (tenantInfo.businessType === 'RENTALS' || tenantInfo.settings?.templateId === 'rentals')
+  );
   const isRealEstateWorkspace = Boolean(
     tenantInfo &&
+      !isRentalsOnlyWorkspace &&
       (tenantInfo.businessType === 'REAL_ESTATE' || tenantInfo.settings?.templateId === 'real-estate')
   );
-  if (isRealEstateWorkspace) {
+  if (isRentalsOnlyWorkspace) {
+    document.documentElement.setAttribute('data-admin-workspace', 'rentals');
+    await Promise.all([
+      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203b', 'rentals-admin-styles'),
+      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203b'),
+      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203b'),
+    ]);
+  } else if (isRealEstateWorkspace) {
     document.documentElement.setAttribute('data-admin-workspace', 'real-estate');
     await Promise.all([
-      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203', 're-admin-styles'),
-      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203'),
+      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203b', 're-admin-styles'),
+      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203b', 'rentals-admin-styles'),
+      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203b'),
+      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203b'),
+      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203b'),
     ]);
   } else {
     document.documentElement.removeAttribute('data-admin-workspace');
@@ -360,7 +375,9 @@ async function bootApp(user) {
   if (!isSuspended && typeof loadDashboard === 'function') {
     await loadDashboard();
   }
-  if (isRealEstateWorkspace && window.Store254RealEstateAdmin) {
+  if (isRentalsOnlyWorkspace && window.Store254RentalsAdmin) {
+    await window.Store254RentalsAdmin.init(tenantInfo);
+  } else if (isRealEstateWorkspace && window.Store254RealEstateAdmin) {
     await window.Store254RealEstateAdmin.init(tenantInfo);
   }
   lucide.createIcons();

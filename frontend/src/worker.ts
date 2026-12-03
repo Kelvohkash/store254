@@ -981,9 +981,14 @@ export default {
       const ssrShareIconUrl = ssrLogoUrl || ssrBannerUrl;
 
       const directoryHub = getDirectoryHubForBusinessType(storefrontPayload.tenant.businessType);
+      const isRentalsTemplate =
+        storefrontPayload.tenant.businessType === "RENTALS" ||
+        tenantSettings.templateId === "rentals";
       const isRealEstateTemplate =
-        storefrontPayload.tenant.businessType === "REAL_ESTATE" ||
-        tenantSettings.templateId === "real-estate";
+        !isRentalsTemplate &&
+        (storefrontPayload.tenant.businessType === "REAL_ESTATE" ||
+          tenantSettings.templateId === "real-estate");
+      const usesDedicatedPropertyTemplate = isRentalsTemplate || isRealEstateTemplate;
 
       let rewriter = new HTMLRewriter()
         .on('#platform-hero, .platform-nav-links, #platform-mobile-menu, #footer-platform-links, link[rel="manifest"]', {
@@ -993,7 +998,9 @@ export default {
         })
         .on("html", {
           element(el) {
-            if (isRealEstateTemplate) {
+            if (isRentalsTemplate) {
+              el.setAttribute("data-active-template", "rentals");
+            } else if (isRealEstateTemplate) {
               el.setAttribute("data-active-template", "real-estate");
             }
           },
@@ -1046,13 +1053,15 @@ export default {
         .on("head", {
           element(el) {
             el.append(seo.headTagsHtml, { html: true });
-            if (isRealEstateTemplate) {
-              el.append('<link id="re-template-styles" rel="stylesheet" href="/templates/real-estate/styles.css?v=20261202">', { html: true });
+            if (isRentalsTemplate) {
+              el.append('<link id="rentals-template-styles" rel="stylesheet" href="/templates/rentals/styles.css?v=20261203b">', { html: true });
+            } else if (isRealEstateTemplate) {
+              el.append('<link id="re-template-styles" rel="stylesheet" href="/templates/real-estate/styles.css?v=20261203b">', { html: true });
             }
           },
         });
 
-      if (!isRealEstateTemplate) {
+      if (!usesDedicatedPropertyTemplate) {
         rewriter = rewriter
         .on("#store-info-banner", {
           element(el) {

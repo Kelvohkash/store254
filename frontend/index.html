@@ -113,7 +113,22 @@
     html[data-active-template="real-estate"] #mobile-filter-drawer,
     html[data-active-template="real-estate"] #maker-buy-bar,
     html[data-active-template="real-estate"] #site-footer,
-    html[data-active-template="real-estate"] .site-footer { display: none !important; }
+    html[data-active-template="real-estate"] .site-footer,
+    html[data-active-template="rentals"] #site-header,
+    html[data-active-template="rentals"] .site-header,
+    html[data-active-template="rentals"] #store-info-banner,
+    html[data-active-template="rentals"] #storefront-view,
+    html[data-active-template="rentals"] #storefront-loading-screen,
+    html[data-active-template="rentals"] #whatsapp-quick-contact,
+    html[data-active-template="rentals"] .mobile-bottom-nav,
+    html[data-active-template="rentals"] #mobile-bottom-nav,
+    html[data-active-template="rentals"] #cart-drawer,
+    html[data-active-template="rentals"] #orders-drawer,
+    html[data-active-template="rentals"] #desktop-filter-drawer,
+    html[data-active-template="rentals"] #mobile-filter-drawer,
+    html[data-active-template="rentals"] #maker-buy-bar,
+    html[data-active-template="rentals"] #site-footer,
+    html[data-active-template="rentals"] .site-footer { display: none !important; }
     .storefront-loading-screen { min-height: 100vh; align-items: center; justify-content: center; padding: 2rem 1rem; background: #fafafa; }
     .storefront-loading-inner { width: min(100%, 32rem); margin: 0 auto; text-align: center; }
     .storefront-loading-note { display: inline-flex; align-items: center; justify-content: center; gap: .65rem; margin: 0 auto; color: #475569; font-size: .92rem; font-weight: 700; }
@@ -1110,7 +1125,7 @@
             <option value="PHARMACY_HEALTH">Pharmacy, Chemist, Clinic &amp; Wellness</option>
             <option value="AGRICULTURE">Agrovet, Farming, Seeds &amp; Feeds</option>
             <option value="AUTOMOTIVE">Auto Spares, Garage &amp; Motor Vehicles</option>
-            <option value="REAL_ESTATE">Real Estate, Plots &amp; Rentals (Bedsitters / Homes)</option>
+            <option value="REAL_ESTATE">Real Estates, Plots &amp; Rentals</option>
             <option value="SERVICES">Professional Services &amp; Repairs</option>
             <option value="DIGITAL_TECH">Digital Products, Software &amp; Print Studio</option>
             <option value="EVENTS_HOSPITALITY">Events, Photography, Catering &amp; Hotels</option>
@@ -1124,19 +1139,58 @@
           </select>
         </div>
 
-        <!-- PRE-START REAL ESTATE SETUP QUESTIONS (Shown when REAL_ESTATE is selected) -->
+        <!-- PRE-START REAL ESTATE & RENTALS SETUP QUESTIONS (Shown when REAL_ESTATE is selected) -->
         <div id="onboard-real-estate-setup" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
               <h4 class="font-black text-slate-900 text-xs flex items-center gap-1.5">
                 <i data-lucide="building-2" class="w-4 h-4 text-emerald-700"></i>
-                <span>Tailor Your Real Estate Website &amp; Backend</span>
+                <span>Tailor Your Website &amp; Backend Focus</span>
               </h4>
-              <p class="text-[11px] text-slate-600 mt-0.5">Select what you offer so Store254 auto-configures your categories, filters, and property layout.</p>
+              <p class="text-[11px] text-slate-600 mt-0.5">Choose full Real Estate &amp; Land or a dedicated Kenyan Rentals portal so your categories and backend auto-configure.</p>
             </div>
-            <a href="/templates/real-estate/index.html" target="_blank" rel="noopener" class="shrink-0 text-[11px] font-bold text-emerald-800 hover:underline">Live Preview ↗</a>
+            <a id="onboard-re-preview-link" href="/templates/real-estate/index.html" target="_blank" rel="noopener" class="shrink-0 text-[11px] font-bold text-emerald-800 hover:underline">Live Preview ↗</a>
           </div>
 
+          <div>
+            <span class="block font-bold text-slate-800 text-[11px] mb-1.5">0. Choose Template Flow</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <label class="flex items-start gap-2 rounded-xl bg-white border border-emerald-200/80 px-2.5 py-2 cursor-pointer">
+                <input type="radio" name="onboard-re-mode" value="real-estate" checked class="mt-0.5 text-emerald-700 focus:ring-emerald-600" />
+                <span>
+                  <strong class="block text-[11px] text-slate-900">Full Real Estate Agency</strong>
+                  <span class="block text-[10px] text-slate-500">Houses/Apts for Sale, Land &amp; Plots + Rentals</span>
+                </span>
+              </label>
+              <label class="flex items-start gap-2 rounded-xl bg-white border border-emerald-200/80 px-2.5 py-2 cursor-pointer">
+                <input type="radio" name="onboard-re-mode" value="rentals" class="mt-0.5 text-teal-700 focus:ring-teal-600" />
+                <span>
+                  <strong class="block text-[11px] text-slate-900">Dedicated Rentals Only</strong>
+                  <span class="block text-[10px] text-slate-500">Single Rooms, Bedsitters, 1BR-4BR+, Shops &amp; Godowns</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div id="onboard-rentals-only-fields" class="hidden space-y-2">
+            <span class="block font-bold text-slate-800 text-[11px]">1. Rental Focus (Residential / Commercial / Mixed-Use)</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              <label class="flex items-center gap-2 rounded-xl bg-white border border-teal-200/80 px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="rental-primary-type" value="residential" checked class="rounded border-slate-300 text-teal-700" />
+                <span class="font-semibold text-slate-800">Residential Units</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl bg-white border border-teal-200/80 px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="rental-primary-type" value="commercial" checked class="rounded border-slate-300 text-teal-700" />
+                <span class="font-semibold text-slate-800">Commercial Spaces</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl bg-white border border-teal-200/80 px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="rental-primary-type" value="mixed-use" class="rounded border-slate-300 text-teal-700" />
+                <span class="font-semibold text-slate-800">Mixed-Use</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="onboard-full-re-fields" class="space-y-3">
           <div>
             <span class="block font-bold text-slate-800 text-[11px] mb-1.5">1. Which properties do you deal in? (Select at least 1)</span>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1179,6 +1233,7 @@
                 <span class="font-semibold text-slate-800">Installment Plans</span>
               </label>
             </div>
+          </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

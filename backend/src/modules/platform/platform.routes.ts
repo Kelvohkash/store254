@@ -21,7 +21,9 @@ import { SECURITY_LIMITS } from "../../config/constants";
 import { businessTypeSchema } from "../../config/business-types";
 import {
   normalizeRealEstateTemplateConfig,
+  normalizeRentalsTemplateConfig,
   realEstateTemplateConfigSchema,
+  rentalsTemplateConfigSchema,
   resolveTemplateIdForBusinessType,
   tuneTemplateBackendForTenant,
 } from "../../templates";
@@ -202,8 +204,8 @@ const registerStoreSchema = z
     businessType: businessTypeSchema.default("GENERAL"),
     portfolioMode: z.boolean().optional(),
     primaryColor: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/).optional(),
-    templateId: z.enum(["real-estate"]).optional(),
-    templateConfig: realEstateTemplateConfigSchema.optional(),
+    templateId: z.enum(["real-estate", "rentals"]).optional(),
+    templateConfig: z.union([realEstateTemplateConfigSchema, rentalsTemplateConfigSchema]).optional(),
     currency: z.string().length(3).default("KES"),
     ownerEmail: z.string().email("Valid email address required").optional(),
     ownerPassword: z
@@ -466,12 +468,14 @@ platformRouter.post(
       body.templateId
     );
     const resolvedTemplateConfig =
-      resolvedTemplateId === "real-estate"
-        ? normalizeRealEstateTemplateConfig(body.templateConfig)
-        : undefined;
+      resolvedTemplateId === "rentals"
+        ? normalizeRentalsTemplateConfig(body.templateConfig)
+        : resolvedTemplateId === "real-estate"
+          ? normalizeRealEstateTemplateConfig(body.templateConfig)
+          : undefined;
     const resolvedPrimaryColor = body.primaryColor
       ? body.primaryColor.toLowerCase()
-      : resolvedTemplateId === "real-estate"
+      : resolvedTemplateId === "real-estate" || resolvedTemplateId === "rentals"
         ? "#16805a"
         : "#2563eb";
 

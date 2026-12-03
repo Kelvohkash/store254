@@ -14,8 +14,11 @@ import { generateSecureToken, generateUUID } from "../../security/crypto";
 import { businessTypeSchema } from "../../config/business-types";
 import {
   normalizeRealEstateTemplateConfig,
+  normalizeRentalsTemplateConfig,
   realEstateTemplateConfigSchema,
+  rentalsTemplateConfigSchema,
   tuneRealEstateBackend,
+  tuneRentalsBackend,
 } from "../../templates";
 import { detectImageMimeFromBytes } from "../../lib/media-validation";
 import { rateLimiter } from "../../security/rate-limiter";
@@ -219,8 +222,8 @@ export const updateStoreProfileSchema = z.object({
       headerVariant: z.enum(["compact-search-first", "centered-brand", "minimal-nav"]).optional(),
       productCardStyle: z.enum(["grid-card", "service-card"]).optional(),
       portfolioMode: z.boolean().optional(),
-      templateId: z.enum(["real-estate"]).optional(),
-      templateConfig: realEstateTemplateConfigSchema.optional(),
+      templateId: z.enum(["real-estate", "rentals"]).optional(),
+      templateConfig: z.union([realEstateTemplateConfigSchema, rentalsTemplateConfigSchema]).optional(),
       exactLocation: z
         .object({
           lat: z.number().min(-90).max(90),
@@ -444,6 +447,59 @@ tenantSettingsRouter.post(
       data: {
         templateId: "real-estate",
         templateConfig: normalizedConfig,
+        categoriesProvisioned: tuneSummary.categoriesProvisioned,
+        attributesProvisioned: tuneSummary.attributesProvisioned,
+      },
+    });
+  }
+);
+
+// Tune Dedicated Rentals Backend (Residential / Commercial categories & attributes)
+tenantSettingsRouter.post(
+  "/rentals-tune",
+  authMiddleware(true),
+  requirePermission("manage_settings", "manage_categories"),
+  zValidator("json", rentalsTemplateConfigSchema),
+  async (c) => {
+    const tenant = c.get("tenant")!;
+    const rawConfig = c.req.valid("json");
+    if (!c.env?.DB) throw new AppError("Database not ready", 500);
+    const db = createDb(c.env.DB);
+
+    const normalizedConfig = normalizeRentalsTemplateConfig(rawConfig);
+    const tuneSummary = await tuneRentalsBackend(db, tenant.id, normalizedConfig);
+
+    const [latestTenant] = await db
+      .select({ settings: tenants.settings })
+      .from(tenants)
+      .where(eq(tenants.id, tenant.id))
+      .limit(1);
+
+    const currentSettings = ((latestTenant?.settings as Record<string, unknown>) ||
+      (tenant.settings as Record<string, unknown>) ||
+      {});
+
+    const nextSettings: Record<string, unknown> = {
+      ...currentSettings,
+      templateId: currentSettings.templateId || "real-estate",
+      rentalsConfig: normalizedConfig,
+    };
+
+    await db
+      .update(tenants)
+      .set({
+        businessType: tenant.businessType === "REAL_ESTATE" ? tenant.businessType : "REAL_ESTATE",
+        settings: nextSettings,
+        updatedAt: new Date(),
+      })
+      .where(eq(tenants.id, tenant.id));
+
+    return c.json({
+      success: true,
+      message: "Rentals categories, filters, and settings updated.",
+      data: {
+        templateId: nextSettings.templateId,
+        rentalsConfig: normalizedConfig,
         categoriesProvisioned: tuneSummary.categoriesProvisioned,
         attributesProvisioned: tuneSummary.attributesProvisioned,
       },

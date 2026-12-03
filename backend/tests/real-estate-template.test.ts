@@ -440,4 +440,191 @@ describe("Real Estate Business Template & Backend Tuner", () => {
     expect((out.realEstate as any)?.installmentPlan?.months).toBe(12);
     expect((out.realEstate as any)?.landmarkDistance).toBe("800m off Namanga Rd");
   });
+
+  it("sanitizes public rental item metadata with Kenyan rental terms safely", () => {
+    const out = sanitizePublicItemMetadata({
+      internalOwnerNote: "strip me",
+      rental: {
+        primaryType: "residential",
+        unitType: "bedsitter",
+        pricingMode: "monthly-ksh",
+        monthlyRentKsh: 11500,
+        depositStructure: "water-electricity-deposit",
+        depositAmountKsh: 11500,
+        utilityDepositKsh: 2500,
+        serviceChargeKsh: 1000,
+        availabilityStatus: "units-remaining",
+        unitsRemaining: 3,
+        utilities: ["Prepaid Electricity Tokens", "Borehole Water", "Wi-Fi / Fibre Ready"],
+        parkingSlots: 1,
+      },
+    });
+    expect(out.internalOwnerNote).toBeUndefined();
+    const rental = out.rental as any;
+    expect(rental?.primaryType).toBe("residential");
+    expect(rental?.unitType).toBe("bedsitter");
+    expect(rental?.monthlyRentKsh).toBe(11500);
+    expect(rental?.utilityDepositKsh).toBe(2500);
+    expect(rental?.unitsRemaining).toBe(3);
+    expect(rental?.utilities).toContain("Prepaid Electricity Tokens");
+  });
+
+  it("tunes Rentals backend via /api/store/settings/rentals-tune and auto-categorizes rentals, sales, and land on POST /api/items", async () => {
+    const tenantId = "tenant-royal-001";
+    const ownerId = "owner-royal-001";
+    const db = createDb(d1);
+
+    await db.insert(tenants).values({
+      id: tenantId,
+      name: "Royal Properties",
+      subdomain: "royal",
+      businessType: "REAL_ESTATE",
+      status: "ACTIVE",
+      settings: { primaryColor: "#0d9488", templateId: "real-estate" },
+    });
+
+    await db.insert(users).values({
+      id: ownerId,
+      tenantId,
+      email: "owner@royalproperties.test",
+      passwordHash: "hashed",
+      fullName: "Royal Owner",
+      role: "OWNER",
+      status: "ACTIVE",
+      tokenVersion: 0,
+    });
+
+    const ownerToken = await createAccessToken(
+      {
+        id: ownerId,
+        tenantId,
+        role: "OWNER",
+        email: "owner@royalproperties.test",
+        tokenVersion: 0,
+      },
+      env.JWT_SECRET
+    );
+
+    // 1. Tune rentals backend
+    const tuneRes = await app.fetch(
+      new Request("https://royal.store254.co.ke/api/store/settings/rentals-tune", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${ownerToken}`,
+          "X-Tenant-Slug": "royal",
+        },
+        body: JSON.stringify({
+          primaryRentalTypes: ["residential", "commercial", "mixed-use"],
+        }),
+      }),
+      env
+    );
+    expect(tuneRes.status).toBe(200);
+    const tuneJson = (await tuneRes.json()) as any;
+    expect(tuneJson.data.categoriesProvisioned).toBeGreaterThan(0);
+
+    // 2. Auto-categorize Residential Rental without categoryId
+    const resRentResp = await app.fetch(
+      new Request("https://royal.store254.co.ke/api/items", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${ownerToken}`,
+          "X-Tenant-Slug": "royal",
+        },
+        body: JSON.stringify({
+          title: "Ruaka Clean Bedsitter Near Quickmart",
+          basePrice: 12000,
+          itemType: "PHYSICAL",
+          status: "PUBLISHED",
+          categoryId: null,
+          attributes: { location: "Ruaka, Kiambu" },
+          metadata: {
+            rental: {
+              primaryType: "residential",
+              unitType: "bedsitter",
+              pricingMode: "monthly-ksh",
+              monthlyRentKsh: 12000,
+              depositStructure: "1-month",
+              availabilityStatus: "vacant-now",
+              utilities: ["Prepaid Electricity Tokens", "Piped Council Water"],
+            },
+          },
+        }),
+      }),
+      env
+    );
+    expect(resRentResp.status).toBe(201);
+    const resRentJson = (await resRentResp.json()) as any;
+    expect(resRentJson.data.categoryId).toBeTruthy();
+
+    // 3. Auto-categorize Commercial Godown Rental without categoryId
+    const commRentResp = await app.fetch(
+      new Request("https://royal.store254.co.ke/api/items", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${ownerToken}`,
+          "X-Tenant-Slug": "royal",
+        },
+        body: JSON.stringify({
+          title: "Industrial Area Modern Godown 3500 SqFt",
+          basePrice: 140000,
+          itemType: "PHYSICAL",
+          status: "PUBLISHED",
+          attributes: { location: "Industrial Area, Nairobi" },
+          metadata: {
+            rental: {
+              primaryType: "commercial",
+              unitType: "warehouse-godown",
+              pricingMode: "per-sqft-ksh",
+              ratePerSqFtKsh: 40,
+              floorAreaSqFt: 3500,
+              monthlyRentKsh: 140000,
+              depositStructure: "2-months",
+              availabilityStatus: "next-month",
+              availableFrom: "Next Month",
+            },
+          },
+        }),
+      }),
+      env
+    );
+    expect(commRentResp.status).toBe(201);
+    const commRentJson = (await commRentResp.json()) as any;
+    expect(commRentJson.data.categoryId).toBeTruthy();
+    expect(commRentJson.data.categoryId).not.toBe(resRentJson.data.categoryId);
+
+    // 4. Auto-categorize Land Plot separately from Rentals
+    const landResp = await app.fetch(
+      new Request("https://royal.store254.co.ke/api/items", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${ownerToken}`,
+          "X-Tenant-Slug": "royal",
+        },
+        body: JSON.stringify({
+          title: "Kenol 50x100 Plot Ready Title Deed",
+          basePrice: 950000,
+          itemType: "PHYSICAL",
+          status: "PUBLISHED",
+          attributes: { location: "Kenol, Murang'a", plot_size: "50x100 ft", title_type: "Freehold" },
+          metadata: {
+            realEstate: {
+              transactionType: "sale",
+              category: "land",
+              status: "available",
+            },
+          },
+        }),
+      }),
+      env
+    );
+    expect(landResp.status).toBe(201);
+    const landJson = (await landResp.json()) as any;
+    expect(landJson.data.categoryId).toBeTruthy();
+    expect(landJson.data.categoryId).not.toBe(resRentJson.data.categoryId);
+  });
 });

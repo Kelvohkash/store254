@@ -712,8 +712,74 @@ test("Real Estate template lives in templates/ folder, offers all 9 Store254 col
     read("../scripts/admin/core.js"),
   ]);
   assert.match(reAdminJs, /Store254RealEstateAdmin/);
-  assert.match(reAdminJs, /Properties & Plots/);
+  assert.match(reAdminJs, /Rentals, Sales & Land/);
   assert.match(reAdminJs, /Site Visits &amp; Leads/);
   assert.match(reAdminCss, /data-admin-workspace="real-estate"/);
   assert.match(adminCoreJs, /\/templates\/real-estate\/admin\.js/);
+});
+
+test("Dedicated Rentals template separates Residential/Commercial rentals from Sales and Land workflows", async () => {
+  const [
+    registryJs,
+    rentalsDataJs,
+    rentalsTplJs,
+    rentalsAdminJs,
+    rentalsAdminCss,
+    rentalsPreviewHtml,
+    reAdminJs,
+    reTplJs,
+    adminCoreJs,
+    adminHtml,
+    indexHtml,
+  ] = await Promise.all([
+    read("../templates/registry.js"),
+    read("../templates/rentals/mock-data.js"),
+    read("../templates/rentals/template.js"),
+    read("../templates/rentals/admin.js"),
+    read("../templates/rentals/admin.css"),
+    read("../templates/rentals/index.html"),
+    read("../templates/real-estate/admin.js"),
+    read("../templates/real-estate/template.js"),
+    read("../scripts/admin/core.js"),
+    read("../admin.html"),
+    read("../index.html"),
+  ]);
+
+  assert.match(registryJs, /"rentals"/);
+  assert.match(indexHtml, /Real Estates, Plots &amp; Rentals/);
+  assert.match(indexHtml, /name="onboard-re-mode"/);
+  assert.match(indexHtml, /data-active-template="rentals"/);
+
+  for (const unit of [
+    "single-room-shared",
+    "single-room-ensuite",
+    "double-room",
+    "bedsitter",
+    "1br",
+    "4br-plus",
+    "shop-stall-kiosk",
+    "office-suite",
+    "warehouse-godown",
+    "workshop-industrial",
+    "eatery-hall-showroom",
+  ]) {
+    assert.match(rentalsDataJs, new RegExp(unit));
+  }
+
+  assert.match(rentalsDataJs, /Prepaid Electricity Tokens/);
+  assert.match(rentalsDataJs, /vacant-now/);
+  assert.match(rentalsTplJs, /class Store254RentalsApp/);
+  assert.match(rentalsAdminJs, /Store254RentalsAdmin/);
+  assert.match(rentalsAdminJs, /rental-deposit-structure/);
+  assert.match(rentalsAdminJs, /rental-availability/);
+  assert.match(rentalsAdminCss, /data-admin-workspace="rentals"/);
+  assert.match(rentalsPreviewHtml, /Store254RentalsApp/);
+
+  assert.match(reAdminJs, /SALE_PROPERTIES/);
+  assert.match(reAdminJs, /LAND_PLOTS/);
+  assert.match(reAdminJs, /renderRentalsWorkspace/);
+  assert.match(reTplJs, /Monthly Rent &amp; Move-In Terms/);
+
+  assert.match(adminCoreJs, /\/templates\/rentals\/admin\.js/);
+  assert.doesNotMatch(adminHtml, /template|theme picker/i);
 });

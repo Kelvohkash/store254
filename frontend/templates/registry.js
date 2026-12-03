@@ -20,7 +20,7 @@
   const TEMPLATE_REGISTRY = {
     "real-estate": {
       id: "real-estate",
-      name: "Real Estate & Land Agency",
+      name: "Real Estates, Plots & Rentals",
       folder: "/templates/real-estate",
       businessTypes: ["REAL_ESTATE"],
       defaultColor: "#16805a",
@@ -52,6 +52,48 @@
           { key: "flexibleInstallments", label: "Flexible Installment Plans" },
         ],
       },
+    },
+    rentals: {
+      id: "rentals",
+      name: "Residential & Commercial Rentals",
+      folder: "/templates/rentals",
+      businessTypes: ["RENTALS"],
+      defaultColor: "#0d9488",
+      assets: {
+        styles: ["/templates/rentals/styles.css"],
+        scripts: [
+          "/templates/real-estate/theme-palette.js",
+          "/templates/rentals/mock-data.js",
+          "/templates/rentals/template.js",
+        ],
+        previewUrl: "/templates/rentals/index.html",
+      },
+      primaryTypes: [
+        { value: "residential", label: "Residential Rentals" },
+        { value: "commercial", label: "Commercial Rentals" },
+        { value: "mixed-use", label: "Mixed-Use Properties" },
+      ],
+      residentialUnitTypes: [
+        { value: "single-room-shared", label: "Single Room (Shared Facilities)" },
+        { value: "single-room-ensuite", label: "Single Room (Ensuite)" },
+        { value: "double-room", label: "Double Room" },
+        { value: "bedsitter", label: "Bedsitter (Studio w/ Kitchenette & Bath)" },
+        { value: "1br", label: "One Bedroom (1BR)" },
+        { value: "2br", label: "Two Bedroom (2BR)" },
+        { value: "3br", label: "Three Bedroom (3BR)" },
+        { value: "4br-plus", label: "Four Bedroom+ (4BR+)" },
+        { value: "maisonette", label: "Maisonette" },
+        { value: "bungalow", label: "Bungalow" },
+        { value: "townhouse", label: "Townhouse" },
+        { value: "sq", label: "Servant Quarter (SQ)" },
+      ],
+      commercialUnitTypes: [
+        { value: "shop-stall-kiosk", label: "Retail Shop / Stall / Kiosk" },
+        { value: "office-suite", label: "Office Space / Suite" },
+        { value: "warehouse-godown", label: "Warehouse / Godown / Storage Unit" },
+        { value: "workshop-industrial", label: "Workshop / Light Industrial Unit" },
+        { value: "eatery-hall-showroom", label: "Eatery / Retail Hall / Showroom" },
+      ],
     },
   };
 

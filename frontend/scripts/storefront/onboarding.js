@@ -843,27 +843,47 @@ async function handleOnboardSubmit(e) {
   );
   const selectedColor = document.getElementById("onboard-primary-color")?.value || "#2563eb";
 
+  let templateIdForOnboard = null;
   let realEstateConfig = null;
   if (businessType === "REAL_ESTATE") {
-    const propertyTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-prop-type"]:checked')].map((el) => el.value);
-    const transactionTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-tx-type"]:checked')].map((el) => el.value);
-    if (propertyTypes.length === 0) {
-      return failValidation("Please select at least one property type your agency deals in.", document.querySelector('#onboard-real-estate-setup input[name="re-prop-type"]'));
+    const selectedMode =
+      document.querySelector('#onboard-real-estate-setup input[name="onboard-re-mode"]:checked')?.value || "real-estate";
+    templateIdForOnboard = selectedMode === "rentals" ? "rentals" : "real-estate";
+
+    if (templateIdForOnboard === "rentals") {
+      const primaryRentalTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="rental-primary-type"]:checked')].map((el) => el.value);
+      if (primaryRentalTypes.length === 0) {
+        return failValidation(
+          "Please select at least one rental focus (Residential, Commercial, or Mixed-Use).",
+          document.querySelector('#onboard-real-estate-setup input[name="rental-primary-type"]')
+        );
+      }
+      realEstateConfig = {
+        primaryRentalTypes,
+        showAvailabilityBadges: true,
+        allowNegotiablePricing: true,
+      };
+    } else {
+      const propertyTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-prop-type"]:checked')].map((el) => el.value);
+      const transactionTypes = [...document.querySelectorAll('#onboard-real-estate-setup input[name="re-tx-type"]:checked')].map((el) => el.value);
+      if (propertyTypes.length === 0) {
+        return failValidation("Please select at least one property type your agency deals in.", document.querySelector('#onboard-real-estate-setup input[name="re-prop-type"]'));
+      }
+      if (transactionTypes.length === 0) {
+        return failValidation("Please select at least one transaction type (For Sale, Rent, or Installments).", document.querySelector('#onboard-real-estate-setup input[name="re-tx-type"]'));
+      }
+      realEstateConfig = {
+        propertyTypes,
+        transactionTypes,
+        trustSignals: {
+          readyTitleDeeds: Boolean(document.getElementById("onboard-re-titles")?.checked),
+          verifiedProperties: true,
+          freeSiteVisits: Boolean(document.getElementById("onboard-re-visits")?.checked),
+          flexibleInstallments: transactionTypes.includes("installment"),
+          ardhisasaVerified: Boolean(document.getElementById("onboard-re-titles")?.checked),
+        },
+      };
     }
-    if (transactionTypes.length === 0) {
-      return failValidation("Please select at least one transaction type (For Sale, Rent, or Installments).", document.querySelector('#onboard-real-estate-setup input[name="re-tx-type"]'));
-    }
-    realEstateConfig = {
-      propertyTypes,
-      transactionTypes,
-      trustSignals: {
-        readyTitleDeeds: Boolean(document.getElementById("onboard-re-titles")?.checked),
-        verifiedProperties: true,
-        freeSiteVisits: Boolean(document.getElementById("onboard-re-visits")?.checked),
-        flexibleInstallments: transactionTypes.includes("installment"),
-        ardhisasaVerified: Boolean(document.getElementById("onboard-re-titles")?.checked),
-      },
-    };
   }
 
   const payload = {
@@ -872,7 +892,7 @@ async function handleOnboardSubmit(e) {
     businessType,
     portfolioMode,
     primaryColor: businessType === "REAL_ESTATE" ? selectedColor : "#2563eb",
-    ...(realEstateConfig ? { templateId: "real-estate", templateConfig: realEstateConfig } : {}),
+    ...(realEstateConfig ? { templateId: templateIdForOnboard, templateConfig: realEstateConfig } : {}),
     ownerFullName,
     ownerPhone,
     ownerEmail,
@@ -981,7 +1001,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (realEstateSetupEl) {
       realEstateSetupEl.classList.toggle("hidden", onboardTypeEl.value !== "REAL_ESTATE");
     }
+    const mode =
+      document.querySelector('#onboard-real-estate-setup input[name="onboard-re-mode"]:checked')?.value || "real-estate";
+    const isRentalsOnly = mode === "rentals";
+    document.getElementById("onboard-rentals-only-fields")?.classList.toggle("hidden", !isRentalsOnly);
+    document.getElementById("onboard-full-re-fields")?.classList.toggle("hidden", isRentalsOnly);
+    const previewLink = document.getElementById("onboard-re-preview-link");
+    if (previewLink) {
+      previewLink.href = isRentalsOnly ? "/templates/rentals/index.html" : "/templates/real-estate/index.html";
+    }
   };
+  document.querySelectorAll('#onboard-real-estate-setup input[name="onboard-re-mode"]').forEach((radio) => {
+    radio.addEventListener("change", syncOnboardBusinessSetup);
+  });
   if (onboardTypeEl) {
     onboardTypeEl.addEventListener("change", syncOnboardBusinessSetup);
     syncOnboardBusinessSetup();

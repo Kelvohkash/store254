@@ -58,6 +58,196 @@
     },
   };
 
+  function classifyRealEstateListing(item) {
+    const reMeta = item?.metadata?.realEstate || {};
+    const isRental =
+      Boolean(item?.metadata?.rental) ||
+      (global.Store254RentalsData?.isStoreItemRental ? global.Store254RentalsData.isStoreItemRental(item) : false) ||
+      ["rent", "lease"].includes(String(reMeta.transactionType || "").toLowerCase());
+    if (isRental) return "RENTALS";
+    const isLand =
+      String(reMeta.category || "").toLowerCase() === "land" ||
+      /plot|land|acre|50\s*x\s*100/i.test(`${item?.title || ""} ${item?.categoryName || ""}`);
+    if (isLand) return "LAND_PLOTS";
+    return "SALE_PROPERTIES";
+  }
+
+  function openScopedListingCreator(mode) {
+    if (mode === "rental") {
+      if (global.Store254RentalsAdmin?.openModal) {
+        global.Store254RentalsAdmin.openModal(null);
+        return;
+      }
+    }
+    if (typeof global.openAddProductModal === "function") {
+      global.openAddProductModal();
+      setTimeout(() => {
+        const txSel = document.getElementById("re-item-tx-type");
+        const catSel = document.getElementById("re-item-category");
+        const titleEl = document.getElementById("product-modal-title");
+        const titleInput = document.getElementById("product-title");
+        if (mode === "land") {
+          if (txSel) txSel.value = "sale";
+          if (catSel) catSel.value = "land";
+          if (titleEl) titleEl.textContent = "Add Land / Titled Plot";
+          if (titleInput) titleInput.placeholder = "e.g. Juja Farm 50x100 Plot with Ready Freehold Title";
+        } else {
+          if (txSel) txSel.value = "sale";
+          if (catSel && catSel.value === "land") catSel.value = "house";
+          if (titleEl) titleEl.textContent = "Add For-Sale Home / Commercial Property";
+          if (titleInput) titleInput.placeholder = "e.g. Syokimau 4BR Maisonette with DSQ";
+        }
+      }, 40);
+    }
+  }
+
+  function ensureListingsQuickbar() {
+    const pageProducts = document.getElementById("page-products");
+    if (!pageProducts) return;
+    let bar = document.getElementById("re-admin-quickbar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "re-admin-quickbar";
+      bar.className = "re-admin-quickbar";
+      const toolbar = pageProducts.querySelector(".admin-products-toolbar");
+      if (toolbar) pageProducts.insertBefore(bar, toolbar);
+      else pageProducts.prepend(bar);
+    }
+    bar.innerHTML = `
+      <div>
+        <div class="text-xs font-black text-slate-900">Create Listing by Workflow</div>
+        <div class="text-[11px] text-slate-500">Categories auto-assign when saved — choose Rentals, For-Sale Properties, or Land &amp; Plots.</div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale Property</button>
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('land')" class="btn-secondary text-xs">+ Add Land / Plot</button>
+      </div>
+    `;
+  }
+
+  function renderAutoCategoriesOverview() {
+    const pageCat = document.getElementById("page-categories");
+    if (!pageCat) return;
+
+    let panel = document.getElementById("re-auto-categories-panel");
+    const toolbar = pageCat.querySelector(".admin-categories-toolbar");
+    const tableWrap = pageCat.querySelector(".bg-white.rounded-2xl");
+
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "re-auto-categories-panel";
+      panel.className = "re-auto-cat-panel";
+      pageCat.prepend(panel);
+    }
+
+    const cfg = STATE.tenant?.settings?.templateConfig || {};
+    const currentProps = new Set(cfg.propertyTypes || ["houses", "apartments", "land", "commercial"]);
+    const currentTxs = new Set(cfg.transactionTypes || ["sale", "rent", "installment"]);
+
+    const autoBuckets = [
+      { title: "Residential Rentals", desc: "Bedsitters, 1BR-4BR+, Single & Double Rooms, Maisonettes (For Rent)" },
+      { title: "Commercial Rentals", desc: "Shops, Stalls, Offices, Godowns & Warehouses (For Lease/Rent)" },
+      { title: "For-Sale Homes & Apartments", desc: "Houses, Villas, Townhouses & Apartments with Sale Pricing" },
+      { title: "Land & Titled Plots", desc: "50x100 ft, 1/8 Acre & Acreage with Freehold/Leasehold Titles & Deposit Plans" },
+    ];
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">Automated Property Categories (Zero Manual Setup)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Whenever you publish a Rental, For-Sale Home, or Land Plot, Store254 automatically sorts it into the right storefront section and filters.</p>
+        </div>
+        <button type="button" onclick="window.Store254RealEstateAdmin.syncAutoCategories()" class="btn-primary text-xs">Sync Focus &amp; Auto-Categories</button>
+      </div>
+      <div class="re-auto-cat-grid">
+        ${autoBuckets
+          .map(
+            (b) => `
+              <div class="re-auto-cat-card">
+                <div class="text-xs font-black text-slate-900">${esc(b.title)}</div>
+                <div class="text-[11px] text-slate-600 mt-1">${esc(b.desc)}</div>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+      <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-3 items-center justify-between text-xs">
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="font-bold text-slate-700">Active Focus:</span>
+          ${[
+            ["houses", "Houses"],
+            ["apartments", "Apartments"],
+            ["land", "Land & Plots"],
+            ["commercial", "Commercial"],
+          ]
+            .map(
+              ([val, lbl]) => `
+                <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 cursor-pointer">
+                  <input type="checkbox" name="re-auto-cat-prop" value="${val}" ${currentProps.has(val) ? "checked" : ""} />
+                  <span class="font-semibold text-slate-800">${esc(lbl)}</span>
+                </label>
+              `
+            )
+            .join("")}
+          ${[
+            ["sale", "For Sale"],
+            ["rent", "Rentals"],
+            ["installment", "Installments"],
+          ]
+            .map(
+              ([val, lbl]) => `
+                <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 cursor-pointer">
+                  <input type="checkbox" name="re-auto-cat-tx" value="${val}" ${currentTxs.has(val) ? "checked" : ""} />
+                  <span class="font-semibold text-slate-800">${esc(lbl)}</span>
+                </label>
+              `
+            )
+            .join("")}
+        </div>
+        <button type="button" onclick="document.getElementById('re-manual-cat-wrap')?.classList.toggle('hidden')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline">
+          Advanced Manual Categories
+        </button>
+      </div>
+    `;
+
+    let manualWrap = document.getElementById("re-manual-cat-wrap");
+    if (!manualWrap && toolbar && tableWrap) {
+      manualWrap = document.createElement("div");
+      manualWrap.id = "re-manual-cat-wrap";
+      manualWrap.className = "hidden mt-4";
+      pageCat.appendChild(manualWrap);
+      manualWrap.appendChild(toolbar);
+      manualWrap.appendChild(tableWrap);
+    }
+  }
+
+  async function syncAutoCategories() {
+    const props = Array.from(document.querySelectorAll('input[name="re-auto-cat-prop"]:checked')).map((el) => el.value);
+    const txs = Array.from(document.querySelectorAll('input[name="re-auto-cat-tx"]:checked')).map((el) => el.value);
+    if (!props.length || !txs.length) {
+      if (typeof global.showToast === "function") global.showToast("Select at least one property focus and transaction type.", true);
+      return;
+    }
+    const existingCfg = STATE.tenant?.settings?.templateConfig || {};
+    const res = await global.apiFetch("/store/settings/real-estate-tune", {
+      method: "POST",
+      body: JSON.stringify({
+        propertyTypes: props,
+        transactionTypes: txs,
+        stats: existingCfg.stats || { yearsExperience: 5, propertiesSold: 40, happyClients: 85 },
+      }),
+    });
+    if (res.ok) {
+      if (STATE.tenant?.settings) {
+        STATE.tenant.settings.templateConfig = { ...existingCfg, propertyTypes: props, transactionTypes: txs };
+      }
+      if (typeof global.showToast === "function") global.showToast("Focus & auto-categories synced!");
+      if (typeof global.loadCategories === "function") await global.loadCategories();
+      renderAgencyFocusBanner();
+    }
+  }
+
   function applyWorkspaceBranding(tenant) {
     STATE.tenant = tenant || STATE.tenant;
     const primary = tenant?.settings?.primaryColor || "#16805a";
@@ -66,8 +256,8 @@
     // Update sidebar & mobile labels from retail to Real Estate
     const navReplacements = [
       ["#nav-dashboard", "layout-dashboard", "Agency Overview"],
-      ["#nav-products", "building-2", "Properties & Plots"],
-      ["#nav-categories", "sliders-horizontal", "Property Types & Filters"],
+      ["#nav-products", "building-2", "Rentals, Sales & Land"],
+      ["#nav-categories", "sparkles", "Auto Categories"],
     ];
     for (const [sel, icon, label] of navReplacements) {
       const el = document.querySelector(sel);
@@ -85,11 +275,11 @@
 
     // Mobile bottom bar labels
     const mobProd = document.querySelector("#mobile-nav-products span");
-    if (mobProd) mobProd.textContent = "Properties";
+    if (mobProd) mobProd.textContent = "Listings";
     const mobOrd = document.querySelector("#mobile-nav-orders span:first-of-type");
     if (mobOrd) mobOrd.textContent = "Visits/Leads";
     const mobCat = document.querySelector("#mobile-nav-categories span");
-    if (mobCat) mobCat.textContent = "Types";
+    if (mobCat) mobCat.textContent = "Auto Cats";
     const mobQuickAdd = document.querySelector("#mobile-quick-products span");
     if (mobQuickAdd) mobQuickAdd.textContent = "Add Listing";
     const mobQuickOrd = document.querySelector("#mobile-quick-orders span");
@@ -97,26 +287,29 @@
 
     const mobWelcomeDesc = document.querySelector(".mobile-hero-card p.text-\\[11px\\]");
     if (mobWelcomeDesc) {
-      mobWelcomeDesc.textContent = "Manage properties & plots, confirm site visits, and convert buyer leads.";
+      mobWelcomeDesc.textContent = "Manage rentals, for-sale properties, titled plots, and buyer visits.";
     }
 
-    // Update topbar "Add Product" -> "Add Property / Plot"
+    // Update topbar "Add Product" -> "+ Add Rental / Property"
     const headerAdd = document.getElementById("header-add-product");
     if (headerAdd && (!global.currentPage || global.currentPage === "dashboard" || global.currentPage === "products")) {
-      headerAdd.innerHTML = '<i data-lucide="plus" class="w-4 h-4"></i><span>Add Property / Plot</span>';
+      headerAdd.innerHTML = '<i data-lucide="plus" class="w-4 h-4"></i><span>Add Property / Rental</span>';
     }
+
+    ensureListingsQuickbar();
+    renderAutoCategoriesOverview();
 
     // Update Products page toolbar & table headings
     const prodSearch = document.getElementById("product-search");
-    if (prodSearch) prodSearch.placeholder = "Search properties by title, estate, town, or plot size...";
+    if (prodSearch) prodSearch.placeholder = "Search rentals, houses, commercial spaces, or plots...";
 
     const filterChips = document.getElementById("product-filter-chips");
     if (filterChips) {
       filterChips.innerHTML = `
         <button type="button" data-re-prop-filter="ALL" class="btn-primary text-xs">All Listings</button>
-        <button type="button" data-re-prop-filter="SALE" class="btn-secondary text-xs">For Sale</button>
-        <button type="button" data-re-prop-filter="RENT" class="btn-secondary text-xs">For Rent / Lease</button>
-        <button type="button" data-re-prop-filter="LAND" class="btn-secondary text-xs">Land &amp; Plots</button>
+        <button type="button" data-re-prop-filter="RENTALS" class="btn-secondary text-xs">Rentals (Res &amp; Comm)</button>
+        <button type="button" data-re-prop-filter="SALE_PROPERTIES" class="btn-secondary text-xs">For-Sale Properties</button>
+        <button type="button" data-re-prop-filter="LAND_PLOTS" class="btn-secondary text-xs">Land &amp; Plots</button>
         <button type="button" data-re-prop-filter="PUBLISHED" class="btn-secondary text-xs">Published</button>
         <button type="button" data-re-prop-filter="DRAFT" class="btn-secondary text-xs">Drafts</button>
       `;
@@ -134,21 +327,14 @@
     const prodThead = document.querySelector("#page-products table thead tr");
     if (prodThead) {
       prodThead.innerHTML = `
-        <th class="px-5 py-3 text-left">Property / Plot</th>
-        <th class="px-5 py-3 text-left">Category</th>
-        <th class="px-5 py-3 text-left">Price</th>
+        <th class="px-5 py-3 text-left">Listing</th>
+        <th class="px-5 py-3 text-left">Workflow &amp; Category</th>
+        <th class="px-5 py-3 text-left">Price / Rent</th>
         <th class="px-5 py-3 text-left">Specs &amp; Location</th>
         <th class="px-5 py-3 text-left">Status</th>
         <th class="px-5 py-3 text-right">Actions</th>
       `;
     }
-
-    const catSubtitle = document.querySelector(".admin-categories-subtitle");
-    if (catSubtitle) {
-      catSubtitle.textContent = "Organise property types (Houses, Apartments, Land, Commercial) and search filters";
-    }
-    const addFilterBtn = document.querySelector(".admin-categories-add-filter-btn span");
-    if (addFilterBtn) addFilterBtn.textContent = "Add Property Filter";
 
     // Update Dashboard metric card labels
     const statLabels = document.querySelectorAll("#dashboard-metrics .stat-card p.uppercase");
@@ -156,7 +342,7 @@
       statLabels[0].textContent = "Active Listings";
       statLabels[1].textContent = "Site Visits & Leads";
       statLabels[2].textContent = "Pending Follow-up";
-      statLabels[3].textContent = "For Sale / Rent";
+      statLabels[3].textContent = "Rent · Sale · Land";
     }
   }
 
@@ -200,8 +386,10 @@
         </div>
       </div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-        <button type="button" onclick="showPage('settings')" class="btn-secondary text-xs">Adjust Focus &amp; Colour</button>
-        <button type="button" onclick="showPage('products'); setTimeout(openAddProductModal, 80)" class="btn-primary text-xs">+ Add Property</button>
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale</button>
+        <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('land')" class="btn-secondary text-xs">+ Add Plot / Land</button>
+        <button type="button" onclick="showPage('settings')" class="btn-secondary text-xs">Settings &amp; Colour</button>
       </div>
     `;
   }
@@ -327,16 +515,36 @@
   }
 
   function renderPropertiesTableOverride(products) {
+    const pageProducts = document.getElementById("page-products");
     const tbody = document.getElementById("products-table-body");
-    if (!tbody) return false;
+    if (!tbody || !pageProducts) return false;
+
+    const tableCard = tbody.closest(".bg-white.rounded-2xl");
+    let rentalsHost = document.getElementById("rentals-dedicated-workspace");
+
+    if (STATE.propertyFilter === "RENTALS" && global.Store254RentalsAdmin?.renderRentalsWorkspace) {
+      if (tableCard) tableCard.classList.add("hidden");
+      if (!rentalsHost) {
+        rentalsHost = document.createElement("div");
+        rentalsHost.id = "rentals-dedicated-workspace";
+        pageProducts.appendChild(rentalsHost);
+      }
+      rentalsHost.classList.remove("hidden");
+      global.Store254RentalsAdmin.renderRentalsWorkspace(
+        rentalsHost,
+        Array.isArray(global.allProducts) ? global.allProducts : products
+      );
+      return true;
+    }
+
+    if (rentalsHost) rentalsHost.classList.add("hidden");
+    if (tableCard) tableCard.classList.remove("hidden");
 
     let list = Array.isArray(products) ? products.slice() : [];
-    if (STATE.propertyFilter === "SALE") {
-      list = list.filter((p) => (p.metadata?.realEstate?.transactionType || "sale") === "sale");
-    } else if (STATE.propertyFilter === "RENT") {
-      list = list.filter((p) => ["rent", "lease"].includes(p.metadata?.realEstate?.transactionType || ""));
-    } else if (STATE.propertyFilter === "LAND") {
-      list = list.filter((p) => (p.metadata?.realEstate?.category || "").toLowerCase() === "land" || /plot|land|acre/i.test(`${p.title} ${p.categoryName || ""}`));
+    if (STATE.propertyFilter === "SALE_PROPERTIES") {
+      list = list.filter((p) => classifyRealEstateListing(p) === "SALE_PROPERTIES");
+    } else if (STATE.propertyFilter === "LAND_PLOTS") {
+      list = list.filter((p) => classifyRealEstateListing(p) === "LAND_PLOTS");
     } else if (STATE.propertyFilter === "PUBLISHED") {
       list = list.filter((p) => p.status === "PUBLISHED");
     } else if (STATE.propertyFilter === "DRAFT") {
@@ -348,7 +556,7 @@
     }
 
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">No properties or plots found. Click "Add Property / Plot" to publish your first listing.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">No properties or plots found. Use "+ Add Rental Unit", "+ Add For-Sale Property", or "+ Add Land / Plot" above.</td></tr>';
       return true;
     }
 
@@ -356,27 +564,35 @@
       .map((p) => {
         const reMeta = p.metadata?.realEstate || {};
         const attrs = p.attributes || {};
-        const tx = (reMeta.transactionType || "sale").toUpperCase();
-        const txClass = tx === "RENT" || tx === "LEASE" ? "is-rent" : "is-sale";
+        const bucket = classifyRealEstateListing(p);
+        const isRental = bucket === "RENTALS";
+        const isLand = bucket === "LAND_PLOTS";
+        const txLabel = isRental ? "RENTAL" : isLand ? "LAND / PLOT" : "FOR SALE";
+        const txClass = isRental ? "is-rent" : isLand ? "is-land" : "is-sale";
         const marketStatus = String(reMeta.status || "available").toUpperCase();
         const marketClass =
           marketStatus === "SOLD" ? "is-sold" : marketStatus === "RESERVED" ? "is-reserved" : marketStatus === "FEATURED" ? "is-featured" : "is-sale";
 
         const specParts = [];
         if (attrs.location) specParts.push(attrs.location);
-        if (attrs.bedrooms !== undefined && attrs.bedrooms !== "") {
-          specParts.push(String(attrs.bedrooms) === "0" ? "Bedsitter" : `${attrs.bedrooms} Bed`);
+        if (isRental && global.Store254RentalsAdmin?.getRentalItemDetails) {
+          const rd = global.Store254RentalsAdmin.getRentalItemDetails(p);
+          specParts.push(rd.unitLabel);
+        } else {
+          if (attrs.bedrooms !== undefined && attrs.bedrooms !== "") {
+            specParts.push(String(attrs.bedrooms) === "0" ? "Bedsitter" : `${attrs.bedrooms} Bed`);
+          }
+          if (attrs.plot_size || attrs.plotSize) specParts.push(attrs.plot_size || attrs.plotSize);
+          if (attrs.title_type || attrs.titleType) specParts.push(attrs.title_type || attrs.titleType);
         }
-        if (attrs.plot_size || attrs.plotSize) specParts.push(attrs.plot_size || attrs.plotSize);
-        if (attrs.title_type || attrs.titleType) specParts.push(attrs.title_type || attrs.titleType);
 
-        const priceText =
-          reMeta.period === "month" || tx === "RENT" || tx === "LEASE"
-            ? `${formatKes(p.basePrice)} / mo`
-            : formatKes(p.basePrice);
+        const priceText = isRental ? `${formatKes(p.basePrice)} / mo` : formatKes(p.basePrice);
+        const editOnClick = isRental && global.Store254RentalsAdmin?.openModal
+          ? `window.Store254RentalsAdmin.openModal(${JSON.stringify(p.id)})`
+          : `openEditProductModal(${JSON.stringify(p.id)})`;
 
         return `
-          <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="openEditProductModal(${JSON.stringify(p.id)})">
+          <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="${esc(editOnClick)}">
             <td class="px-5 py-3">
               <div class="flex items-center gap-3">
                 ${
@@ -386,11 +602,11 @@
                 }
                 <div class="min-w-0">
                   <p class="font-bold text-slate-900 text-sm">${esc(p.title)}</p>
-                  <span class="re-admin-pill ${txClass}">${esc(tx)}</span>
+                  <span class="re-admin-pill ${txClass}">${esc(txLabel)}</span>
                 </div>
               </div>
             </td>
-            <td class="px-5 py-3 text-xs text-slate-600">${esc(p.categoryName || reMeta.category || "—")}</td>
+            <td class="px-5 py-3 text-xs text-slate-600">${esc(p.categoryName || reMeta.category || "Auto")}</td>
             <td class="px-5 py-3 text-sm font-bold text-slate-900">
               ${priceText}
               ${reMeta.installmentPlan?.depositPercent ? `<div class="text-[11px] font-semibold text-emerald-700">${reMeta.installmentPlan.depositPercent}% dep · ${reMeta.installmentPlan.months}m</div>` : ""}
@@ -402,7 +618,7 @@
             </td>
             <td class="px-5 py-3 text-right" onclick="event.stopPropagation()">
               <div class="inline-flex items-center gap-1.5">
-                <button type="button" onclick="openEditProductModal(${JSON.stringify(p.id)})" class="text-xs text-slate-600 hover:text-emerald-700 px-2 py-1 rounded-lg hover:bg-emerald-50">Edit</button>
+                <button type="button" onclick="${esc(editOnClick)}" class="text-xs text-slate-600 hover:text-emerald-700 px-2 py-1 rounded-lg hover:bg-emerald-50">Edit</button>
                 <button type="button" onclick="deleteProduct(${JSON.stringify(p.id)}, ${JSON.stringify(p.title)})" class="text-xs text-slate-500 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50">Delete</button>
               </div>
             </td>
@@ -447,8 +663,9 @@
     const all = Array.isArray(global.allProducts) ? global.allProducts : [];
     const activeCount = all.filter((p) => p.status === "PUBLISHED").length;
     const pendingInq = STATE.inquiries.filter((i) => i.status === "NEW" || i.status === "SCHEDULED").length;
-    const saleCount = all.filter((p) => (p.metadata?.realEstate?.transactionType || "sale") === "sale").length;
-    const rentCount = all.filter((p) => ["rent", "lease"].includes(p.metadata?.realEstate?.transactionType || "")).length;
+    const rentCount = all.filter((p) => classifyRealEstateListing(p) === "RENTALS").length;
+    const saleCount = all.filter((p) => classifyRealEstateListing(p) === "SALE_PROPERTIES").length;
+    const landCount = all.filter((p) => classifyRealEstateListing(p) === "LAND_PLOTS").length;
 
     const setStat = (id, val) => {
       const el = document.getElementById(id);
@@ -457,7 +674,7 @@
     setStat("stat-products", activeCount);
     setStat("stat-orders", STATE.inquiries.length);
     setStat("stat-pending", pendingInq);
-    setStat("stat-revenue", `${saleCount} Sale · ${rentCount} Rent`);
+    setStat("stat-revenue", `${rentCount}R · ${saleCount}S · ${landCount}L`);
 
     const badge = document.getElementById("sidebar-pending-badge");
     if (badge) {
@@ -506,5 +723,15 @@
     renderPropertiesTableOverride,
     syncPropertyModalUI,
     updateInquiryStatus,
+    openCreator: openScopedListingCreator,
+    syncAutoCategories,
+    classifyRealEstateListing,
+    setFilter: (filterKey) => {
+      STATE.propertyFilter = filterKey || "ALL";
+      document.querySelectorAll("[data-re-prop-filter]").forEach((b) => {
+        b.className = `text-xs ${b.dataset.rePropFilter === STATE.propertyFilter ? "btn-primary" : "btn-secondary"}`;
+      });
+      if (typeof global.filterProducts === "function") global.filterProducts();
+    },
   };
 })(typeof window !== "undefined" ? window : globalThis);

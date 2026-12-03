@@ -168,8 +168,15 @@ function filterProducts() {
 
 function renderProductsTable(products) {
   currentFilteredProducts = products || [];
+  const adminWorkspace = document.documentElement.getAttribute('data-admin-workspace');
   if (
-    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
+    adminWorkspace === 'rentals' &&
+    window.Store254RentalsAdmin?.renderRentalsTableOverride?.(currentFilteredProducts)
+  ) {
+    return;
+  }
+  if (
+    adminWorkspace === 'real-estate' &&
     window.Store254RealEstateAdmin?.renderPropertiesTableOverride?.(currentFilteredProducts)
   ) {
     return;

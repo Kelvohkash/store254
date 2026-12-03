@@ -12,6 +12,7 @@ import { generateUUID } from "../../security/crypto";
 import { slugify } from "../../security/sanitize";
 import { AppError } from "../../security/error-handler";
 import { categoryPath, itemPath, notifyIndexNow } from "../../services/indexnow.service";
+import { resolveAutoCategoryForListing } from "../../templates";
 
 export const itemsRouter = new Hono<AppEnv>();
 
@@ -263,6 +264,110 @@ export function sanitizePublicItemMetadata(raw: unknown): Record<string, unknown
     }
     if (Object.keys(reMeta).length > 0) {
       sanitized.realEstate = reMeta;
+    }
+  }
+  if (
+    obj.rental &&
+    typeof obj.rental === "object" &&
+    !Array.isArray(obj.rental)
+  ) {
+    const rawRent = obj.rental as Record<string, unknown>;
+    const rentMeta: Record<string, unknown> = {};
+    if (
+      typeof rawRent.primaryType === "string" &&
+      ["residential", "commercial", "mixed-use"].includes(rawRent.primaryType)
+    ) {
+      rentMeta.primaryType = rawRent.primaryType;
+    }
+    if (typeof rawRent.unitType === "string" && rawRent.unitType.trim()) {
+      rentMeta.unitType = rawRent.unitType.trim().slice(0, 60);
+    }
+    if (
+      typeof rawRent.pricingMode === "string" &&
+      ["monthly-ksh", "per-sqft-ksh", "negotiable"].includes(rawRent.pricingMode)
+    ) {
+      rentMeta.pricingMode = rawRent.pricingMode;
+    }
+    if (typeof rawRent.negotiable === "boolean") {
+      rentMeta.negotiable = rawRent.negotiable;
+    }
+    if (typeof rawRent.monthlyRentKsh === "number" && Number.isFinite(rawRent.monthlyRentKsh) && rawRent.monthlyRentKsh >= 0) {
+      rentMeta.monthlyRentKsh = rawRent.monthlyRentKsh;
+    }
+    if (typeof rawRent.ratePerSqFtKsh === "number" && Number.isFinite(rawRent.ratePerSqFtKsh) && rawRent.ratePerSqFtKsh >= 0) {
+      rentMeta.ratePerSqFtKsh = rawRent.ratePerSqFtKsh;
+    }
+    if (typeof rawRent.pricePerSqft === "number" && Number.isFinite(rawRent.pricePerSqft) && rawRent.pricePerSqft >= 0) {
+      rentMeta.pricePerSqft = rawRent.pricePerSqft;
+    }
+    if (typeof rawRent.floorAreaSqFt === "number" && Number.isFinite(rawRent.floorAreaSqFt) && rawRent.floorAreaSqFt >= 0) {
+      rentMeta.floorAreaSqFt = rawRent.floorAreaSqFt;
+    }
+    if (typeof rawRent.floorAreaSqft === "number" && Number.isFinite(rawRent.floorAreaSqft) && rawRent.floorAreaSqft >= 0) {
+      rentMeta.floorAreaSqft = rawRent.floorAreaSqft;
+    }
+    if (typeof rawRent.depositStructure === "string" && rawRent.depositStructure.trim()) {
+      rentMeta.depositStructure = rawRent.depositStructure.trim().slice(0, 60);
+    }
+    if (typeof rawRent.depositType === "string" && rawRent.depositType.trim()) {
+      rentMeta.depositType = rawRent.depositType.trim().slice(0, 60);
+    }
+    if (typeof rawRent.depositAmountKsh === "number" && Number.isFinite(rawRent.depositAmountKsh) && rawRent.depositAmountKsh >= 0) {
+      rentMeta.depositAmountKsh = rawRent.depositAmountKsh;
+    }
+    if (typeof rawRent.depositAmount === "number" && Number.isFinite(rawRent.depositAmount) && rawRent.depositAmount >= 0) {
+      rentMeta.depositAmount = rawRent.depositAmount;
+    }
+    if (typeof rawRent.utilityDepositKsh === "number" && Number.isFinite(rawRent.utilityDepositKsh) && rawRent.utilityDepositKsh >= 0) {
+      rentMeta.utilityDepositKsh = rawRent.utilityDepositKsh;
+    }
+    if (typeof rawRent.utilityDeposit === "number" && Number.isFinite(rawRent.utilityDeposit) && rawRent.utilityDeposit >= 0) {
+      rentMeta.utilityDeposit = rawRent.utilityDeposit;
+    }
+    if (typeof rawRent.serviceChargeKsh === "number" && Number.isFinite(rawRent.serviceChargeKsh) && rawRent.serviceChargeKsh >= 0) {
+      rentMeta.serviceChargeKsh = rawRent.serviceChargeKsh;
+    }
+    if (typeof rawRent.serviceCharge === "number" && Number.isFinite(rawRent.serviceCharge) && rawRent.serviceCharge >= 0) {
+      rentMeta.serviceCharge = rawRent.serviceCharge;
+    }
+    if (typeof rawRent.depositCustomNote === "string" && rawRent.depositCustomNote.trim()) {
+      rentMeta.depositCustomNote = rawRent.depositCustomNote.trim().slice(0, 140);
+    }
+    if (typeof rawRent.depositNote === "string" && rawRent.depositNote.trim()) {
+      rentMeta.depositNote = rawRent.depositNote.trim().slice(0, 140);
+    }
+    if (
+      typeof rawRent.availabilityStatus === "string" &&
+      ["vacant-now", "next-month", "units-remaining", "occupied"].includes(rawRent.availabilityStatus)
+    ) {
+      rentMeta.availabilityStatus = rawRent.availabilityStatus;
+    }
+    if (typeof rawRent.unitsRemaining === "number" && Number.isFinite(rawRent.unitsRemaining) && rawRent.unitsRemaining >= 0) {
+      rentMeta.unitsRemaining = rawRent.unitsRemaining;
+    }
+    if (typeof rawRent.availableFrom === "string" && rawRent.availableFrom.trim()) {
+      rentMeta.availableFrom = rawRent.availableFrom.trim().slice(0, 40);
+    }
+    if (typeof rawRent.parkingSlots === "number" && Number.isFinite(rawRent.parkingSlots) && rawRent.parkingSlots >= 0) {
+      rentMeta.parkingSlots = rawRent.parkingSlots;
+    }
+    if (typeof rawRent.facilityMode === "string" && ["shared", "ensuite", "self-contained"].includes(rawRent.facilityMode)) {
+      rentMeta.facilityMode = rawRent.facilityMode;
+    }
+    if (Array.isArray(rawRent.utilities)) {
+      rentMeta.utilities = rawRent.utilities
+        .filter((u): u is string => typeof u === "string" && Boolean(u.trim()))
+        .map((u) => u.trim().slice(0, 60))
+        .slice(0, 20);
+    }
+    if (typeof rawRent.landmarkDistance === "string" && rawRent.landmarkDistance.trim()) {
+      rentMeta.landmarkDistance = rawRent.landmarkDistance.trim().slice(0, 160);
+    }
+    if (typeof rawRent.videoUrl === "string" && isValidHttpUrl(rawRent.videoUrl)) {
+      rentMeta.videoUrl = rawRent.videoUrl.trim();
+    }
+    if (Object.keys(rentMeta).length > 0) {
+      sanitized.rental = rentMeta;
     }
   }
   return sanitized;
@@ -523,18 +628,38 @@ itemsRouter.post(
       }
     }
 
+    let resolvedCategoryId: string | null | undefined = body.categoryId;
     let createdCategorySlug: string | null = null;
-    if (body.categoryId) {
+    if (resolvedCategoryId) {
       const [category] = await db
         .select({ id: categories.id, slug: categories.slug })
         .from(categories)
-        .where(and(eq(categories.id, body.categoryId), eq(categories.tenantId, tenant.id)))
+        .where(and(eq(categories.id, resolvedCategoryId), eq(categories.tenantId, tenant.id)))
         .limit(1);
 
       if (!category) {
         throw new AppError("Specified category does not exist in this store.", 404, "CATEGORY_NOT_FOUND");
       }
       createdCategorySlug = category.slug;
+    } else if (
+      tenant.businessType === "REAL_ESTATE" ||
+      (tenant.settings as Record<string, unknown> | undefined)?.templateId === "real-estate" ||
+      (tenant.settings as Record<string, unknown> | undefined)?.templateId === "rentals"
+    ) {
+      resolvedCategoryId = await resolveAutoCategoryForListing(db, tenant.id, {
+        title: body.title,
+        description: body.description,
+        metadata: body.metadata,
+        attributes: body.attributes,
+      });
+      if (resolvedCategoryId) {
+        const [autoCat] = await db
+          .select({ slug: categories.slug })
+          .from(categories)
+          .where(and(eq(categories.id, resolvedCategoryId), eq(categories.tenantId, tenant.id)))
+          .limit(1);
+        createdCategorySlug = autoCat?.slug || null;
+      }
     }
 
     const slug = body.slug ? slugify(body.slug) : slugify(body.title);
@@ -559,7 +684,7 @@ itemsRouter.post(
     await db.insert(items).values({
       id: itemId,
       tenantId: tenant.id,
-      categoryId: body.categoryId || null,
+      categoryId: resolvedCategoryId,
       title: body.title,
       slug,
       description: body.description || null,
@@ -650,7 +775,16 @@ itemsRouter.put(
 
     // Verify item belongs to this tenant
     const [existing] = await db
-      .select({ id: items.id, images: items.images, sku: items.sku, itemType: items.itemType, slug: items.slug })
+      .select({
+        id: items.id,
+        title: items.title,
+        description: items.description,
+        categoryId: items.categoryId,
+        images: items.images,
+        sku: items.sku,
+        itemType: items.itemType,
+        slug: items.slug,
+      })
       .from(items)
       .where(and(eq(items.id, id), eq(items.tenantId, tenant.id)))
       .limit(1);
@@ -674,18 +808,39 @@ itemsRouter.put(
       }
     }
 
+    let resolvedCategoryId: string | null | undefined = body.categoryId;
     let createdCategorySlug: string | null = null;
-    if (body.categoryId) {
+    if (resolvedCategoryId) {
       const [category] = await db
         .select({ id: categories.id, slug: categories.slug })
         .from(categories)
-        .where(and(eq(categories.id, body.categoryId), eq(categories.tenantId, tenant.id)))
+        .where(and(eq(categories.id, resolvedCategoryId), eq(categories.tenantId, tenant.id)))
         .limit(1);
 
       if (!category) {
         throw new AppError("Specified category does not exist in this store.", 404, "CATEGORY_NOT_FOUND");
       }
       createdCategorySlug = category.slug;
+    } else if (
+      (body.categoryId === null || body.categoryId === "" || !existing.categoryId) &&
+      (tenant.businessType === "REAL_ESTATE" ||
+        (tenant.settings as Record<string, unknown> | undefined)?.templateId === "real-estate" ||
+        (tenant.settings as Record<string, unknown> | undefined)?.templateId === "rentals")
+    ) {
+      resolvedCategoryId = await resolveAutoCategoryForListing(db, tenant.id, {
+        title: body.title ?? existing.title,
+        description: body.description ?? existing.description ?? undefined,
+        metadata: body.metadata,
+        attributes: body.attributes,
+      });
+      if (resolvedCategoryId) {
+        const [autoCat] = await db
+          .select({ slug: categories.slug })
+          .from(categories)
+          .where(and(eq(categories.id, resolvedCategoryId), eq(categories.tenantId, tenant.id)))
+          .limit(1);
+        createdCategorySlug = autoCat?.slug || null;
+      }
     }
 
     const effectiveItemType = body.itemType ?? existing.itemType;
@@ -737,7 +892,7 @@ itemsRouter.put(
     if (body.images !== undefined) updateData.images = body.images;
     if (body.attributes !== undefined) updateData.attributes = body.attributes;
     if (body.metadata !== undefined) updateData.metadata = body.metadata;
-    if (body.categoryId !== undefined) updateData.categoryId = body.categoryId || null;
+    if (resolvedCategoryId !== undefined) updateData.categoryId = resolvedCategoryId || null;
 
     await db.update(items).set(updateData).where(and(eq(items.id, id), eq(items.tenantId, tenant.id)));
 

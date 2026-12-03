@@ -27,21 +27,87 @@ function ensureScriptLoaded(src) {
 
 async function mountRealEstateTemplateIfActive(tenant) {
   const tplMeta = window.Store254Templates?.resolveForTenant?.(tenant);
+  const isRentalsOnly =
+    tplMeta?.id === "rentals" ||
+    tenant?.settings?.templateId === "rentals" ||
+    tenant?.businessType === "RENTALS";
   const isRealEstate =
-    tplMeta?.id === "real-estate" ||
-    tenant?.businessType === "REAL_ESTATE" ||
-    tenant?.settings?.templateId === "real-estate";
+    !isRentalsOnly &&
+    (tplMeta?.id === "real-estate" ||
+      tenant?.businessType === "REAL_ESTATE" ||
+      tenant?.settings?.templateId === "real-estate");
 
   const mountEl = document.getElementById("real-estate-template-mount");
-  if (!isRealEstate || !mountEl) {
+  if ((!isRentalsOnly && !isRealEstate) || !mountEl) {
     mountEl?.classList.add("hidden");
     return false;
   }
 
-  await ensureStylesheetLoaded("/templates/real-estate/styles.css?v=20261202", "re-template-styles");
-  await ensureScriptLoaded("/templates/real-estate/theme-palette.js?v=20261202");
-  await ensureScriptLoaded("/templates/real-estate/mock-data.js?v=20261202");
-  await ensureScriptLoaded("/templates/real-estate/template.js?v=20261202");
+  if (isRentalsOnly) {
+    await ensureStylesheetLoaded("/templates/rentals/styles.css?v=20261203b", "rentals-template-styles");
+    await ensureScriptLoaded("/templates/real-estate/theme-palette.js?v=20261203b");
+    await ensureScriptLoaded("/templates/rentals/mock-data.js?v=20261203b");
+    await ensureScriptLoaded("/templates/rentals/template.js?v=20261203b");
+    if (!window.Store254RentalsData || !window.Store254RentalsApp) return false;
+
+    document.documentElement.setAttribute("data-active-template", "rentals");
+    document.getElementById("site-header")?.classList.add("hidden");
+    document.getElementById("store-info-banner")?.classList.add("hidden");
+    document.getElementById("storefront-view")?.classList.add("hidden");
+    document.getElementById("whatsapp-quick-contact")?.classList.add("hidden");
+    document.querySelector(".mobile-bottom-nav")?.classList.add("hidden");
+    document.getElementById("site-footer")?.classList.add("hidden");
+    document.getElementById("cart-drawer")?.classList.add("hidden");
+    document.getElementById("orders-drawer")?.classList.add("hidden");
+
+    const rentalsAgency = {
+      id: tenant.id,
+      name: tenant.name || "Rentals Portal",
+      tagline: tenant.settings?.tagline || "Verified Residential & Commercial Rentals Across Kenya",
+      description: tenant.settings?.description || "Browse vacant rooms, bedsitters, apartments, shops, offices, and godowns.",
+      theme: { primary: tenant.settings?.primaryColor || "#0d9488", secondary: "#134e4a", accent: "#14b8a6" },
+      contact: {
+        phone: tenant.settings?.phone || "",
+        whatsapp: tenant.settings?.whatsappNumber || tenant.settings?.phone || "",
+        email: tenant.settings?.contactEmail || "",
+        office: tenant.locationName || tenant.settings?.address || "",
+      },
+    };
+    const rentalListings = window.Store254RentalsData.mapStoreItemsToRentals(state.items || [], rentalsAgency);
+    mountEl.classList.remove("hidden");
+    const app = new window.Store254RentalsApp({
+      mountEl,
+      agency: rentalsAgency,
+      listings: rentalListings,
+      isPreview: false,
+      apiSubmitInquiry: async (payload) => {
+        const res = await apiFetch("/api/store/inquiries", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        if (res.ok && res.data?.success) {
+          return { ok: true, message: res.data.message || "Viewing request sent! We will contact you shortly." };
+        }
+        return {
+          ok: false,
+          message: res.data?.error?.message || "Could not submit your request. Please try again or call us directly.",
+        };
+      },
+    });
+    app.render();
+    window.activeRentalsStorefrontApp = app;
+    if (state.initialItemSlug && typeof app.openDetailModal === "function") {
+      const targetSlug = state.initialItemSlug;
+      state.initialItemSlug = "";
+      app.openDetailModal(targetSlug);
+    }
+    return true;
+  }
+
+  await ensureStylesheetLoaded("/templates/real-estate/styles.css?v=20261203b", "re-template-styles");
+  await ensureScriptLoaded("/templates/real-estate/theme-palette.js?v=20261203b");
+  await ensureScriptLoaded("/templates/real-estate/mock-data.js?v=20261203b");
+  await ensureScriptLoaded("/templates/real-estate/template.js?v=20261203b");
 
   if (!window.Store254RealEstateData || !window.Store254RealEstateApp) {
     return false;
@@ -175,14 +241,20 @@ async function loadStoreProfile() {
   if (res.ok && res.data.success) {
     state.activeTenant = res.data.data;
     const tplMeta = window.Store254Templates?.resolveForTenant?.(state.activeTenant);
+    const usesRentalsTemplate = Boolean(
+      tplMeta?.id === "rentals" ||
+      state.activeTenant?.businessType === "RENTALS" ||
+      state.activeTenant?.settings?.templateId === "rentals"
+    );
     const usesSpecializedTemplate = Boolean(
+      usesRentalsTemplate ||
       tplMeta?.id === "real-estate" ||
       state.activeTenant?.businessType === "REAL_ESTATE" ||
       state.activeTenant?.settings?.templateId === "real-estate"
     );
 
     if (usesSpecializedTemplate) {
-      document.documentElement.setAttribute("data-active-template", "real-estate");
+      document.documentElement.setAttribute("data-active-template", usesRentalsTemplate ? "rentals" : "real-estate");
       await mountRealEstateTemplateIfActive(state.activeTenant);
       document.getElementById("storefront-loading-screen")?.classList.add("hidden");
       document.documentElement.removeAttribute("data-storefront-pending");

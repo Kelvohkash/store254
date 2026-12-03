@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store254 Dedicated Rentals Template Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/templates/rentals/styles.css" />
+</head>
+<body style="margin:0;background:#f8fafc">
+  <div style="background:#0f172a;color:#fff;padding:0.6rem 1rem;font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem">
+    <strong>Store254 Dedicated Rentals Template — Residential, Commercial &amp; Mixed-Use</strong>
+    <select id="rentals-preview-color" style="border-radius:0.45rem;padding:0.25rem 0.5rem;color:#0f172a;font-size:0.78rem">
+      <option value="#2563eb">Ocean blue</option>
+      <option value="#0284c7">Light blue</option>
+      <option value="#16805a">Green</option>
+      <option value="#0d9488" selected>Turquoise</option>
+      <option value="#8b3fa5">Purple</option>
+      <option value="#4f46e5">Deep blue</option>
+      <option value="#9a3412">Brown</option>
+      <option value="#d97706">Orange</option>
+      <option value="#0f172a">Navy blue</option>
+    </select>
+  </div>
+  <div id="rentals-preview-mount"></div>
+  <script src="/templates/registry.js"></script>
+  <script src="/templates/real-estate/theme-palette.js"></script>
+  <script src="/templates/rentals/mock-data.js"></script>
+  <script src="/templates/rentals/template.js"></script>
+  <script>
+    (function () {
+      const data = window.Store254RentalsData;
+      const agency = JSON.parse(JSON.stringify(data.DEMO_RENTAL_AGENCY));
+      const app = new window.Store254RentalsApp({
+        mountEl: document.getElementById("rentals-preview-mount"),
+        agency,
+        listings: data.DEMO_RENTAL_LISTINGS,
+        isPreview: true,
+      });
+      app.render();
+      document.getElementById("rentals-preview-color")?.addEventListener("change", (ev) => {
+        agency.theme.primary = ev.target.value;
+        app.render();
+      });
+    })();
+  </script>
+</body>
+</html>

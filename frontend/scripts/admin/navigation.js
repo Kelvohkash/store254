@@ -41,10 +41,17 @@ function showPage(name) {
     const nav = document.getElementById(`nav-${p}`);
     if (nav) nav.classList.toggle('active', p === name);
   });
+  const workspaceAttr = document.documentElement.getAttribute('data-admin-workspace');
+  const isRentalsWorkspace =
+    workspaceAttr === 'rentals' && Boolean(window.Store254RentalsAdmin);
   const isReWorkspace =
-    document.documentElement.getAttribute('data-admin-workspace') === 'real-estate' &&
-    Boolean(window.Store254RealEstateAdmin);
-  const reText = isReWorkspace ? window.Store254RealEstateAdmin.PAGE_TEXT : null;
+    workspaceAttr === 'real-estate' && Boolean(window.Store254RealEstateAdmin);
+  const activeWorkspaceModule = isRentalsWorkspace
+    ? window.Store254RentalsAdmin
+    : isReWorkspace
+      ? window.Store254RealEstateAdmin
+      : null;
+  const reText = activeWorkspaceModule ? activeWorkspaceModule.PAGE_TEXT : null;
 
   const titles = {
     dashboard: reText?.dashboard?.title || 'Dashboard',
@@ -86,20 +93,34 @@ function showPage(name) {
     } else if (name === 'settings' || name === 'payments' || !canManageProducts) {
       headerAddBtn.classList.add('hidden');
     } else {
-      const addLabel = isReWorkspace ? 'Add Property / Plot' : 'Add Product';
+      const addLabel = isRentalsWorkspace
+        ? 'Add Rental Unit'
+        : isReWorkspace
+          ? 'Add Property / Rental'
+          : 'Add Product';
       headerAddBtn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>${addLabel}</span>`;
-      headerAddBtn.onclick = () => { showPage('products'); setTimeout(openAddProductModal, 100); };
+      headerAddBtn.onclick = () => {
+        if (isRentalsWorkspace && window.Store254RentalsAdmin?.openModal) {
+          showPage('products');
+          setTimeout(() => window.Store254RentalsAdmin.openModal(null), 80);
+          return;
+        }
+        showPage('products');
+        setTimeout(openAddProductModal, 100);
+      };
       headerAddBtn.classList.remove('hidden');
     }
   }
 
-  if (name === 'dashboard' && isReWorkspace) {
-    window.Store254RealEstateAdmin.refreshDashboard();
+  if (name === 'dashboard' && activeWorkspaceModule?.refreshDashboard) {
+    activeWorkspaceModule.refreshDashboard();
   }
   if (name === 'products' && typeof loadProducts === 'function') loadProducts();
   if (name === 'categories' && typeof loadCategories === 'function') loadCategories();
   if (name === 'orders') {
-    if (isReWorkspace) {
+    if (isRentalsWorkspace) {
+      window.Store254RentalsAdmin.refreshDashboard();
+    } else if (isReWorkspace) {
       window.Store254RealEstateAdmin.refreshDashboard();
     } else if (typeof loadOrders === 'function') {
       loadOrders();
