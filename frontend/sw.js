@@ -1,4 +1,4 @@
-const CACHE_VERSION = "store254-pwa-v28";
+const CACHE_VERSION = "store254-pwa-v29";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   "/",

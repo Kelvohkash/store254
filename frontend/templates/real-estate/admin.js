@@ -48,14 +48,6 @@
       title: "Site Visits & Buyer Leads",
       subtitle: "Schedule viewings and follow up with buyers and tenants",
     },
-    settings: {
-      title: "Agency Settings & Setup",
-      subtitle: "Update agency branding, colour, and real estate focus",
-    },
-    payments: {
-      title: "M-Pesa & Booking Fees",
-      subtitle: "Configure optional M-Pesa STK Push for deposits and booking fees",
-    },
   };
 
   function classifyRealEstateListing(item) {
@@ -270,8 +262,16 @@
       navOrders.innerHTML = `<i data-lucide="calendar-check" class="w-4 h-4"></i> Site Visits &amp; Leads ${badgeHtml}`;
     }
 
-    const navSettings = document.getElementById("nav-settings");
-    if (navSettings) navSettings.innerHTML = '<i data-lucide="settings" class="w-4 h-4"></i> Agency Settings';
+    for (const hideId of [
+      "sidebar-settings-heading",
+      "nav-settings",
+      "nav-payments",
+      "mobile-quick-settings",
+      "mobile-menu-settings",
+      "mobile-menu-payments",
+    ]) {
+      document.getElementById(hideId)?.classList.add("hidden");
+    }
 
     // Mobile bottom bar labels
     const mobProd = document.querySelector("#mobile-nav-products span");
@@ -389,7 +389,7 @@
         <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
         <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale</button>
         <button type="button" onclick="window.Store254RealEstateAdmin.openCreator('land')" class="btn-secondary text-xs">+ Add Plot / Land</button>
-        <button type="button" onclick="showPage('settings')" class="btn-secondary text-xs">Settings &amp; Colour</button>
+        <button type="button" onclick="showPage('categories')" class="btn-secondary text-xs">Auto Categories &amp; Focus</button>
       </div>
     `;
   }

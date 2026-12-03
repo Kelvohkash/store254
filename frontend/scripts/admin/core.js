@@ -355,18 +355,18 @@ async function bootApp(user) {
   if (isRentalsOnlyWorkspace) {
     document.documentElement.setAttribute('data-admin-workspace', 'rentals');
     await Promise.all([
-      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203b', 'rentals-admin-styles'),
-      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203b'),
-      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203b'),
+      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203c', 'rentals-admin-styles'),
+      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203c'),
+      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203c'),
     ]);
   } else if (isRealEstateWorkspace) {
     document.documentElement.setAttribute('data-admin-workspace', 'real-estate');
     await Promise.all([
-      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203b', 're-admin-styles'),
-      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203b', 'rentals-admin-styles'),
-      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203b'),
-      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203b'),
-      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203b'),
+      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203c', 're-admin-styles'),
+      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203c', 'rentals-admin-styles'),
+      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203c'),
+      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203c'),
+      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203c'),
     ]);
   } else {
     document.documentElement.removeAttribute('data-admin-workspace');

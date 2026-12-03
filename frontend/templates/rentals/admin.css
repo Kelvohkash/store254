@@ -11,7 +11,15 @@ html[data-admin-workspace="rentals"] #product-inventory-section,
 html[data-admin-workspace="rentals"] #product-artwork-section,
 html[data-admin-workspace="rentals"] #service-setup-section,
 html[data-admin-workspace="rentals"] #digital-setup-section,
-html[data-admin-workspace="rentals"] #product-type-wrap {
+html[data-admin-workspace="rentals"] #product-type-wrap,
+html[data-admin-workspace="rentals"] #sidebar-settings-heading,
+html[data-admin-workspace="rentals"] #nav-settings,
+html[data-admin-workspace="rentals"] #nav-payments,
+html[data-admin-workspace="rentals"] #mobile-quick-settings,
+html[data-admin-workspace="rentals"] #mobile-menu-settings,
+html[data-admin-workspace="rentals"] #mobile-menu-payments,
+html[data-admin-workspace="rentals"] #page-settings,
+html[data-admin-workspace="rentals"] #page-payments {
   display: none !important;
 }
 

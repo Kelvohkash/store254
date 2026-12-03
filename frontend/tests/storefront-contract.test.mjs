@@ -782,4 +782,23 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
 
   assert.match(adminCoreJs, /\/templates\/rentals\/admin\.js/);
   assert.doesNotMatch(adminHtml, /template|theme picker/i);
+
+  const [reAdminCss, navJs] = await Promise.all([
+    read("../templates/real-estate/admin.css"),
+    read("../scripts/admin/navigation.js"),
+  ]);
+  for (const sel of [
+    "#sidebar-settings-heading",
+    "#nav-settings",
+    "#nav-payments",
+    "#mobile-quick-settings",
+    "#mobile-menu-settings",
+    "#mobile-menu-payments",
+    "#page-settings",
+    "#page-payments",
+  ]) {
+    assert.ok(reAdminCss.includes(sel), `Real Estate admin.css should hide ${sel}`);
+    assert.ok(rentalsAdminCss.includes(sel), `Rentals admin.css should hide ${sel}`);
+  }
+  assert.match(navJs, /isPropertyAdminWorkspace/);
 });

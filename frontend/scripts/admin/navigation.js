@@ -15,7 +15,13 @@ function toggleAdminSidebar(forceOpen) {
 
 let mobilePageReturnTo = 'dashboard';
 
+function isPropertyAdminWorkspace() {
+  const ws = document.documentElement.getAttribute('data-admin-workspace');
+  return ws === 'real-estate' || ws === 'rentals';
+}
+
 function canAccessAdminPage(name) {
+  if ((name === 'settings' || name === 'payments') && isPropertyAdminWorkspace()) return false;
   if (typeof hasAdminPermission !== 'function') return true;
   if (name === 'dashboard' || name === 'settings') return true;
   if (name === 'products') return hasAdminPermission('manage_products');
@@ -26,6 +32,9 @@ function canAccessAdminPage(name) {
 }
 
 function showPage(name) {
+  if ((name === 'settings' || name === 'payments') && isPropertyAdminWorkspace()) {
+    name = 'dashboard';
+  }
   if (!canAccessAdminPage(name)) {
     if (typeof showToast === 'function') showToast('Your account does not have permission to open that section.', false);
     return;

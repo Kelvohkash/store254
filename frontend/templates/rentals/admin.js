@@ -91,14 +91,6 @@
       title: "Viewing Bookings & Tenant Leads",
       subtitle: "Follow up on house viewing requests and commercial space inquiries",
     },
-    settings: {
-      title: "Rentals Agency Settings",
-      subtitle: "Choose Residential / Commercial focus, branding colour, and contact details",
-    },
-    payments: {
-      title: "M-Pesa & Booking Fees",
-      subtitle: "Optional M-Pesa STK Push for rent booking deposits",
-    },
   };
 
   function getRentalItemDetails(item) {
@@ -936,6 +928,16 @@
     for (const [sel, icon, label] of navReplacements) {
       const el = document.querySelector(sel);
       if (el) el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i> ${esc(label)}`;
+    }
+    for (const hideId of [
+      "sidebar-settings-heading",
+      "nav-settings",
+      "nav-payments",
+      "mobile-quick-settings",
+      "mobile-menu-settings",
+      "mobile-menu-payments",
+    ]) {
+      document.getElementById(hideId)?.classList.add("hidden");
     }
     const headerAdd = document.getElementById("header-add-product");
     if (headerAdd) {
