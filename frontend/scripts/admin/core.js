@@ -353,32 +353,17 @@ async function bootApp(user) {
       (tenantInfo.businessType === 'REAL_ESTATE' || tenantInfo.settings?.templateId === 'real-estate')
   );
   if (isRentalsOnlyWorkspace) {
-    document.documentElement.setAttribute('data-admin-workspace', 'rentals');
-    await Promise.all([
-      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203c', 'rentals-admin-styles'),
-      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203c'),
-      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203c'),
-    ]);
-  } else if (isRealEstateWorkspace) {
-    document.documentElement.setAttribute('data-admin-workspace', 'real-estate');
-    await Promise.all([
-      loadAdminWorkspaceStylesheet('/templates/real-estate/admin.css?v=20261203c', 're-admin-styles'),
-      loadAdminWorkspaceStylesheet('/templates/rentals/admin.css?v=20261203c', 'rentals-admin-styles'),
-      loadAdminWorkspaceScript('/templates/rentals/mock-data.js?v=20261203c'),
-      loadAdminWorkspaceScript('/templates/rentals/admin.js?v=20261203c'),
-      loadAdminWorkspaceScript('/templates/real-estate/admin.js?v=20261203c'),
-    ]);
-  } else {
-    document.documentElement.removeAttribute('data-admin-workspace');
+    window.location.replace(`/templates/rentals/admin.html${window.location.search || ''}`);
+    return;
   }
+  if (isRealEstateWorkspace) {
+    window.location.replace(`/templates/real-estate/admin.html${window.location.search || ''}`);
+    return;
+  }
+  document.documentElement.removeAttribute('data-admin-workspace');
 
   if (!isSuspended && typeof loadDashboard === 'function') {
     await loadDashboard();
-  }
-  if (isRentalsOnlyWorkspace && window.Store254RentalsAdmin) {
-    await window.Store254RentalsAdmin.init(tenantInfo);
-  } else if (isRealEstateWorkspace && window.Store254RealEstateAdmin) {
-    await window.Store254RealEstateAdmin.init(tenantInfo);
   }
   lucide.createIcons();
 }

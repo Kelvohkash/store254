@@ -756,7 +756,48 @@ export default {
 
     // Admin routes get explicit noindex headers
     if (route.kind === "admin") {
-      const adminRes = await env.ASSETS.fetch(request);
+      let adminRequest = request;
+      const isStoreAdminPath =
+        url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html";
+      if (isTenantContext && isStoreAdminPath && request.method === "GET") {
+        try {
+          const tenantHeaders = buildTenantHeaders(url.host, explicitStoreSlug);
+          const cacheScope = explicitStoreSlug || hostInfo.hostname;
+          const { data: adminStorePayload } = await fetchCachedSeoJson<SeoStorefrontPayload>(
+            env.API,
+            "/api/seo/storefront",
+            cacheScope,
+            tenantHeaders,
+            clientIp,
+            ctx,
+            60
+          );
+          if (adminStorePayload?.tenant) {
+            const adminTenantSettings = parseTenantSettings(adminStorePayload.tenant.settings);
+            const adminIsRentals =
+              adminStorePayload.tenant.businessType === "RENTALS" ||
+              adminTenantSettings.templateId === "rentals";
+            const adminIsRealEstate =
+              !adminIsRentals &&
+              (adminStorePayload.tenant.businessType === "REAL_ESTATE" ||
+                adminTenantSettings.templateId === "real-estate");
+            if (adminIsRentals) {
+              adminRequest = new Request(new URL("/templates/rentals/admin.html", url.origin), {
+                method: "GET",
+                headers: request.headers,
+              });
+            } else if (adminIsRealEstate) {
+              adminRequest = new Request(new URL("/templates/real-estate/admin.html", url.origin), {
+                method: "GET",
+                headers: request.headers,
+              });
+            }
+          }
+        } catch {
+          // Fall back to default admin shell only if tenant lookup fails
+        }
+      }
+      const adminRes = await env.ASSETS.fetch(adminRequest);
       return withSecurityHeaders(withRobotsHeader(adminRes, "noindex, nofollow"), {
         isLocalHost: hostInfo.isLocalHost,
       });
@@ -990,19 +1031,71 @@ export default {
           tenantSettings.templateId === "real-estate");
       const usesDedicatedPropertyTemplate = isRentalsTemplate || isRealEstateTemplate;
 
+      if (usesDedicatedPropertyTemplate) {
+        const templateShellPath = isRentalsTemplate
+          ? "/templates/rentals/storefront.html"
+          : "/templates/real-estate/storefront.html";
+        const templateAsset = await env.ASSETS.fetch(
+          new Request(new URL(templateShellPath, url.origin), {
+            method: "GET",
+            headers: request.headers,
+          })
+        );
+        const ssrInlineJson = JSON.stringify({
+          tenant: storefrontPayload.tenant,
+          categories: storefrontPayload.categories || [],
+          items: storefrontPayload.items || [],
+        })
+          .replace(/</g, "\\u003c")
+          .replace(/>/g, "\\u003e")
+          .replace(/&/g, "\\u0026");
+
+        const dedicatedRewriter = new HTMLRewriter()
+          .on('link[rel="icon"], link[rel="apple-touch-icon"]', {
+            element(el) {
+              if (ssrShareIconUrl) {
+                el.setAttribute("href", ssrShareIconUrl);
+                el.removeAttribute("type");
+                el.removeAttribute("sizes");
+              }
+            },
+          })
+          .on("title", {
+            element(el) {
+              el.setInnerContent(seo.title);
+            },
+          })
+          .on('meta[name="description"]', {
+            element(el) {
+              el.setAttribute("content", seo.description);
+            },
+          })
+          .on('link[rel="search"]', {
+            element(el) {
+              el.setAttribute("title", `Search ${storefrontPayload.tenant.name}`);
+              el.setAttribute("href", `${canonicalOrigin}/opensearch.xml`);
+            },
+          })
+          .on("head", {
+            element(el) {
+              el.append(seo.headTagsHtml, { html: true });
+              el.append(`<script>window.__STORE254_SSR__=${ssrInlineJson};</script>`, { html: true });
+            },
+          });
+
+        const transformedTemplate = dedicatedRewriter.transform(templateAsset);
+        const templateRobots =
+          hostInfo.isPreviewHost || seo.status >= 400 ? "noindex, nofollow" : seo.robots;
+        return withSecurityHeaders(
+          withRobotsHeader(transformedTemplate, templateRobots, seo.status),
+          { isLocalHost: hostInfo.isLocalHost }
+        );
+      }
+
       let rewriter = new HTMLRewriter()
         .on('#platform-hero, .platform-nav-links, #platform-mobile-menu, #footer-platform-links, link[rel="manifest"]', {
           element(el) {
             el.remove();
-          },
-        })
-        .on("html", {
-          element(el) {
-            if (isRentalsTemplate) {
-              el.setAttribute("data-active-template", "rentals");
-            } else if (isRealEstateTemplate) {
-              el.setAttribute("data-active-template", "real-estate");
-            }
           },
         })
         .on('link[rel="icon"], link[rel="apple-touch-icon"]', {
@@ -1053,11 +1146,6 @@ export default {
         .on("head", {
           element(el) {
             el.append(seo.headTagsHtml, { html: true });
-            if (isRentalsTemplate) {
-              el.append('<link id="rentals-template-styles" rel="stylesheet" href="/templates/rentals/styles.css?v=20261203b">', { html: true });
-            } else if (isRealEstateTemplate) {
-              el.append('<link id="re-template-styles" rel="stylesheet" href="/templates/real-estate/styles.css?v=20261203b">', { html: true });
-            }
           },
         });
 

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" data-admin-workspace="rentals">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rentals Admin — Store254</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/pwa-icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203d" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203d" />
+  <link rel="stylesheet" href="/templates/rentals/admin.css?v=20261203d" />
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <div class="w-14 h-14 bg-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+          <i data-lucide="building-2" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900">Rentals Admin</h1>
+        <p id="login-store-name" class="text-sm text-slate-500 mt-1">Sign in to manage residential &amp; commercial rentals</p>
+        <a href="/" class="text-xs text-teal-700 hover:underline mt-1 inline-block">← Back to Rentals Portal</a>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-xl border border-slate-200 p-7">
+        <div id="login-error" class="hidden mb-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm font-semibold"></div>
+        <form id="rental-login-form">
+          <div class="mb-4">
+            <label class="label" for="login-email">Email or Username</label>
+            <input id="login-email" type="text" required class="input" placeholder="owner@agency.co.ke" />
+          </div>
+          <div class="mb-6">
+            <label class="label" for="login-password">Password</label>
+            <input id="login-password" type="password" required class="input" placeholder="••••••••" />
+          </div>
+          <button type="submit" id="login-btn" class="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl transition-all flex items-center justify-center gap-2">
+            <span>Sign In to Rentals Admin</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE RENTALS ADMIN SHELL -->
+  <div id="app-shell" class="admin-shell hidden flex overflow-hidden">
+    <aside id="mobile-sidebar" class="admin-sidebar flex flex-col shrink-0 overflow-y-auto">
+      <div class="p-5 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-teal-600 rounded-xl flex items-center justify-center shrink-0">
+            <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="sidebar-store-name" class="font-black text-slate-900 text-sm truncate">Rentals Portal</p>
+            <p class="text-[10px] text-teal-700 font-semibold">Rentals Workspace</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-2 pb-1">Overview</div>
+        <a class="sidebar-link active" id="nav-dashboard" onclick="showPage('dashboard')">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Rentals Overview
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Rentals Management</div>
+        <a class="sidebar-link" id="nav-products" onclick="showPage('products')">
+          <i data-lucide="home" class="w-4 h-4"></i> Rental Units
+        </a>
+        <a class="sidebar-link" id="nav-categories" onclick="showPage('categories')">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Auto Categories
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Tenants</div>
+        <a class="sidebar-link" id="nav-orders" onclick="showPage('orders')">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i> Viewing Leads
+          <span id="sidebar-pending-badge" class="hidden ml-auto bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full"></span>
+        </a>
+      </nav>
+
+      <div class="p-3 border-t border-slate-100">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 mb-2">
+          <div class="w-7 h-7 rounded-full bg-teal-100 flex items-center justify-center">
+            <i data-lucide="user" class="w-3.5 h-3.5 text-teal-700"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="text-xs font-bold text-slate-700 truncate">Owner</p>
+            <p id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">OWNER</p>
+          </div>
+        </div>
+        <a href="/" target="_blank" class="sidebar-link text-xs text-slate-500 mb-1">
+          <i data-lucide="external-link" class="w-4 h-4"></i> View Rentals Site
+        </a>
+        <button type="button" onclick="handleLogout()" class="sidebar-link text-xs text-red-500 hover:bg-red-50 hover:text-red-600 w-full text-left">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="admin-sidebar-backdrop" onclick="toggleAdminSidebar(false)"></div>
+
+    <main class="admin-main flex-1 overflow-y-auto">
+      <header class="admin-topbar bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleAdminSidebar(true)" class="admin-hamburger w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center text-slate-700 shrink-0" aria-label="Open menu">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-xl font-black text-slate-900 truncate">Rentals Overview</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Manage residential &amp; commercial rentals, vacancies, and viewing leads</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="header-add-product" type="button" onclick="window.Store254RentalsAdmin?.openModal?.(null)" class="btn-primary text-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i><span>Add Rental Unit</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="p-6 max-w-7xl mx-auto space-y-6">
+        <!-- DASHBOARD -->
+        <section id="page-dashboard">
+          <div id="dashboard-metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Rental Units</p>
+              <p id="stat-products" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Viewing Requests</p>
+              <p id="stat-orders" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Vacant / Available</p>
+              <p id="stat-pending" class="text-2xl font-black text-emerald-700 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Residential · Commercial</p>
+              <p id="stat-revenue" class="text-lg font-black text-slate-900 mt-1">0 Res · 0 Comm</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="font-black text-slate-900 text-sm">Recent Viewing Bookings &amp; Tenant Leads</h3>
+              <button type="button" onclick="showPage('orders')" class="text-xs font-bold text-teal-700 hover:underline">Manage all →</button>
+            </div>
+            <div id="dashboard-recent-inquiries" class="space-y-2.5 text-sm text-slate-500">Loading...</div>
+          </div>
+        </section>
+
+        <!-- RENTAL UNITS -->
+        <section id="page-products" class="hidden">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <input id="product-search" type="search" placeholder="Search rental units by title, estate, town, or utility..." class="input flex-1" oninput="filterProducts()" />
+            <span id="products-count-badge" class="text-xs font-bold text-slate-500 shrink-0"></span>
+          </div>
+          <div id="rentals-dedicated-workspace"></div>
+        </section>
+
+        <!-- AUTO CATEGORIES & RENTAL FOCUS -->
+        <section id="page-categories" class="hidden">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-base font-black text-slate-900">Automated Rental Categories</h3>
+              <p class="text-xs text-slate-500 mt-1">No manual category creation needed — every Residential or Commercial rental unit automatically maps to its matching Kenyan category and search filters.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="rental-tune-primary" value="residential" checked class="rounded border-slate-300 text-teal-700" />
+                <span class="font-bold text-slate-800">Residential (Rooms, Bedsitters, 1BR-4BR+, Maisonettes)</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="rental-tune-primary" value="commercial" checked class="rounded border-slate-300 text-teal-700" />
+                <span class="font-bold text-slate-800">Commercial (Shops, Offices, Godowns, Workshops)</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="rental-tune-primary" value="mixed-use" class="rounded border-slate-300 text-teal-700" />
+                <span class="font-bold text-slate-800">Mixed-Use Properties</span>
+              </label>
+            </div>
+            <button type="button" onclick="saveRentalsFocusTune()" class="btn-primary text-xs">Sync Rentals Backend &amp; Auto-Categories</button>
+            <div id="rentals-auto-cat-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2"></div>
+          </div>
+        </section>
+
+        <!-- VIEWING LEADS -->
+        <section id="page-orders" class="hidden">
+          <div id="rentals-leads-list" class="space-y-2.5"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="admin-mobile-nav" aria-label="Mobile rentals navigation">
+    <button type="button" id="mobile-nav-dashboard" class="active" onclick="showPage('dashboard')"><i data-lucide="layout-dashboard"></i><span>Home</span></button>
+    <button type="button" id="mobile-nav-products" onclick="showPage('products')"><i data-lucide="home"></i><span>Units</span></button>
+    <button type="button" id="mobile-nav-orders" onclick="showPage('orders')"><i data-lucide="calendar-check"></i><span>Leads</span></button>
+    <button type="button" id="mobile-nav-categories" onclick="showPage('categories')"><i data-lucide="sparkles"></i><span>Categories</span></button>
+  </nav>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script src="/scripts/admin/media-optimizer.js?v=20261203d"></script>
+  <script src="/templates/rentals/mock-data.js?v=20261203d"></script>
+  <script src="/templates/rentals/admin.js?v=20261203d"></script>
+  <script src="/templates/rentals/admin-standalone.js?v=20261203d"></script>
+</body>
+</html>

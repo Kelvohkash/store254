@@ -715,7 +715,7 @@ test("Real Estate template lives in templates/ folder, offers all 9 Store254 col
   assert.match(reAdminJs, /Rentals, Sales & Land/);
   assert.match(reAdminJs, /Site Visits &amp; Leads/);
   assert.match(reAdminCss, /data-admin-workspace="real-estate"/);
-  assert.match(adminCoreJs, /\/templates\/real-estate\/admin\.js/);
+  assert.match(adminCoreJs, /\/templates\/real-estate\/admin\.html/);
 });
 
 test("Dedicated Rentals template separates Residential/Commercial rentals from Sales and Land workflows", async () => {
@@ -780,25 +780,53 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reAdminJs, /renderRentalsWorkspace/);
   assert.match(reTplJs, /Monthly Rent &amp; Move-In Terms/);
 
-  assert.match(adminCoreJs, /\/templates\/rentals\/admin\.js/);
-  assert.doesNotMatch(adminHtml, /template|theme picker/i);
-
-  const [reAdminCss, navJs] = await Promise.all([
-    read("../templates/real-estate/admin.css"),
-    read("../scripts/admin/navigation.js"),
+  const [
+    reAdminStandaloneHtml,
+    reAdminStandaloneJs,
+    reStorefrontHtml,
+    rentalsAdminStandaloneHtml,
+    rentalsAdminStandaloneJs,
+    rentalsStorefrontHtml,
+    workerTs,
+  ] = await Promise.all([
+    read("../templates/real-estate/admin.html"),
+    read("../templates/real-estate/admin-standalone.js"),
+    read("../templates/real-estate/storefront.html"),
+    read("../templates/rentals/admin.html"),
+    read("../templates/rentals/admin-standalone.js"),
+    read("../templates/rentals/storefront.html"),
+    read("../src/worker.ts"),
   ]);
-  for (const sel of [
-    "#sidebar-settings-heading",
-    "#nav-settings",
-    "#nav-payments",
-    "#mobile-quick-settings",
-    "#mobile-menu-settings",
-    "#mobile-menu-payments",
-    "#page-settings",
-    "#page-payments",
+
+  // Completely independent Admin shells with M-Pesa / Payments & Settings removed entirely
+  for (const [label, html] of [
+    ["real-estate/admin.html", reAdminStandaloneHtml],
+    ["rentals/admin.html", rentalsAdminStandaloneHtml],
   ]) {
-    assert.ok(reAdminCss.includes(sel), `Real Estate admin.css should hide ${sel}`);
-    assert.ok(rentalsAdminCss.includes(sel), `Rentals admin.css should hide ${sel}`);
+    assert.doesNotMatch(html, /id="nav-settings"/, `${label} must not include nav-settings`);
+    assert.doesNotMatch(html, /id="nav-payments"/, `${label} must not include nav-payments`);
+    assert.doesNotMatch(html, /id="page-settings"/, `${label} must not include page-settings`);
+    assert.doesNotMatch(html, /id="page-payments"/, `${label} must not include page-payments`);
+    assert.doesNotMatch(html, /M-Pesa/i, `${label} must not include M-Pesa`);
   }
-  assert.match(navJs, /isPropertyAdminWorkspace/);
+
+  // Completely independent Storefront shells without default retail chrome or loading overlay
+  for (const [label, html] of [
+    ["real-estate/storefront.html", reStorefrontHtml],
+    ["rentals/storefront.html", rentalsStorefrontHtml],
+  ]) {
+    assert.doesNotMatch(html, /id="site-header"/, `${label} must not include retail header`);
+    assert.doesNotMatch(html, /id="storefront-view"/, `${label} must not include retail catalog shell`);
+    assert.doesNotMatch(html, /id="storefront-loading-screen"/, `${label} must not include default loading screen`);
+    assert.doesNotMatch(html, /id="cart-drawer"/, `${label} must not include retail cart drawer`);
+  }
+
+  assert.match(reAdminStandaloneJs, /SALE_PROPERTIES/);
+  assert.match(reAdminStandaloneJs, /LAND_PLOTS/);
+  assert.match(reAdminStandaloneJs, /openCreator/);
+  assert.match(rentalsAdminStandaloneJs, /renderRentalsWorkspaceHost/);
+  assert.match(workerTs, /\/templates\/real-estate\/admin\.html/);
+  assert.match(workerTs, /\/templates\/rentals\/admin\.html/);
+  assert.match(workerTs, /\/templates\/real-estate\/storefront\.html/);
+  assert.match(workerTs, /\/templates\/rentals\/storefront\.html/);
 });

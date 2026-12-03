@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en" data-admin-workspace="real-estate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real Estate Agency Admin — Store254</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#16805a" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/pwa-icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203d" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203d" />
+  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203d" />
+  <link rel="stylesheet" href="/templates/rentals/admin.css?v=20261203d" />
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <div class="w-14 h-14 bg-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+          <i data-lucide="building-2" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900">Real Estate Admin</h1>
+        <p id="login-store-name" class="text-sm text-slate-500 mt-1">Sign in to manage rentals, properties, land &amp; site visits</p>
+        <a href="/" class="text-xs text-emerald-700 hover:underline mt-1 inline-block">← Back to agency website</a>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-xl border border-slate-200 p-7">
+        <div id="login-error" class="hidden mb-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm font-semibold"></div>
+        <form id="re-login-form">
+          <div class="mb-4">
+            <label class="label" for="login-email">Email or Username</label>
+            <input id="login-email" type="text" required class="input" placeholder="owner@agency.co.ke" />
+          </div>
+          <div class="mb-6">
+            <label class="label" for="login-password">Password</label>
+            <input id="login-password" type="password" required class="input" placeholder="••••••••" />
+          </div>
+          <button type="submit" id="login-btn" class="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl transition-all flex items-center justify-center gap-2">
+            <span>Sign In to Agency Admin</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE REAL ESTATE ADMIN SHELL -->
+  <div id="app-shell" class="admin-shell hidden flex overflow-hidden">
+    <aside id="mobile-sidebar" class="admin-sidebar flex flex-col shrink-0 overflow-y-auto">
+      <div class="p-5 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-emerald-700 rounded-xl flex items-center justify-center shrink-0">
+            <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="sidebar-store-name" class="font-black text-slate-900 text-sm truncate">Real Estate Agency</p>
+            <p class="text-[10px] text-emerald-700 font-semibold">Agency Workspace</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-2 pb-1">Overview</div>
+        <a class="sidebar-link active" id="nav-dashboard" onclick="showPage('dashboard')">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Agency Overview
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Inventory</div>
+        <a class="sidebar-link" id="nav-products" onclick="showPage('products')">
+          <i data-lucide="building-2" class="w-4 h-4"></i> Rentals, Sales &amp; Land
+        </a>
+        <a class="sidebar-link" id="nav-categories" onclick="showPage('categories')">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Auto Categories
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Clients</div>
+        <a class="sidebar-link" id="nav-orders" onclick="showPage('orders')">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i> Site Visits &amp; Leads
+          <span id="sidebar-pending-badge" class="hidden ml-auto bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full"></span>
+        </a>
+      </nav>
+
+      <div class="p-3 border-t border-slate-100">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 mb-2">
+          <div class="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center">
+            <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-700"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="text-xs font-bold text-slate-700 truncate">Owner</p>
+            <p id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">OWNER</p>
+          </div>
+        </div>
+        <a href="/" target="_blank" class="sidebar-link text-xs text-slate-500 mb-1">
+          <i data-lucide="external-link" class="w-4 h-4"></i> View Agency Site
+        </a>
+        <button type="button" onclick="handleLogout()" class="sidebar-link text-xs text-red-500 hover:bg-red-50 hover:text-red-600 w-full text-left">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="admin-sidebar-backdrop" onclick="toggleAdminSidebar(false)"></div>
+
+    <main class="admin-main flex-1 overflow-y-auto">
+      <header class="admin-topbar bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleAdminSidebar(true)" class="admin-hamburger w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center text-slate-700 shrink-0" aria-label="Open menu">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-xl font-black text-slate-900 truncate">Agency Overview</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Manage rentals, for-sale homes, titled land, and site visit requests</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="header-add-rental" type="button" onclick="openCreator('rental')" class="btn-secondary text-xs">+ Rental</button>
+          <button id="header-add-product" type="button" onclick="openCreator('sale')" class="btn-primary text-xs">+ Property / Plot</button>
+        </div>
+      </header>
+
+      <div class="p-6 max-w-7xl mx-auto space-y-6">
+        <!-- DASHBOARD -->
+        <section id="page-dashboard">
+          <div id="re-admin-focus-banner" class="re-admin-focus-banner"></div>
+
+          <div id="dashboard-metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active Listings</p>
+              <p id="stat-products" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Site Visits &amp; Leads</p>
+              <p id="stat-orders" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pending Follow-up</p>
+              <p id="stat-pending" class="text-2xl font-black text-amber-600 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Rent · Sale · Land</p>
+              <p id="stat-revenue" class="text-lg font-black text-slate-900 mt-1">0R · 0S · 0L</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="font-black text-slate-900 text-sm">Recent Site Visits &amp; Buyer Leads</h3>
+              <button type="button" onclick="showPage('orders')" class="text-xs font-bold text-emerald-700 hover:underline">Manage all →</button>
+            </div>
+            <div id="dashboard-recent-orders" class="space-y-2.5 text-sm text-slate-500">Loading...</div>
+          </div>
+        </section>
+
+        <!-- LISTINGS (RENTALS + FOR-SALE + LAND) -->
+        <section id="page-products" class="hidden">
+          <div class="re-admin-quickbar">
+            <div>
+              <div class="text-xs font-black text-slate-900">Create Listing by Workflow</div>
+              <div class="text-[11px] text-slate-500">Categories auto-assign when saved — choose Rentals, For-Sale Properties, or Land &amp; Plots.</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
+              <button type="button" onclick="openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale Property</button>
+              <button type="button" onclick="openCreator('land')" class="btn-secondary text-xs">+ Add Land / Plot</button>
+            </div>
+          </div>
+
+          <div class="admin-products-toolbar flex flex-col gap-3 mb-5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="admin-search-wrap relative flex-1">
+                <i data-lucide="search" class="admin-search-icon w-4 h-4 text-slate-400"></i>
+                <input id="product-search" type="search" placeholder="Search rentals, houses, commercial spaces, or plots..." class="input w-full" oninput="filterProducts()" />
+              </div>
+              <span id="products-count-badge" class="admin-count-badge text-xs font-bold text-slate-500 shrink-0"></span>
+            </div>
+            <div id="product-filter-chips" class="admin-filter-chips flex gap-2 flex-wrap">
+              <button type="button" data-re-prop-filter="ALL" class="btn-primary text-xs">All Listings</button>
+              <button type="button" data-re-prop-filter="RENTALS" class="btn-secondary text-xs">Rentals (Res &amp; Comm)</button>
+              <button type="button" data-re-prop-filter="SALE_PROPERTIES" class="btn-secondary text-xs">For-Sale Properties</button>
+              <button type="button" data-re-prop-filter="LAND_PLOTS" class="btn-secondary text-xs">Land &amp; Plots</button>
+              <button type="button" data-re-prop-filter="PUBLISHED" class="btn-secondary text-xs">Published</button>
+              <button type="button" data-re-prop-filter="DRAFT" class="btn-secondary text-xs">Drafts</button>
+            </div>
+          </div>
+
+          <div id="re-table-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                <tr>
+                  <th class="px-5 py-3 text-left">Listing</th>
+                  <th class="px-5 py-3 text-left">Workflow &amp; Category</th>
+                  <th class="px-5 py-3 text-left">Price / Rent</th>
+                  <th class="px-5 py-3 text-left">Specs &amp; Location</th>
+                  <th class="px-5 py-3 text-left">Status</th>
+                  <th class="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="products-table-body" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">Loading listings...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="rentals-dedicated-workspace" class="hidden"></div>
+        </section>
+
+        <!-- AUTO CATEGORIES -->
+        <section id="page-categories" class="hidden">
+          <div id="re-auto-categories-panel" class="re-auto-cat-panel"></div>
+        </section>
+
+        <!-- SITE VISITS & BUYER LEADS -->
+        <section id="page-orders" class="hidden"></section>
+      </div>
+    </main>
+  </div>
+
+  <!-- FOR-SALE PROPERTY & LAND MODAL (Rentals use dedicated Store254RentalsAdmin modal) -->
+  <div id="re-property-modal" class="rental-modal-backdrop hidden">
+    <div class="rental-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="re-prop-modal-title">
+      <div class="rental-modal-header">
+        <div>
+          <h3 id="re-prop-modal-title" class="text-base font-black text-slate-900">Add Property / Plot</h3>
+          <p class="text-xs text-slate-500">Auto-sorted into Homes For Sale or Land &amp; Titled Plots.</p>
+        </div>
+        <button type="button" onclick="closePropertyModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="re-property-form" class="p-5 space-y-4">
+        <input type="hidden" id="re-prop-id" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="re-prop-category">Category *</label>
+            <select id="re-prop-category" class="input">
+              <option value="house">House / Maisonette / Villa</option>
+              <option value="apartment">Apartment / Penthouse</option>
+              <option value="land">Land / 50x100 Plot / Acreage</option>
+              <option value="commercial">Commercial Building</option>
+              <option value="off-plan">Off-Plan Development</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="re-prop-status">Market Status</label>
+            <select id="re-prop-status" class="input">
+              <option value="available">Available</option>
+              <option value="featured">Featured</option>
+              <option value="reserved">Reserved / Deposit Paid</option>
+              <option value="sold">Sold</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="re-prop-publish">Visibility</label>
+            <select id="re-prop-publish" class="input">
+              <option value="PUBLISHED">Published (Visible)</option>
+              <option value="DRAFT">Draft (Hidden)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="re-prop-title">Listing Title *</label>
+            <input id="re-prop-title" type="text" required class="input" placeholder="e.g. Syokimau 4BR Maisonette or Kenol 50x100 Plot" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-price">Asking / Cash Price (KES) *</label>
+            <input id="re-prop-price" type="number" min="1" required class="input" placeholder="e.g. 950000" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="re-prop-location">Estate / Town &amp; County *</label>
+            <input id="re-prop-location" type="text" required class="input" placeholder="e.g. Kenol, Murang'a" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-landmark">Landmark / Distance</label>
+            <input id="re-prop-landmark" type="text" class="input" placeholder="e.g. 600m off Kenol-Nyeri Highway" />
+          </div>
+        </div>
+
+        <!-- Residential Sale Specs -->
+        <div id="re-prop-building-specs" class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="re-prop-bedrooms">Bedrooms</label>
+            <input id="re-prop-bedrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 4" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-bathrooms">Bathrooms</label>
+            <input id="re-prop-bathrooms" type="number" min="0" max="20" class="input" placeholder="e.g. 3" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-area-sqm">Floor Area (sq.m)</label>
+            <input id="re-prop-area-sqm" type="number" min="1" class="input" placeholder="e.g. 240" />
+          </div>
+        </div>
+
+        <!-- Land & Plots Specs -->
+        <div id="re-prop-land-specs" class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="re-prop-plot-size">Plot Size</label>
+            <input id="re-prop-plot-size" type="text" class="input" placeholder="e.g. 50x100 ft or 1/8 Acre" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-title-type">Title Type</label>
+            <select id="re-prop-title-type" class="input">
+              <option value="Freehold">Ready Freehold Title</option>
+              <option value="Leasehold">Leasehold Title</option>
+              <option value="Mother Title">Mother Title (Subdivision In Progress)</option>
+              <option value="Share Certificate">Share Certificate</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="re-prop-zoning">Zoning</label>
+            <select id="re-prop-zoning" class="input">
+              <option value="Residential">Residential</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Mixed-Use">Mixed-Use</option>
+              <option value="Agricultural">Agricultural</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Installment Plan -->
+        <div class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="re-prop-dep-pct">Installment Deposit %</label>
+            <input id="re-prop-dep-pct" type="number" min="0" max="95" class="input" placeholder="e.g. 30 (optional)" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-months">Installment Months</label>
+            <input id="re-prop-months" type="number" min="1" max="120" class="input" placeholder="e.g. 12 (optional)" />
+          </div>
+          <div>
+            <label class="label" for="re-prop-video">Video Tour URL</label>
+            <input id="re-prop-video" type="url" class="input" placeholder="https://youtube.com/..." />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="re-prop-description">Description &amp; Highlights</label>
+            <textarea id="re-prop-description" rows="3" class="input" placeholder="Beaconed plots, graded access roads, electricity/water on site, Ardhisasa verified..."></textarea>
+          </div>
+          <div class="space-y-2">
+            <label class="label">Property / Plot Photos (Max 5)</label>
+            <label class="btn-secondary text-xs cursor-pointer inline-flex">
+              <span>+ Upload Photos</span>
+              <input id="re-prop-photo-upload" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <div id="re-prop-photo-strip" class="rental-photo-strip"></div>
+            <div id="re-prop-upload-status" class="text-[11px] text-slate-500"></div>
+          </div>
+        </div>
+
+        <div id="re-prop-error" class="hidden rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closePropertyModal()" class="btn-secondary text-xs">Cancel</button>
+          <button id="re-prop-save-btn" type="submit" class="btn-primary text-xs">Save Listing</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="admin-mobile-nav" aria-label="Mobile agency navigation">
+    <button type="button" id="mobile-nav-dashboard" class="active" onclick="showPage('dashboard')"><i data-lucide="layout-dashboard"></i><span>Home</span></button>
+    <button type="button" id="mobile-nav-products" onclick="showPage('products')"><i data-lucide="building-2"></i><span>Listings</span></button>
+    <button type="button" id="mobile-nav-orders" onclick="showPage('orders')"><i data-lucide="calendar-check"></i><span>Visits</span></button>
+    <button type="button" id="mobile-nav-categories" onclick="showPage('categories')"><i data-lucide="sparkles"></i><span>Categories</span></button>
+  </nav>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script src="/scripts/admin/media-optimizer.js?v=20261203d"></script>
+  <script src="/templates/rentals/mock-data.js?v=20261203d"></script>
+  <script src="/templates/rentals/admin.js?v=20261203d"></script>
+  <script src="/templates/real-estate/admin-standalone.js?v=20261203d"></script>
+</body>
+</html>
