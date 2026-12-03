@@ -30,6 +30,8 @@
     propertyFilter: "ALL",
     modalImages: [],
     modalAmenities: [],
+    settingBannerUrl: "",
+    settingLogoUrl: "",
   };
 
   const LAND_PRESET_AMENITIES = [
@@ -156,13 +158,14 @@
     products: ["Properties & Plots", "Publish houses, apartments, and titled plots for cash or installment purchase"],
     categories: ["Auto Categories", "Listings automatically sort into Houses, Apartments, Commercial & Titled Land"],
     orders: ["Site Visits & Leads", "Schedule guided viewings and follow up with buyers & investors"],
+    settings: ["Agency Settings", "Customize hero headline, background image, mobile numbers, office & colour"],
   };
 
   function showPage(name) {
     const target = PAGE_META[name] ? name : "dashboard";
     global.currentPage = target;
     toggleAdminSidebar(false);
-    ["dashboard", "products", "categories", "orders"].forEach((p) => {
+    ["dashboard", "products", "categories", "orders", "settings"].forEach((p) => {
       document.getElementById(`page-${p}`)?.classList.toggle("hidden", p !== target);
       document.getElementById(`nav-${p}`)?.classList.toggle("active", p === target);
       document.getElementById(`mobile-nav-${p}`)?.classList.toggle("active", p === target);
@@ -177,6 +180,7 @@
     if (target === "categories") renderAutoCategoriesPanel();
     if (target === "orders") renderInquiriesPage();
     if (target === "dashboard") refreshDashboard();
+    if (target === "settings") populateSettingsForm();
   }
   global.showPage = showPage;
 
@@ -750,13 +754,7 @@
         "--re-admin-primary",
         STATE.tenant.settings?.primaryColor || "#16805a"
       );
-      const s = STATE.tenant.settings || {};
-      const badgeIn = document.getElementById("re-hero-badge-input");
-      const tagIn = document.getElementById("re-hero-tagline-input");
-      const descIn = document.getElementById("re-hero-desc-input");
-      if (badgeIn) badgeIn.value = s.heroBadge || "";
-      if (tagIn) tagIn.value = s.tagline || "";
-      if (descIn) descIn.value = s.description || "";
+      populateSettingsForm();
     }
 
     await loadProducts();
@@ -764,36 +762,136 @@
     if (global.lucide?.createIcons) global.lucide.createIcons();
   }
 
-  global.saveHeroCopy = async () => {
-    const heroBadge = (document.getElementById("re-hero-badge-input")?.value || "").trim();
-    const tagline = (document.getElementById("re-hero-tagline-input")?.value || "").trim();
-    const description = (document.getElementById("re-hero-desc-input")?.value || "").trim();
-    const btn = document.getElementById("re-save-hero-btn");
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = "Saving...";
+  function renderSettingMediaPreviews() {
+    const bPrev = document.getElementById("re-set-banner-preview");
+    const lPrev = document.getElementById("re-set-logo-preview");
+    if (bPrev) {
+      bPrev.innerHTML = STATE.settingBannerUrl
+        ? `<img src="${esc(STATE.settingBannerUrl)}" alt="Hero Background" class="w-full h-full object-cover" />`
+        : "No background uploaded";
     }
+    if (lPrev) {
+      lPrev.innerHTML = STATE.settingLogoUrl
+        ? `<img src="${esc(STATE.settingLogoUrl)}" alt="Agency Logo" class="h-full object-contain p-2" />`
+        : "No logo uploaded";
+    }
+  }
+
+  function populateSettingsForm() {
+    if (!STATE.tenant) return;
+    const s = STATE.tenant.settings || {};
+    const setV = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v ?? "";
+    };
+    setV("re-hero-badge-input", s.heroBadge || "");
+    setV("re-hero-tagline-input", s.tagline || "");
+    setV("re-hero-desc-input", s.description || "");
+    setV("re-set-name", STATE.tenant.name || "");
+    setV("re-set-color", s.primaryColor || "#16805a");
+    setV("re-set-phone", s.contactPhone || "");
+    setV("re-set-whatsapp", s.socialLinks?.whatsapp || "");
+    setV("re-set-email", s.contactEmail || "");
+    setV("re-set-address", s.physicalAddress || "");
+    STATE.settingBannerUrl = s.bannerUrl || "";
+    STATE.settingLogoUrl = s.logoUrl || "";
+    renderSettingMediaPreviews();
+  }
+
+  global.clearSettingMedia = (kind) => {
+    if (kind === "banner") STATE.settingBannerUrl = "";
+    if (kind === "logo") STATE.settingLogoUrl = "";
+    renderSettingMediaPreviews();
+  };
+
+  async function uploadSettingMedia(ev, kind) {
+    const file = ev.target?.files?.[0];
+    ev.target.value = "";
+    if (!file) return;
+    let uploadFile = file;
+    if (global.StoreMediaOptimizer?.optimizeImageFileForUpload) {
+      try {
+        uploadFile = await global.StoreMediaOptimizer.optimizeImageFileForUpload(
+          file,
+          kind === "banner" ? "banner" : "logo"
+        );
+      } catch {
+        uploadFile = file;
+      }
+    }
+    const fd = new FormData();
+    fd.append("file", uploadFile);
+    const res = await apiFetch("/store/settings/media", { method: "POST", body: fd });
+    const url = res?.data?.data?.url || res?.data?.url;
+    if (res.ok && url) {
+      if (kind === "banner") STATE.settingBannerUrl = url;
+      if (kind === "logo") STATE.settingLogoUrl = url;
+      renderSettingMediaPreviews();
+      showToast(`${kind === "banner" ? "Hero background" : "Logo"} uploaded! Click Save Settings to apply.`);
+    } else {
+      showToast(apiErrorMessage(res, "Upload failed."), true);
+    }
+  }
+
+  document.getElementById("re-set-banner-upload")?.addEventListener("change", (ev) => uploadSettingMedia(ev, "banner"));
+  document.getElementById("re-set-logo-upload")?.addEventListener("change", (ev) => uploadSettingMedia(ev, "logo"));
+
+  document.getElementById("re-settings-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btnTop = document.getElementById("re-save-settings-btn");
+    const btnBot = document.getElementById("re-save-settings-btn-bottom");
+    [btnTop, btnBot].forEach((b) => {
+      if (b) {
+        b.disabled = true;
+        b.textContent = "Saving...";
+      }
+    });
+
+    const name = (document.getElementById("re-set-name")?.value || "").trim();
+    const whatsapp = (document.getElementById("re-set-whatsapp")?.value || "").trim();
+    const payload = {
+      ...(name.length >= 2 ? { name } : {}),
+      settings: {
+        heroBadge: (document.getElementById("re-hero-badge-input")?.value || "").trim(),
+        tagline: (document.getElementById("re-hero-tagline-input")?.value || "").trim(),
+        description: (document.getElementById("re-hero-desc-input")?.value || "").trim(),
+        bannerUrl: STATE.settingBannerUrl || "",
+        logoUrl: STATE.settingLogoUrl || "",
+        primaryColor: document.getElementById("re-set-color")?.value || "#16805a",
+        contactPhone: (document.getElementById("re-set-phone")?.value || "").trim(),
+        contactEmail: (document.getElementById("re-set-email")?.value || "").trim(),
+        physicalAddress: (document.getElementById("re-set-address")?.value || "").trim(),
+        socialLinks: {
+          whatsapp,
+        },
+      },
+    };
+
     const res = await apiFetch("/store", {
       method: "PATCH",
-      body: JSON.stringify({
-        settings: {
-          heroBadge,
-          tagline,
-          description,
-        },
-      }),
+      body: JSON.stringify(payload),
     });
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Save Hero Copy";
-    }
+
+    [btnTop, btnBot].forEach((b) => {
+      if (b) {
+        b.disabled = false;
+        b.textContent = "Save Settings";
+      }
+    });
+
     if (res.ok) {
       STATE.tenant = res.data?.data || STATE.tenant;
-      showToast("Hero headline & description saved!");
+      const sName = document.getElementById("sidebar-store-name");
+      if (sName && STATE.tenant?.name) sName.textContent = STATE.tenant.name;
+      document.documentElement.style.setProperty(
+        "--re-admin-primary",
+        STATE.tenant?.settings?.primaryColor || "#16805a"
+      );
+      showToast("Settings saved & published to your website!");
     } else {
-      showToast(apiErrorMessage(res, "Could not update Hero copy."), true);
+      showToast(apiErrorMessage(res, "Failed to save settings."), true);
     }
-  };
+  });
 
   async function handleLogout(msg = "") {
     STATE.token = null;

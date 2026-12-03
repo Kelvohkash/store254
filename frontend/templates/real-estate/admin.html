@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203h" />
-  <link rel="stylesheet" href="/styles/admin.css?v=20261203h" />
-  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203h" />
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203i" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203i" />
+  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203i" />
 </head>
 <body class="bg-slate-50 min-h-screen">
 
@@ -81,6 +81,11 @@
         <a class="sidebar-link" id="nav-orders" onclick="showPage('orders')">
           <i data-lucide="calendar-check" class="w-4 h-4"></i> Site Visits &amp; Leads
           <span id="sidebar-pending-badge" class="hidden ml-auto bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full"></span>
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Website</div>
+        <a class="sidebar-link" id="nav-settings" onclick="showPage('settings')">
+          <i data-lucide="settings" class="w-4 h-4"></i> Settings
         </a>
       </nav>
 
@@ -153,30 +158,111 @@
             </div>
             <div id="dashboard-recent-orders" class="space-y-2.5 text-sm text-slate-500">Loading...</div>
           </div>
+        </section>
 
-          <div id="re-hero-copy-card" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mt-5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="font-black text-slate-900 text-sm">Hero Banner Headline &amp; Agency Copy</h3>
-                <p class="text-xs text-slate-500">Write your own badge, headline, and description displayed at the top of your website.</p>
+        <!-- SETTINGS (HERO COPY, HERO BACKGROUND, MOBILE NUMBERS, COLOUR) -->
+        <section id="page-settings" class="hidden">
+          <form id="re-settings-form" class="space-y-5 max-w-4xl">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-black text-slate-900 text-base">Hero Banner &amp; Background Image</h3>
+                  <p class="text-xs text-slate-500">Customize the top hero badge, headline, description, hero background photo, and logo shown on your website.</p>
+                </div>
+                <button type="submit" id="re-save-settings-btn" class="btn-primary text-xs">Save Settings</button>
               </div>
-              <button type="button" id="re-save-hero-btn" onclick="saveHeroCopy()" class="btn-primary text-xs">Save Hero Copy</button>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label class="label" for="re-hero-badge-input">Hero Top Badge</label>
-                <input id="re-hero-badge-input" type="text" maxlength="120" class="input" placeholder="e.g. Verified Kenyan Real Estate • Ready Title Deeds" />
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                  <label class="label mb-0">Hero Background Image</label>
+                  <div id="re-set-banner-preview" class="h-28 rounded-lg bg-slate-200 overflow-hidden flex items-center justify-center text-xs text-slate-500">No background uploaded</div>
+                  <div class="flex items-center gap-2">
+                    <label class="btn-secondary text-xs cursor-pointer">
+                      <span>Upload Hero Background</span>
+                      <input id="re-set-banner-upload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" onclick="clearSettingMedia('banner')" class="text-xs text-red-600 font-semibold hover:underline">Remove</button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                  <label class="label mb-0">Agency Logo</label>
+                  <div id="re-set-logo-preview" class="h-28 rounded-lg bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs text-slate-500">No logo uploaded</div>
+                  <div class="flex items-center gap-2">
+                    <label class="btn-secondary text-xs cursor-pointer">
+                      <span>Upload Logo</span>
+                      <input id="re-set-logo-upload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" onclick="clearSettingMedia('logo')" class="text-xs text-red-600 font-semibold hover:underline">Remove</button>
+                  </div>
+                </div>
               </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="label" for="re-hero-badge-input">Hero Top Badge</label>
+                  <input id="re-hero-badge-input" type="text" maxlength="120" class="input" placeholder="e.g. Verified Kenyan Real Estate • Ready Title Deeds" />
+                </div>
+                <div>
+                  <label class="label" for="re-hero-tagline-input">Hero Main Headline</label>
+                  <input id="re-hero-tagline-input" type="text" maxlength="160" class="input" placeholder="e.g. Verified Properties, Ready Title Deeds &amp; Guided Site Visits Across Kenya" />
+                </div>
+              </div>
+
               <div>
-                <label class="label" for="re-hero-tagline-input">Hero Main Headline</label>
-                <input id="re-hero-tagline-input" type="text" maxlength="160" class="input" placeholder="e.g. Verified Properties, Ready Title Deeds &amp; Guided Site Visits Across Kenya" />
+                <label class="label" for="re-hero-desc-input">Hero Subheadline / Description</label>
+                <textarea id="re-hero-desc-input" rows="2" maxlength="1000" class="input" placeholder="e.g. Royal properties helps homebuyers and land investors find verified properties across Kenol, Kandara, Murang'a."></textarea>
               </div>
             </div>
-            <div>
-              <label class="label" for="re-hero-desc-input">Hero Subheadline / Description</label>
-              <textarea id="re-hero-desc-input" rows="2" maxlength="1000" class="input" placeholder="e.g. Royal properties helps homebuyers and land investors find verified properties across Kenol, Kandara, Murang'a."></textarea>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div>
+                <h3 class="font-black text-slate-900 text-base">Mobile Numbers, Office &amp; Brand Colour</h3>
+                <p class="text-xs text-slate-500">Used for direct Call buttons, WhatsApp chats, footer details, and brand styling.</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="label" for="re-set-name">Agency Display Name *</label>
+                  <input id="re-set-name" type="text" required minlength="2" maxlength="100" class="input" placeholder="e.g. Royal Properties" />
+                </div>
+                <div>
+                  <label class="label" for="re-set-color">Brand Colour</label>
+                  <select id="re-set-color" class="input">
+                    <option value="#2563eb">Ocean blue</option>
+                    <option value="#0284c7">Light blue</option>
+                    <option value="#16805a">Green</option>
+                    <option value="#0d9488">Turquoise</option>
+                    <option value="#8b3fa5">Purple</option>
+                    <option value="#4f46e5">Deep blue</option>
+                    <option value="#9a3412">Brown</option>
+                    <option value="#d97706">Orange</option>
+                    <option value="#0f172a">Navy blue</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="re-set-phone">Mobile / Call Phone Number</label>
+                  <input id="re-set-phone" type="tel" maxlength="20" class="input" placeholder="e.g. +254712345678" />
+                </div>
+                <div>
+                  <label class="label" for="re-set-whatsapp">WhatsApp Number</label>
+                  <input id="re-set-whatsapp" type="tel" maxlength="25" class="input" placeholder="e.g. 254712345678" />
+                </div>
+                <div>
+                  <label class="label" for="re-set-email">Agency Email</label>
+                  <input id="re-set-email" type="email" class="input" placeholder="e.g. sales@royalproperties.co.ke" />
+                </div>
+                <div>
+                  <label class="label" for="re-set-address">Office Location / Address</label>
+                  <input id="re-set-address" type="text" maxlength="255" class="input" placeholder="e.g. Kenol, Kandara, Murang'a" />
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-2">
+                <button type="submit" id="re-save-settings-btn-bottom" class="btn-primary text-xs">Save Settings</button>
+              </div>
             </div>
-          </div>
+          </form>
         </section>
 
         <!-- LISTINGS (HOUSES, APARTMENTS & LAND) -->
@@ -452,12 +538,13 @@
     <button type="button" id="mobile-nav-dashboard" class="active" onclick="showPage('dashboard')"><i data-lucide="layout-dashboard"></i><span>Home</span></button>
     <button type="button" id="mobile-nav-products" onclick="showPage('products')"><i data-lucide="building-2"></i><span>Listings</span></button>
     <button type="button" id="mobile-nav-orders" onclick="showPage('orders')"><i data-lucide="calendar-check"></i><span>Visits</span></button>
-    <button type="button" id="mobile-nav-categories" onclick="showPage('categories')"><i data-lucide="sparkles"></i><span>Categories</span></button>
+    <button type="button" id="mobile-nav-categories" onclick="showPage('categories')"><i data-lucide="sparkles"></i><span>Focus</span></button>
+    <button type="button" id="mobile-nav-settings" onclick="showPage('settings')"><i data-lucide="settings"></i><span>Settings</span></button>
   </nav>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="/scripts/admin/media-optimizer.js?v=20261203h"></script>
-  <script src="/templates/real-estate/admin-standalone.js?v=20261203h"></script>
+  <script src="/scripts/admin/media-optimizer.js?v=20261203i"></script>
+  <script src="/templates/real-estate/admin-standalone.js?v=20261203i"></script>
 </body>
 </html>

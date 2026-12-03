@@ -21,9 +21,16 @@
 
   background-color: var(--brand-surface);
   color: var(--brand-ink);
-  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  font-family: "DM Sans", system-ui, sans-serif;
   line-height: 1.55;
   min-height: 100vh;
+  padding-top: 6.45rem;
+}
+
+@media (min-width: 960px) {
+  .re-template-root {
+    padding-top: 0;
+  }
 }
 
 .re-template-root *,
@@ -52,14 +59,23 @@
    A. Navigation & Sticky Header
    -------------------------------------------------------------------------- */
 .re-header {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 45;
-  background: rgba(255, 255, 255, 0.94);
+  left: 0;
+  right: 0;
+  z-index: 65;
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--brand-border);
   border-top: 3px solid var(--brand-primary);
+}
+
+@media (min-width: 960px) {
+  .re-header {
+    position: sticky;
+    top: 0;
+  }
 }
 
 .re-header-inner {
@@ -540,6 +556,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
+}
+
+.re-filter-pills .re-select {
+  max-width: 100%;
 }
 
 .re-listings-grid {

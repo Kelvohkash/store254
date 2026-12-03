@@ -815,19 +815,24 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reAdminStandaloneHtml, /id="re-hero-badge-input"/);
   assert.match(reAdminStandaloneHtml, /id="re-hero-tagline-input"/);
   assert.match(reAdminStandaloneHtml, /id="re-hero-desc-input"/);
-  assert.match(reAdminStandaloneJs, /saveHeroCopy/);
+  assert.match(reAdminStandaloneHtml, /id="nav-settings"/);
+  assert.match(reAdminStandaloneHtml, /id="page-settings"/);
+  assert.match(reAdminStandaloneHtml, /id="re-set-banner-upload"/);
+  assert.match(reAdminStandaloneHtml, /id="re-set-phone"/);
+  assert.match(reAdminStandaloneHtml, /id="re-set-whatsapp"/);
+  assert.match(reAdminStandaloneJs, /re-settings-form/);
 
-  // Completely independent Admin shells with M-Pesa / Payments & Settings removed entirely
+  // Real Estate & Rentals admins remove M-Pesa/Payments completely
   for (const [label, html] of [
     ["real-estate/admin.html", reAdminStandaloneHtml],
     ["rentals/admin.html", rentalsAdminStandaloneHtml],
   ]) {
-    assert.doesNotMatch(html, /id="nav-settings"/, `${label} must not include nav-settings`);
     assert.doesNotMatch(html, /id="nav-payments"/, `${label} must not include nav-payments`);
-    assert.doesNotMatch(html, /id="page-settings"/, `${label} must not include page-settings`);
     assert.doesNotMatch(html, /id="page-payments"/, `${label} must not include page-payments`);
     assert.doesNotMatch(html, /M-Pesa/i, `${label} must not include M-Pesa`);
   }
+  assert.doesNotMatch(rentalsAdminStandaloneHtml, /id="nav-settings"/);
+  assert.doesNotMatch(rentalsAdminStandaloneHtml, /id="page-settings"/);
 
   // Completely independent Storefront shells without default retail chrome or loading overlay
   for (const [label, html] of [
