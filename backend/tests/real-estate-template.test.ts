@@ -247,7 +247,7 @@ describe("Real Estate Business Template & Backend Tuner", () => {
           templateId: "real-estate",
           templateConfig: {
             propertyTypes: ["apartments", "land"],
-            transactionTypes: ["rent", "installment"],
+            transactionTypes: ["sale", "installment"],
             trustSignals: {
               readyTitleDeeds: true,
               freeSiteVisits: true,
@@ -281,7 +281,7 @@ describe("Real Estate Business Template & Backend Tuner", () => {
 
     const cats = await db.select().from(categories).where(eq(categories.tenantId, tenantId));
     const catSlugs = cats.map((c) => c.slug);
-    expect(catSlugs).toContain("apartments-rentals");
+    expect(catSlugs).toContain("apartments-for-sale");
     expect(catSlugs).toContain("land-plots");
     expect(catSlugs).toContain("50x100-plots");
     // Should NOT create houses or commercial since user did not select them
@@ -300,7 +300,7 @@ describe("Real Estate Business Template & Backend Tuner", () => {
     expect(attrCodes).not.toContain("commercial_type");
 
     const txAttr = attrs.find((a) => a.code === "transaction_type");
-    expect(txAttr?.options).toEqual(["For Rent", "Installment Plan"]);
+    expect(txAttr?.options).toEqual(["Cash Sale", "Installment Plan"]);
   });
 
   it("supports re-tuning backend in Admin and submitting/managing Site Visit & Lead inquiries", async () => {

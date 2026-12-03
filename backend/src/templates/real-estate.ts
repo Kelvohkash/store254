@@ -16,7 +16,6 @@ export const REAL_ESTATE_PROPERTY_TYPES = [
 
 export const REAL_ESTATE_TRANSACTION_TYPES = [
   "sale",
-  "rent",
   "installment",
 ] as const;
 
@@ -30,8 +29,8 @@ export const realEstateTemplateConfigSchema = z.object({
     .default(["houses", "apartments", "land"]),
   transactionTypes: z
     .array(z.enum(REAL_ESTATE_TRANSACTION_TYPES))
-    .min(1, "Select at least one transaction type.")
-    .default(["sale", "rent", "installment"]),
+    .min(1, "Select at least one payment option.")
+    .default(["sale", "installment"]),
   trustSignals: z
     .object({
       readyTitleDeeds: z.boolean().default(true),
@@ -117,24 +116,24 @@ const PROPERTY_TYPE_CATEGORIES: Record<RealEstatePropertyType, CategoryBlueprint
     ],
   },
   apartments: {
-    slug: "apartments-rentals",
-    name: "Apartments & Bedsitters",
-    description: "Modern 1, 2, 3-bedroom apartments, studios, and bedsitters.",
+    slug: "apartments-for-sale",
+    name: "Apartments For Sale",
+    description: "Modern 1, 2, 3, and 4-bedroom apartments and penthouses for sale.",
     icon: "building",
     displayOrder: 2,
     children: [
       {
         slug: "apartments-1-3br",
         name: "1-3 Bedroom Apartments",
-        description: "Contemporary apartments for sale and monthly rent.",
+        description: "Contemporary 1, 2 & 3-bedroom apartments for sale.",
         icon: "building",
         displayOrder: 1,
       },
       {
-        slug: "bedsitters-studios",
-        name: "Bedsitters & Studios",
-        description: "Affordable studio units and bedsitters near transit corridors.",
-        icon: "door-open",
+        slug: "penthouses-duplexes",
+        name: "Penthouses & Duplexes",
+        description: "Spacious executive penthouses and duplex residences for sale.",
+        icon: "building-2",
         displayOrder: 2,
       },
     ],
@@ -328,10 +327,9 @@ export async function tuneRealEstateBackend(
 
   // Build attribute blueprints tailored strictly to the agency's selections
   const txOptions: string[] = [];
-  if (selectedTxTypes.has("sale")) txOptions.push("For Sale");
-  if (selectedTxTypes.has("rent")) txOptions.push("For Rent");
+  if (selectedTxTypes.has("sale")) txOptions.push("Cash Sale");
   if (selectedTxTypes.has("installment")) txOptions.push("Installment Plan");
-  if (txOptions.length === 0) txOptions.push("For Sale");
+  if (txOptions.length === 0) txOptions.push("Cash Sale");
 
   const attrBlueprints: AttributeBlueprint[] = [
     {
@@ -384,7 +382,7 @@ export async function tuneRealEstateBackend(
         code: "bedrooms",
         name: "Bedrooms",
         type: "SELECT",
-        options: ["Bedsitter", "1", "2", "3", "4", "5+"],
+        options: ["1", "2", "3", "4", "5+"],
         unit: null,
         isFilterable: true,
         isRequired: false,

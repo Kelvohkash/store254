@@ -117,11 +117,6 @@
 
   function classifyListing(item) {
     const reMeta = item?.metadata?.realEstate || {};
-    const isRental =
-      Boolean(item?.metadata?.rental) ||
-      (global.Store254RentalsData?.isStoreItemRental ? global.Store254RentalsData.isStoreItemRental(item) : false) ||
-      ["rent", "lease"].includes(String(reMeta.transactionType || "").toLowerCase());
-    if (isRental) return "RENTALS";
     const isLand =
       String(reMeta.category || "").toLowerCase() === "land" ||
       /plot|land|acre|50\s*x\s*100/i.test(`${item?.title || ""} ${item?.categoryName || ""}`);
@@ -130,10 +125,10 @@
   }
 
   const PAGE_META = {
-    dashboard: ["Agency Overview", "Track rentals, for-sale properties, titled land, and site visit requests"],
-    products: ["Rentals, Sales & Land", "Separate dedicated workflows for Rentals, Homes For Sale, and Titled Land"],
-    categories: ["Auto Categories", "Listings automatically organise into Residential, Commercial, Sales, and Land buckets"],
-    orders: ["Site Visits & Leads", "Schedule guided viewings and follow up with buyers & tenants"],
+    dashboard: ["Agency Overview", "Track houses, apartments, titled land plots, and buyer site visit requests"],
+    products: ["Properties & Plots", "Publish houses, apartments, and titled plots for cash or installment purchase"],
+    categories: ["Auto Categories", "Listings automatically sort into Houses, Apartments, Commercial & Titled Land"],
+    orders: ["Site Visits & Leads", "Schedule guided viewings and follow up with buyers & investors"],
   };
 
   function showPage(name) {
@@ -164,19 +159,21 @@
     const cfg = STATE.tenant?.settings?.templateConfig || {};
     const propLabels = {
       houses: "Houses & Villas",
-      apartments: "Apartments & Bedsitters",
+      apartments: "Apartments For Sale",
       land: "Land & Plots",
-      commercial: "Commercial Spaces",
-      "off-plan": "Off-Plan",
+      commercial: "Commercial Properties",
+      "off-plan": "Off-Plan Projects",
     };
-    const txLabels = { sale: "For Sale", rent: "Rentals", installment: "Installments" };
+    const txLabels = { sale: "Cash Sale", installment: "Installments" };
     const props = (cfg.propertyTypes || ["houses", "apartments", "land"]).map((p) => propLabels[p] || p);
-    const txs = (cfg.transactionTypes || ["sale", "rent", "installment"]).map((t) => txLabels[t] || t);
+    const txs = (cfg.transactionTypes || ["sale", "installment"])
+      .filter((t) => t !== "rent")
+      .map((t) => txLabels[t] || t);
 
     banner.innerHTML = `
       <div style="min-width:0">
         <div style="font-size:0.78rem;font-weight:800;color:#0f172a;margin-bottom:0.35rem">
-          Real Estate Agency Focus (Storefront &amp; Auto-Categories Synced)
+          Real Estate Sales &amp; Land Focus (Storefront &amp; Auto-Categories Synced)
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.35rem">
           ${props.map((p) => `<span class="re-admin-chip">${esc(p)}</span>`).join("")}
@@ -184,8 +181,7 @@
         </div>
       </div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-        <button type="button" onclick="openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
-        <button type="button" onclick="openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale</button>
+        <button type="button" onclick="openCreator('sale')" class="btn-primary text-xs">+ Add House / Apartment</button>
         <button type="button" onclick="openCreator('land')" class="btn-secondary text-xs">+ Add Plot / Land</button>
         <button type="button" onclick="showPage('categories')" class="btn-secondary text-xs">Auto Categories</button>
       </div>
@@ -292,18 +288,9 @@
 
   function renderListings() {
     const tableCard = document.getElementById("re-table-card");
-    const rentalsHost = document.getElementById("rentals-dedicated-workspace");
     const tbody = document.getElementById("products-table-body");
     if (!tbody || !tableCard) return;
 
-    if (STATE.propertyFilter === "RENTALS" && global.Store254RentalsAdmin?.renderRentalsWorkspace && rentalsHost) {
-      tableCard.classList.add("hidden");
-      rentalsHost.classList.remove("hidden");
-      global.Store254RentalsAdmin.renderRentalsWorkspace(rentalsHost, global.allProducts);
-      return;
-    }
-
-    rentalsHost?.classList.add("hidden");
     tableCard.classList.remove("hidden");
 
     const q = (document.getElementById("product-search")?.value || "").trim().toLowerCase();
@@ -323,7 +310,7 @@
 
     if (!list.length) {
       tbody.innerHTML =
-        '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">No properties or plots match this view. Click a "+ Add" button above.</td></tr>';
+        '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">No properties or plots match this view. Click "+ Add House / Apartment" or "+ Add Land / Plot" above.</td></tr>';
       return;
     }
 
@@ -331,31 +318,23 @@
       .map((p) => {
         const reMeta = p.metadata?.realEstate || {};
         const attrs = p.attributes || {};
-        const bucket = classifyListing(p);
-        const isRental = bucket === "RENTALS";
-        const isLand = bucket === "LAND_PLOTS";
-        const txLabel = isRental ? "RENTAL" : isLand ? "LAND / PLOT" : "FOR SALE";
-        const txClass = isRental ? "is-rent" : isLand ? "is-land" : "is-sale";
+        const isLand = classifyListing(p) === "LAND_PLOTS";
+        const txLabel = isLand ? "LAND / PLOT" : "FOR SALE";
+        const txClass = isLand ? "is-land" : "is-sale";
         const marketStatus = String(reMeta.status || "available").toUpperCase();
         const marketClass =
           marketStatus === "SOLD" ? "is-sold" : marketStatus === "RESERVED" ? "is-reserved" : marketStatus === "FEATURED" ? "is-featured" : "is-sale";
 
         const specParts = [];
         if (attrs.location) specParts.push(attrs.location);
-        if (isRental && global.Store254RentalsAdmin?.getRentalItemDetails) {
-          specParts.push(global.Store254RentalsAdmin.getRentalItemDetails(p).unitLabel);
-        } else {
-          if (attrs.bedrooms !== undefined && attrs.bedrooms !== "") {
-            specParts.push(String(attrs.bedrooms) === "0" ? "Bedsitter" : `${attrs.bedrooms} Bed`);
-          }
-          if (attrs.plot_size || attrs.plotSize) specParts.push(attrs.plot_size || attrs.plotSize);
-          if (attrs.title_type || attrs.titleType) specParts.push(attrs.title_type || attrs.titleType);
+        if (attrs.bedrooms !== undefined && attrs.bedrooms !== "") {
+          specParts.push(`${attrs.bedrooms} Bed`);
         }
+        if (attrs.plot_size || attrs.plotSize) specParts.push(attrs.plot_size || attrs.plotSize);
+        if (attrs.title_type || attrs.titleType) specParts.push(attrs.title_type || attrs.titleType);
 
-        const priceText = isRental ? `${formatKes(p.basePrice)} / mo` : formatKes(p.basePrice);
-        const editClick = isRental && global.Store254RentalsAdmin?.openModal
-          ? `window.Store254RentalsAdmin.openModal(${JSON.stringify(p.id)})`
-          : `openPropertyModal(${JSON.stringify(p.id)})`;
+        const priceText = formatKes(p.basePrice);
+        const editClick = `openPropertyModal(${JSON.stringify(p.id)})`;
 
         return `
           <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="${esc(editClick)}">
@@ -421,20 +400,20 @@
     if (!panel) return;
     const cfg = STATE.tenant?.settings?.templateConfig || {};
     const currentProps = new Set(cfg.propertyTypes || ["houses", "apartments", "land", "commercial"]);
-    const currentTxs = new Set(cfg.transactionTypes || ["sale", "rent", "installment"]);
+    const currentTxs = new Set(cfg.transactionTypes || ["sale", "installment"]);
 
     const autoBuckets = [
-      { title: "Residential Rentals", desc: "Single Rooms, Double Rooms, Bedsitters, 1BR-4BR+, Maisonettes (For Rent)" },
-      { title: "Commercial Rentals", desc: "Shops, Stalls, Offices, Godowns & Warehouses (For Rent / Lease)" },
-      { title: "For-Sale Homes & Apartments", desc: "Houses, Villas, Townhouses & Apartments with Cash / Installments" },
+      { title: "Houses & Villas For Sale", desc: "Maisonettes, Bungalows, Townhouses & Luxury Villas with Cash or Installment Pricing" },
+      { title: "Apartments & Penthouses", desc: "1BR–4BR+ Apartments, Penthouses & Duplexes For Sale" },
       { title: "Land & Titled Plots", desc: "50x100 ft, 1/8 Acre & Acreage with Freehold/Leasehold Titles & Deposit Plans" },
+      { title: "Commercial & Off-Plan Projects", desc: "Commercial Buildings & Ongoing Developer Milestone Projects" },
     ];
 
     panel.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 class="text-sm font-black text-slate-900">Automated Property Categories (Zero Manual Setup)</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Whenever you publish a Rental, For-Sale Home, or Land Plot, Store254 automatically sorts it into the right storefront section and search filters.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Whenever you publish a House, Apartment, or Land Plot for sale, Store254 automatically sorts it into the right storefront section and search filters.</p>
         </div>
         <button type="button" onclick="syncAutoCategories()" class="btn-primary text-xs">Sync Focus &amp; Auto-Categories</button>
       </div>
@@ -453,8 +432,8 @@
       <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-3 items-center text-xs">
         <span class="font-bold text-slate-700">Active Focus:</span>
         ${[
-          ["houses", "Houses"],
-          ["apartments", "Apartments"],
+          ["houses", "Houses & Villas"],
+          ["apartments", "Apartments For Sale"],
           ["land", "Land & Plots"],
           ["commercial", "Commercial"],
         ]
@@ -468,8 +447,7 @@
           )
           .join("")}
         ${[
-          ["sale", "For Sale"],
-          ["rent", "Rentals"],
+          ["sale", "Cash Sale"],
           ["installment", "Installments"],
         ]
           .map(
@@ -593,10 +571,6 @@
   global.closePropertyModal = closePropertyModal;
 
   global.openCreator = (mode) => {
-    if (mode === "rental" && global.Store254RentalsAdmin?.openModal) {
-      global.Store254RentalsAdmin.openModal(null);
-      return;
-    }
     openPropertyModal(null, mode === "land" ? "land" : "house");
   };
 
@@ -633,7 +607,6 @@
     const all = global.allProducts || [];
     const activeCount = all.filter((p) => p.status === "PUBLISHED").length;
     const pendingInq = STATE.inquiries.filter((i) => i.status === "NEW" || i.status === "SCHEDULED").length;
-    const rentCount = all.filter((p) => classifyListing(p) === "RENTALS").length;
     const saleCount = all.filter((p) => classifyListing(p) === "SALE_PROPERTIES").length;
     const landCount = all.filter((p) => classifyListing(p) === "LAND_PLOTS").length;
 
@@ -644,7 +617,7 @@
     setStat("stat-products", activeCount);
     setStat("stat-orders", STATE.inquiries.length);
     setStat("stat-pending", pendingInq);
-    setStat("stat-revenue", `${rentCount}R · ${saleCount}S · ${landCount}L`);
+    setStat("stat-revenue", `${saleCount} Homes · ${landCount} Plots`);
 
     const badge = document.getElementById("sidebar-pending-badge");
     if (badge) {

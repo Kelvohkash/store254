@@ -775,10 +775,9 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(rentalsAdminCss, /data-admin-workspace="rentals"/);
   assert.match(rentalsPreviewHtml, /Store254RentalsApp/);
 
-  assert.match(reAdminJs, /SALE_PROPERTIES/);
-  assert.match(reAdminJs, /LAND_PLOTS/);
-  assert.match(reAdminJs, /renderRentalsWorkspace/);
-  assert.match(reTplJs, /Monthly Rent &amp; Move-In Terms/);
+  assert.match(rentalsTplJs, /Monthly Rent/);
+  assert.doesNotMatch(reTplJs, /Monthly Rent &amp; Move-In Terms/);
+  assert.doesNotMatch(reTplJs, /id:\s*"rent"/);
 
   const [
     reAdminStandaloneHtml,
@@ -797,6 +796,10 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
     read("../templates/rentals/storefront.html"),
     read("../src/worker.ts"),
   ]);
+
+  assert.doesNotMatch(reAdminStandaloneHtml, /Rentals \(Res &amp; Comm\)/);
+  assert.doesNotMatch(reAdminStandaloneHtml, /header-add-rental/);
+  assert.doesNotMatch(reAdminStandaloneJs, /Store254RentalsAdmin/);
 
   // Completely independent Admin shells with M-Pesa / Payments & Settings removed entirely
   for (const [label, html] of [

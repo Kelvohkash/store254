@@ -16,7 +16,7 @@ export type RealEstatePropertyFocus =
   | "commercial"
   | "off-plan";
 
-export type RealEstateTransactionFocus = "sale" | "rent" | "installment";
+export type RealEstateTransactionFocus = "sale" | "installment";
 
 export interface RealEstateTemplateConfig {
   propertyTypes: RealEstatePropertyFocus[];
@@ -90,7 +90,7 @@ export interface AgencyConfig {
   testimonials?: AgencyTestimonial[];
 }
 
-export type PropertyTransactionType = "sale" | "rent" | "lease";
+export type PropertyTransactionType = "sale";
 export type PropertyCategory =
   | "house"
   | "apartment"

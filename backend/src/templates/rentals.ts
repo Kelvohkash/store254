@@ -559,12 +559,19 @@ export async function resolveAutoCategoryForListing(
       icon: "hard-hat",
       desc: "Ongoing developments and milestone projects.",
     };
+  } else if (realEstate.category === "apartment") {
+    targetParent = {
+      slug: "apartments-for-sale",
+      name: "Apartments For Sale",
+      icon: "building",
+      desc: "Modern 1, 2, 3, and 4-bedroom apartments and penthouses for sale.",
+    };
   } else {
     targetParent = {
       slug: "houses-villas",
       name: "Houses & Villas",
       icon: "home",
-      desc: "Houses, apartments, maisonettes, bungalows, and villas for sale.",
+      desc: "Houses, maisonettes, bungalows, and villas for sale.",
     };
   }
 

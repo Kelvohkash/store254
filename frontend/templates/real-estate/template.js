@@ -126,7 +126,7 @@
       this.apiSubmitInquiry = options.apiSubmitInquiry || null;
 
       this.state = {
-        tab: "all", // all | sale | rent | land | commercial | off-plan
+        tab: "all", // all | sale | land | commercial | off-plan
         locationQuery: "",
         categoryFilter: "",
         bedroomsFilter: "",
@@ -146,7 +146,7 @@
     getEnabledCapabilities() {
       const cfg = this.agency?.templateConfig || {};
       const propTypes = new Set(cfg.propertyTypes || ["houses", "apartments", "land", "commercial", "off-plan"]);
-      const txTypes = new Set(cfg.transactionTypes || ["sale", "rent", "installment"]);
+      const txTypes = new Set(cfg.transactionTypes || ["sale", "installment"]);
       return {
         propTypes,
         txTypes,
@@ -157,7 +157,6 @@
         hasOffPlan: propTypes.has("off-plan"),
         hasResidential: propTypes.has("houses") || propTypes.has("apartments") || propTypes.has("off-plan"),
         hasSale: txTypes.has("sale") || txTypes.has("installment"),
-        hasRent: txTypes.has("rent"),
         hasInstallment: txTypes.has("installment"),
       };
     }
@@ -165,8 +164,7 @@
     getSearchTabs() {
       const caps = this.getEnabledCapabilities();
       const tabs = [{ id: "all", label: "All Properties" }];
-      if (caps.hasSale) tabs.push({ id: "sale", label: "Buy" });
-      if (caps.hasRent) tabs.push({ id: "rent", label: "Rent" });
+      if (caps.hasSale) tabs.push({ id: "sale", label: "Houses & Apts" });
       if (caps.hasLand) tabs.push({ id: "land", label: "Land & Plots" });
       if (caps.hasCommercial) tabs.push({ id: "commercial", label: "Commercial" });
       if (caps.hasOffPlan) tabs.push({ id: "off-plan", label: "Projects" });
@@ -180,8 +178,7 @@
       const maxP = Number(s.maxPrice) || 0;
 
       const filtered = this.listings.filter((item) => {
-        if (s.tab === "sale" && item.transactionType !== "sale") return false;
-        if (s.tab === "rent" && item.transactionType !== "rent" && item.transactionType !== "lease") return false;
+        if (s.tab === "sale" && item.category === "land") return false;
         if (s.tab === "land" && item.category !== "land") return false;
         if (s.tab === "commercial" && item.category !== "commercial") return false;
         if (s.tab === "off-plan" && item.category !== "off-plan") return false;
@@ -329,7 +326,7 @@
       const propertyTypeOptions = [
         { val: "", label: "All Property Types" },
         ...(caps.hasHouses ? [{ val: "house", label: "Maisonette / Villa / Bungalow" }] : []),
-        ...(caps.hasApartments ? [{ val: "apartment", label: "Apartment / Bedsitter" }] : []),
+        ...(caps.hasApartments ? [{ val: "apartment", label: "Apartment / Penthouse" }] : []),
         ...(caps.hasLand ? [{ val: "land", label: "50x100 Plot / Acreage" }] : []),
         ...(caps.hasCommercial ? [{ val: "commercial", label: "Office / Shop / Godown" }] : []),
         ...(caps.hasOffPlan ? [{ val: "off-plan", label: "Off-Plan Project" }] : []),
@@ -462,7 +459,6 @@
                     ? `
                       <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
                         <option value="">Any Bedrooms</option>
-                        <option value="0" ${this.state.bedroomsFilter === "0" ? "selected" : ""}>Bedsitter / Studio</option>
                         <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
                         <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
                         <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
@@ -522,13 +518,9 @@
             ? "Reserved"
             : item.category === "off-plan"
               ? "Off-Plan"
-              : item.transactionType === "rent"
-                ? "For Rent"
-                : item.transactionType === "lease"
-                  ? "For Lease"
-                  : item.status === "featured"
-                    ? "Featured"
-                    : "For Sale";
+              : item.status === "featured"
+                ? "Featured"
+                : "For Sale";
       const ribbonClass =
         item.status === "sold"
           ? "is-sold"
@@ -538,43 +530,14 @@
               ? "is-featured"
               : "";
 
-      const isRentalItem =
-        item.transactionType === "rent" || item.transactionType === "lease" || Boolean(item.rental);
       const specs = [];
-      if (isRentalItem) {
-        const rd = item.rental || {};
-        if (rd.primaryType) {
-          specs.push(
-            rd.primaryType === "commercial"
-              ? "Commercial Rental"
-              : rd.primaryType === "mixed-use"
-                ? "Mixed-Use"
-                : "Residential Rental"
-          );
-        }
-        if (rd.unitType) specs.push(String(rd.unitType).replace(/-/g, " ").toUpperCase());
-        else if (item.specs?.bedrooms !== undefined) {
-          specs.push(item.specs.bedrooms === 0 ? "Bedsitter" : `${item.specs.bedrooms} Bed`);
-        }
-        if (rd.depositStructure) {
-          const depTxt =
-            rd.depositStructure === "no-deposit"
-              ? "No Deposit"
-              : rd.depositStructure === "2-months"
-                ? "2 Months Deposit"
-                : rd.depositStructure === "water-electricity-deposit"
-                  ? "1 Mo + Utility Dep"
-                  : "1 Month Deposit";
-          specs.push(depTxt);
-        }
-        if (item.specs?.parkingSpaces) specs.push(`${item.specs.parkingSpaces} Parking`);
-      } else if (item.category === "land") {
+      if (item.category === "land") {
         if (item.specs?.plotSize) specs.push(item.specs.plotSize);
         if (item.specs?.titleType) specs.push(item.specs.titleType);
         if (item.specs?.zoning) specs.push(item.specs.zoning);
       } else {
         if (item.specs?.bedrooms !== undefined) {
-          specs.push(item.specs.bedrooms === 0 ? "Bedsitter" : `${item.specs.bedrooms} Beds`);
+          specs.push(`${item.specs.bedrooms} Beds`);
         }
         if (item.specs?.bathrooms !== undefined) specs.push(`${item.specs.bathrooms} Baths`);
         if (item.specs?.areaSqm) specs.push(`${item.specs.areaSqm} sqm`);
@@ -691,7 +654,7 @@
       const testimonials = this.agency.testimonials || [];
       const propOptions = [
         ...(caps.hasHouses ? ["Maisonette / Bungalow / Villa"] : []),
-        ...(caps.hasApartments ? ["Apartment / Bedsitter"] : []),
+        ...(caps.hasApartments ? ["Apartment / Penthouse For Sale"] : []),
         ...(caps.hasLand ? ["50x100 Plot / Acreage"] : []),
         ...(caps.hasCommercial ? ["Commercial Office / Shop / Godown"] : []),
         ...(caps.hasOffPlan ? ["Off-Plan Development"] : []),
@@ -928,7 +891,6 @@
       const agentPhone = item.agent?.phone || this.agency.contact.phone || "";
       const hasVideo = Boolean(item.media?.videoUrl);
       const hasCoords = Boolean(item.location?.coordinates?.lat && item.location?.coordinates?.lng);
-      const isRent = item.transactionType === "rent" || item.transactionType === "lease";
 
       const cashPrice = Number(item.price?.amount || 0);
       const instTotal = Number(item.price?.installmentPlan?.totalInstallmentPrice || cashPrice);
@@ -1001,21 +963,8 @@
             }
 
             ${
-              isRent
+              cashPrice > 0
                 ? `
-                  <div class="re-calc-box">
-                    <h3 style="margin:0 0 0.5rem;font-size:0.95rem;font-weight:800">Monthly Rent &amp; Move-In Terms</h3>
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0.6rem;font-size:0.84rem" class="re-tabular">
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Monthly Rent</span><strong>${escapeHtml(formatKes(item.price.amount))}</strong></div>
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Security Deposit</span><strong>${item.rental?.depositStructure === "no-deposit" ? "No Deposit" : escapeHtml(formatKes(item.rental?.depositAmountKsh ?? item.price.deposit ?? item.price.amount))}</strong></div>
-                      ${item.rental?.utilityDepositKsh ? `<div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Water/Power Deposit</span><strong>${escapeHtml(formatKes(item.rental.utilityDepositKsh))}</strong></div>` : ""}
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Service Charge</span><strong>${(item.rental?.serviceChargeKsh || item.price.serviceCharge) ? escapeHtml(formatKes(item.rental?.serviceChargeKsh || item.price.serviceCharge)) : "Inclusive"}</strong></div>
-                      <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Availability</span><strong>${escapeHtml(item.verificationBadge || "Vacant Now")}</strong></div>
-                    </div>
-                  </div>
-                `
-                : cashPrice > 0
-                  ? `
                     <div class="re-calc-box">
                       <h3 style="margin:0 0 0.45rem;font-size:0.95rem;font-weight:800">Payment Plan &amp; Installment Calculator</h3>
                       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-bottom:0.65rem">
@@ -1043,7 +992,7 @@
                       </div>
                     </div>
                   `
-                  : ""
+                : ""
             }
 
             ${

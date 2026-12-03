@@ -94,7 +94,7 @@
 
   const DEFAULT_TEMPLATE_CONFIG = {
     propertyTypes: ["houses", "apartments", "land", "commercial", "off-plan"],
-    transactionTypes: ["sale", "rent", "installment"],
+    transactionTypes: ["sale", "installment"],
     trustSignals: {
       readyTitleDeeds: true,
       verifiedProperties: true,
@@ -178,9 +178,9 @@
         id: "t3",
         clientName: "Nadia Hassan",
         location: "Kilimani, Nairobi",
-        propertyBought: "2BR Modern Apartment Rental",
+        propertyBought: "3BR Apartment + DSQ",
         quote:
-          "No agent runaround—clean breakdown of rent, deposit, and service charge on day one, and I signed my lease the same afternoon.",
+          "Clear installment milestones and direct title transfer on completion—no hidden charges from deposit to handover.",
       },
     ],
   };
@@ -353,21 +353,24 @@
       createdAt: "2026-11-22T08:15:00Z",
     },
     {
-      id: "prop-kilimani-2br-rent",
-      slug: "kilimani-2br-executive-apartment-for-rent",
-      title: "2-Bedroom Executive Apartment — Argwings Kodhek, Kilimani",
+      id: "prop-kilimani-3br-sale",
+      slug: "kilimani-3br-executive-apartment-for-sale",
+      title: "3-Bedroom Executive Apartment + DSQ — Kilimani",
       description:
-        "Bright, contemporary 2-bedroom master en-suite apartment in the heart of Kilimani. Includes fitted open-plan kitchen with pantry, spacious balcony, high-speed lifts, full backup generator, rooftop gym, and 24/7 CCTV security.",
-      transactionType: "rent",
+        "Contemporary 3-bedroom master en-suite apartment for sale in the heart of Kilimani. Includes fitted open-plan kitchen, spacious balcony, high-speed lifts, backup generator, rooftop gym, and flexible 12-month payment plan.",
+      transactionType: "sale",
       category: "apartment",
-      status: "available",
-      verificationBadge: "Verified Landlord",
+      status: "featured",
+      verificationBadge: "Ready Title Deed",
       price: {
-        amount: 75000,
+        amount: 13500000,
         currency: "KES",
-        period: "month",
-        deposit: 75000,
-        serviceCharge: 6500,
+        period: "once",
+        installmentPlan: {
+          depositPercent: 25,
+          months: 12,
+          totalInstallmentPrice: 13900000,
+        },
       },
       location: {
         county: "Nairobi",
@@ -377,16 +380,18 @@
         coordinates: { lat: -1.2924, lng: 36.7879 },
       },
       specs: {
-        bedrooms: 2,
-        bathrooms: 2,
-        areaSqm: 115,
+        bedrooms: 3,
+        bathrooms: 3,
+        areaSqm: 155,
+        titleType: "Leasehold",
+        zoning: "Residential",
         parkingSpaces: 2,
       },
       amenities: [
         "High-Speed Lift",
         "Full Backup Generator",
         "Borehole Water",
-        "Wi-Fi Ready",
+        "Fibre Ready",
         "Gym & Rooftop Lounge",
         "24/7 Manned Gate",
       ],
@@ -403,53 +408,6 @@
         whatsapp: "254712345678",
       },
       createdAt: "2026-11-29T11:00:00Z",
-    },
-    {
-      id: "prop-ruaka-bedsitter-rent",
-      slug: "ruaka-modern-studio-bedsitter-for-rent",
-      title: "Modern Spacious Studio / Bedsitter — Ruaka Quickmart",
-      description:
-        "Clean, airy studio unit off Limuru Road in Ruaka with tiled floors, instant hot shower, inbuilt wardrobe, kitchenette balcony, reliable borehole water, and fibre internet readiness. Ideal for young professionals.",
-      transactionType: "rent",
-      category: "apartment",
-      status: "available",
-      verificationBadge: "Verified Landlord",
-      price: {
-        amount: 16500,
-        currency: "KES",
-        period: "month",
-        deposit: 16500,
-        serviceCharge: 1000,
-      },
-      location: {
-        county: "Kiambu",
-        town: "Ruaka",
-        estate: "Limuru Rd",
-        landmarkDistance: "250m from Quickmart Ruaka",
-        coordinates: { lat: -1.2089, lng: 36.7832 },
-      },
-      specs: {
-        bedrooms: 0,
-        bathrooms: 1,
-        areaSqm: 32,
-        parkingSpaces: 1,
-      },
-      amenities: [
-        "Borehole Water",
-        "KPLC Token Meter",
-        "Wi-Fi Ready",
-        "Cabro Paved",
-        "CCTV Surveillance",
-      ],
-      media: {
-        images: [buildArchitecturalSceneSvg("apartment", 2, "#16805a")],
-      },
-      agent: {
-        name: "Mercy Wanjiku",
-        phone: "+254733889900",
-        whatsapp: "254733889900",
-      },
-      createdAt: "2026-11-27T14:20:00Z",
     },
     {
       id: "prop-naivasha-5acres",
@@ -502,20 +460,23 @@
     },
     {
       id: "prop-westlands-commercial-office",
-      slug: "westlands-grade-a-office-suite-lease",
-      title: "Grade-A Fitted Commercial Office Suite — Westlands",
+      slug: "westlands-grade-a-office-suite-for-sale",
+      title: "Grade-A Commercial Office Suite For Sale — Westlands",
       description:
         "Executive 1,850 sq.ft partitioned office floor along Waiyaki Way / Muthithi Rd, Westlands. Features glass boardroom, reception lounge, kitchenette, dual high-speed lifts, full generator backup, and 4 dedicated basement parking bays.",
-      transactionType: "lease",
+      transactionType: "sale",
       category: "commercial",
       status: "featured",
-      verificationBadge: "Grade-A Commercial",
+      verificationBadge: "Ready Sectional Title",
       price: {
-        amount: 220000,
+        amount: 24500000,
         currency: "KES",
-        period: "month",
-        deposit: 440000,
-        serviceCharge: 28000,
+        period: "once",
+        installmentPlan: {
+          depositPercent: 30,
+          months: 12,
+          totalInstallmentPrice: 25200000,
+        },
       },
       location: {
         county: "Nairobi",
@@ -681,15 +642,7 @@
     return "house";
   }
 
-  function inferTransactionType(item) {
-    const metaTx = String(item?.metadata?.realEstate?.transactionType || "").toLowerCase();
-    if (["sale", "rent", "lease"].includes(metaTx)) return metaTx;
-    const attrTx = String(item?.attributes?.transaction_type || item?.attributes?.transactionType || "").toLowerCase();
-    if (attrTx.includes("rent")) return "rent";
-    if (attrTx.includes("lease")) return "lease";
-    const text = `${item?.title || ""} ${item?.description || ""}`.toLowerCase();
-    if (/\b(for rent|to let|per month|\/mo|monthly rent|bedsitter)\b/.test(text)) return "rent";
-    if (/\b(for lease|leasehold commercial)\b/.test(text)) return "lease";
+  function inferTransactionType() {
     return "sale";
   }
 
@@ -697,15 +650,15 @@
     const settings = (tenant && tenant.settings) || {};
     const socials = settings.socialLinks || {};
     const rawTplCfg = settings.templateConfig || {};
+    const rawTxs = Array.isArray(rawTplCfg.transactionTypes) && rawTplCfg.transactionTypes.length
+      ? rawTplCfg.transactionTypes.filter((t) => t !== "rent")
+      : [];
     const templateConfig = {
       propertyTypes:
         Array.isArray(rawTplCfg.propertyTypes) && rawTplCfg.propertyTypes.length
           ? rawTplCfg.propertyTypes
           : ["houses", "apartments", "land", "commercial", "off-plan"],
-      transactionTypes:
-        Array.isArray(rawTplCfg.transactionTypes) && rawTplCfg.transactionTypes.length
-          ? rawTplCfg.transactionTypes
-          : ["sale", "rent", "installment"],
+      transactionTypes: rawTxs.length ? rawTxs : ["sale", "installment"],
       trustSignals: {
         readyTitleDeeds: rawTplCfg.trustSignals?.readyTitleDeeds !== false,
         verifiedProperties: rawTplCfg.trustSignals?.verifiedProperties !== false,
@@ -756,7 +709,7 @@
         "Verified Properties, Ready Title Deeds & Guided Site Visits Across Kenya",
       description:
         settings.description ||
-        `${tenant?.name || "Our agency"} helps buyers, tenants, and investors find verified properties across ${locationLabel}.`,
+        `${tenant?.name || "Our agency"} helps homebuyers and land investors find verified properties across ${locationLabel}.`,
       logoUrl: settings.logoUrl || "",
       heroBannerUrl: settings.bannerUrl || settings.heroBannerUrl || "",
       theme: {
@@ -848,18 +801,9 @@
         status = item.stockQuantity === 0 && item.trackInventory ? "sold" : idx < 2 ? "featured" : "available";
       }
 
-      const isRentalTx = transactionType === "rent" || transactionType === "lease" || Boolean(item.metadata?.rental);
-      const rentalMeta = item.metadata?.rental || null;
-      const verificationBadge = isRentalTx
-        ? rentalMeta?.availabilityStatus === "next-month"
-          ? `Available ${rentalMeta.availableFrom || "Next Month"}`
-          : rentalMeta?.availabilityStatus === "units-remaining"
-            ? `${rentalMeta.unitsRemaining || 1} Unit${Number(rentalMeta.unitsRemaining) === 1 ? "" : "s"} Left`
-            : rentalMeta?.availabilityStatus === "occupied"
-              ? "Occupied"
-              : "Vacant Now"
-        : String(attrs.title_status || "").trim() ||
-          (attrs.titleDeedReady ? "Ready Title Deed" : category === "land" ? "Ready Title Deed" : "Verified Listing");
+      const verificationBadge =
+        String(attrs.title_status || "").trim() ||
+        (attrs.titleDeedReady ? "Ready Title Deed" : category === "land" ? "Ready Title Deed" : "Verified Listing");
 
       return {
         id: item.id,
@@ -870,11 +814,10 @@
         category,
         status,
         verificationBadge,
-        rental: rentalMeta,
         price: {
           amount: Number(item.basePrice || 0),
           currency: "KES",
-          period: reMeta.period || (transactionType === "rent" || transactionType === "lease" ? "month" : "once"),
+          period: "once",
           deposit: Number.isFinite(Number(reMeta.deposit)) ? Number(reMeta.deposit) : undefined,
           serviceCharge: Number.isFinite(Number(reMeta.serviceCharge))
             ? Number(reMeta.serviceCharge)

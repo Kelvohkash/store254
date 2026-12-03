@@ -36,14 +36,13 @@
       onboardingQuestions: {
         propertyTypes: [
           { value: "houses", label: "Houses, Maisonettes & Villas" },
-          { value: "apartments", label: "Apartments & Bedsitters / Studios" },
+          { value: "apartments", label: "Apartments & Flats For Sale" },
           { value: "land", label: "Land, 50x100 Plots & Acreage" },
-          { value: "commercial", label: "Commercial Offices, Shops & Godowns" },
+          { value: "commercial", label: "Commercial Buildings For Sale" },
           { value: "off-plan", label: "Off-Plan & Ongoing Developments" },
         ],
         transactionTypes: [
-          { value: "sale", label: "For Sale (Cash / Mortgage)" },
-          { value: "rent", label: "For Rent / Monthly Lease" },
+          { value: "sale", label: "Cash / Mortgage Sale" },
           { value: "installment", label: "Installment Plans (Lipa Pole Pole)" },
         ],
         trustSignals: [

@@ -11,10 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203d" />
-  <link rel="stylesheet" href="/styles/admin.css?v=20261203d" />
-  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203d" />
-  <link rel="stylesheet" href="/templates/rentals/admin.css?v=20261203d" />
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203e" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203e" />
+  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203e" />
 </head>
 <body class="bg-slate-50 min-h-screen">
 
@@ -26,7 +25,7 @@
           <i data-lucide="building-2" class="w-7 h-7 text-white"></i>
         </div>
         <h1 class="text-2xl font-black text-slate-900">Real Estate Admin</h1>
-        <p id="login-store-name" class="text-sm text-slate-500 mt-1">Sign in to manage rentals, properties, land &amp; site visits</p>
+        <p id="login-store-name" class="text-sm text-slate-500 mt-1">Sign in to manage houses, apartments, land &amp; site visits</p>
         <a href="/" class="text-xs text-emerald-700 hover:underline mt-1 inline-block">← Back to agency website</a>
       </div>
 
@@ -72,7 +71,7 @@
 
         <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Inventory</div>
         <a class="sidebar-link" id="nav-products" onclick="showPage('products')">
-          <i data-lucide="building-2" class="w-4 h-4"></i> Rentals, Sales &amp; Land
+          <i data-lucide="building-2" class="w-4 h-4"></i> Properties &amp; Plots
         </a>
         <a class="sidebar-link" id="nav-categories" onclick="showPage('categories')">
           <i data-lucide="sparkles" class="w-4 h-4"></i> Auto Categories
@@ -114,12 +113,12 @@
           </button>
           <div class="min-w-0">
             <h1 id="page-title" class="text-xl font-black text-slate-900 truncate">Agency Overview</h1>
-            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Manage rentals, for-sale homes, titled land, and site visit requests</p>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Manage homes for sale, apartments, titled land, and site visit requests</p>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="header-add-rental" type="button" onclick="openCreator('rental')" class="btn-secondary text-xs">+ Rental</button>
-          <button id="header-add-product" type="button" onclick="openCreator('sale')" class="btn-primary text-xs">+ Property / Plot</button>
+          <button id="header-add-land" type="button" onclick="openCreator('land')" class="btn-secondary text-xs">+ Add Land / Plot</button>
+          <button id="header-add-product" type="button" onclick="openCreator('sale')" class="btn-primary text-xs">+ Add House / Apt</button>
         </div>
       </header>
 
@@ -142,8 +141,8 @@
               <p id="stat-pending" class="text-2xl font-black text-amber-600 mt-1">0</p>
             </div>
             <div class="stat-card">
-              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Rent · Sale · Land</p>
-              <p id="stat-revenue" class="text-lg font-black text-slate-900 mt-1">0R · 0S · 0L</p>
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Homes · Land &amp; Plots</p>
+              <p id="stat-revenue" class="text-lg font-black text-slate-900 mt-1">0 Homes · 0 Plots</p>
             </div>
           </div>
 
@@ -156,16 +155,15 @@
           </div>
         </section>
 
-        <!-- LISTINGS (RENTALS + FOR-SALE + LAND) -->
+        <!-- LISTINGS (HOUSES, APARTMENTS & LAND) -->
         <section id="page-products" class="hidden">
           <div class="re-admin-quickbar">
             <div>
-              <div class="text-xs font-black text-slate-900">Create Listing by Workflow</div>
-              <div class="text-[11px] text-slate-500">Categories auto-assign when saved — choose Rentals, For-Sale Properties, or Land &amp; Plots.</div>
+              <div class="text-xs font-black text-slate-900">Publish For-Sale Property or Titled Plot</div>
+              <div class="text-[11px] text-slate-500">Categories auto-assign when saved — choose Houses &amp; Apartments or Land &amp; Plots.</div>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="openCreator('rental')" class="btn-primary text-xs">+ Add Rental Unit</button>
-              <button type="button" onclick="openCreator('sale')" class="btn-secondary text-xs">+ Add For-Sale Property</button>
+              <button type="button" onclick="openCreator('sale')" class="btn-primary text-xs">+ Add House / Apartment</button>
               <button type="button" onclick="openCreator('land')" class="btn-secondary text-xs">+ Add Land / Plot</button>
             </div>
           </div>
@@ -174,14 +172,13 @@
             <div class="flex items-center justify-between gap-3">
               <div class="admin-search-wrap relative flex-1">
                 <i data-lucide="search" class="admin-search-icon w-4 h-4 text-slate-400"></i>
-                <input id="product-search" type="search" placeholder="Search rentals, houses, commercial spaces, or plots..." class="input w-full" oninput="filterProducts()" />
+                <input id="product-search" type="search" placeholder="Search houses, apartments, estates, or titled plots..." class="input w-full" oninput="filterProducts()" />
               </div>
               <span id="products-count-badge" class="admin-count-badge text-xs font-bold text-slate-500 shrink-0"></span>
             </div>
             <div id="product-filter-chips" class="admin-filter-chips flex gap-2 flex-wrap">
               <button type="button" data-re-prop-filter="ALL" class="btn-primary text-xs">All Listings</button>
-              <button type="button" data-re-prop-filter="RENTALS" class="btn-secondary text-xs">Rentals (Res &amp; Comm)</button>
-              <button type="button" data-re-prop-filter="SALE_PROPERTIES" class="btn-secondary text-xs">For-Sale Properties</button>
+              <button type="button" data-re-prop-filter="SALE_PROPERTIES" class="btn-secondary text-xs">Houses &amp; Apartments</button>
               <button type="button" data-re-prop-filter="LAND_PLOTS" class="btn-secondary text-xs">Land &amp; Plots</button>
               <button type="button" data-re-prop-filter="PUBLISHED" class="btn-secondary text-xs">Published</button>
               <button type="button" data-re-prop-filter="DRAFT" class="btn-secondary text-xs">Drafts</button>
@@ -193,8 +190,8 @@
               <thead class="bg-slate-50 text-xs font-medium text-slate-500 uppercase tracking-wide">
                 <tr>
                   <th class="px-5 py-3 text-left">Listing</th>
-                  <th class="px-5 py-3 text-left">Workflow &amp; Category</th>
-                  <th class="px-5 py-3 text-left">Price / Rent</th>
+                  <th class="px-5 py-3 text-left">Category</th>
+                  <th class="px-5 py-3 text-left">Asking Price</th>
                   <th class="px-5 py-3 text-left">Specs &amp; Location</th>
                   <th class="px-5 py-3 text-left">Status</th>
                   <th class="px-5 py-3 text-right">Actions</th>
@@ -205,7 +202,6 @@
               </tbody>
             </table>
           </div>
-          <div id="rentals-dedicated-workspace" class="hidden"></div>
         </section>
 
         <!-- AUTO CATEGORIES -->
@@ -378,9 +374,7 @@
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="/scripts/admin/media-optimizer.js?v=20261203d"></script>
-  <script src="/templates/rentals/mock-data.js?v=20261203d"></script>
-  <script src="/templates/rentals/admin.js?v=20261203d"></script>
-  <script src="/templates/real-estate/admin-standalone.js?v=20261203d"></script>
+  <script src="/scripts/admin/media-optimizer.js?v=20261203e"></script>
+  <script src="/templates/real-estate/admin-standalone.js?v=20261203e"></script>
 </body>
 </html>
