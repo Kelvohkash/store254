@@ -168,11 +168,11 @@
     getSearchTabs() {
       const caps = this.getEnabledCapabilities();
       const tabs = [];
-      if (caps.hasSale) tabs.push({ id: "sale", label: "Houses & Apts" });
+      if (caps.hasSale) tabs.push({ id: "sale", label: "Houses & Apartments" });
       if (caps.hasLand) tabs.push({ id: "land", label: "Land & Plots" });
       if (caps.hasCommercial) tabs.push({ id: "commercial", label: "Commercial" });
       if (caps.hasOffPlan) tabs.push({ id: "off-plan", label: "Projects" });
-      if (tabs.length === 0) tabs.push({ id: "sale", label: "Houses & Apts" });
+      if (tabs.length === 0) tabs.push({ id: "sale", label: "Houses & Apartments" });
       return tabs;
     }
 
@@ -356,14 +356,6 @@
             <p class="re-hero-sub">${escapeHtml(this.agency.description || "")}</p>
 
             <div class="re-search-shell">
-              <div class="re-search-tabs" role="tablist" aria-label="Listing search tabs">
-                ${tabs
-                  .map(
-                    (t) =>
-                      `<button type="button" role="tab" aria-selected="${this.state.tab === t.id}" class="re-search-tab ${this.state.tab === t.id ? "is-active" : ""}" data-re-tab="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`
-                  )
-                  .join("")}
-              </div>
               <form id="re-hero-search-form" class="re-search-grid">
                 <div class="re-field">
                   <label for="re-loc-input">Location (County / Town / Estate)</label>
@@ -435,16 +427,8 @@
       `;
     }
 
-    renderListingsSectionHtml(filtered, caps) {
-      const tabs = this.getSearchTabs();
+    renderListingsSectionHtml(filtered) {
       const isLandTab = this.state.tab === "land";
-
-      const tabCounts = {
-        sale: this.listings.filter((l) => l.category !== "land").length,
-        land: this.listings.filter((l) => l.category === "land").length,
-        commercial: this.listings.filter((l) => l.category === "commercial").length,
-        "off-plan": this.listings.filter((l) => l.category === "off-plan").length,
-      };
 
       const dynamicHouseTypes = Array.from(
         new Set([
@@ -509,31 +493,6 @@
                   <option value="price_desc" ${this.state.sort === "price_desc" ? "selected" : ""}>Price: High to Low</option>
                 </select>
               </div>
-            </div>
-
-            <div class="re-mode-switcher" id="re-mode-switcher" aria-label="Switch property category filters">
-              <div class="re-mode-tabs" role="tablist">
-                ${tabs
-                  .map(
-                    (t) => `
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected="${this.state.tab === t.id}"
-                        data-re-inline-tab="${escapeHtml(t.id)}"
-                        class="re-mode-pill ${this.state.tab === t.id ? "is-active" : ""}"
-                      >${escapeHtml(t.label)} (${tabCounts[t.id] ?? 0})</button>
-                    `
-                  )
-                  .join("")}
-              </div>
-              ${
-                isLandTab && caps.hasSale
-                  ? `<button type="button" data-re-inline-tab="sale" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Houses &amp; Apts ⇄</button>`
-                  : !isLandTab && caps.hasLand
-                    ? `<button type="button" data-re-inline-tab="land" class="re-btn-secondary" style="padding:0.42rem 0.85rem;font-size:0.78rem">Switch to Land &amp; Plots ⇄</button>`
-                    : ""
-              }
             </div>
 
             <div class="re-filter-bar">

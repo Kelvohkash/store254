@@ -167,14 +167,21 @@
   background: transparent;
   color: var(--brand-muted);
   font-weight: 700;
-  font-size: 0.82rem;
-  padding: 0.42rem 0.9rem;
+  font-size: 0.78rem;
+  padding: 0.42rem 0.72rem;
   border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
   flex: 1 0 auto;
   text-align: center;
   transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+@media (min-width: 640px) {
+  .re-nav-btn {
+    font-size: 0.84rem;
+    padding: 0.44rem 0.95rem;
+  }
 }
 
 .re-nav-btn:hover {

@@ -782,9 +782,8 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.match(reTplJs, /re-filter-house-type/);
   assert.match(reTplJs, /re-filter-acres/);
   assert.match(reTplJs, /re-filter-amenity/);
-  assert.match(reTplJs, /id="re-mode-switcher"/);
-  assert.match(reTplJs, /Switch to Houses &amp; Apts/);
-  assert.match(reTplJs, /Switch to Land &amp; Plots/);
+  assert.match(reTplJs, /Houses &amp; Apartments|Houses & Apartments/);
+  assert.doesNotMatch(reTplJs, /id="re-mode-switcher"/);
   assert.doesNotMatch(reTplJs, /label:\s*"All Properties"/);
   assert.match(reTplJs, /this\.agency\.heroBadge/);
 
