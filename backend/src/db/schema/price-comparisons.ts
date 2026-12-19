@@ -1,4 +1,14 @@
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+export const comparisonCategories = sqliteTable("comparison_categories", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  filters: text("filters").notNull().default("[]"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+}, (table) => ({ slugUnique: uniqueIndex("comparison_categories_slug_unique").on(table.slug) }));
 
 export const comparisonProducts = sqliteTable(
   "comparison_products",
@@ -6,6 +16,9 @@ export const comparisonProducts = sqliteTable(
     id: text("id").primaryKey(),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
+    slug: text("slug"),
+    categoryId: text("category_id"),
+    attributes: text("attributes").notNull().default("{}"),
     imageUrl: text("image_url"),
     marketPrice: integer("market_price"),
     status: text("status", { enum: ["DRAFT", "PUBLISHED", "ARCHIVED"] })
@@ -17,6 +30,7 @@ export const comparisonProducts = sqliteTable(
   },
   (table) => ({
     statusFeaturedIdx: index("comparison_products_status_featured_idx").on(table.status, table.isFeatured),
+    slugUnique: uniqueIndex("comparison_products_slug_unique").on(table.slug),
   })
 );
 

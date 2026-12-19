@@ -810,13 +810,53 @@ function appendComparisonOffer(parent, offer, isBest = false) {
   parent.append(row);
 }
 
+let comparisonProductsCache = [];
+let comparisonCategoriesCache = [];
+const comparisonFilterState = { category: "", values: {} };
+
+function renderComparisonFilters() {
+  const host = document.getElementById("comparison-catalog-filters");
+  if (!host) return;
+  host.replaceChildren();
+  const usedCategoryIds = new Set(comparisonProductsCache.map((item) => item.categoryId).filter(Boolean));
+  const activeCategories = comparisonCategoriesCache.filter((item) => usedCategoryIds.has(item.id));
+  if (!activeCategories.some((item) => item.id === comparisonFilterState.category)) comparisonFilterState.category = "";
+  if (activeCategories.length) {
+    const category = document.createElement("select");
+    category.setAttribute("aria-label", "Filter by product category");
+    category.innerHTML = '<option value="">All product categories</option>' + activeCategories.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("");
+    category.value = comparisonFilterState.category;
+    category.addEventListener("change", () => { comparisonFilterState.category = category.value; comparisonFilterState.values = {}; renderComparisonFilters(); renderFeaturedComparisons(comparisonProductsCache); });
+    host.append(category);
+  }
+  const selected = activeCategories.find((item) => item.id === comparisonFilterState.category);
+  for (const def of selected?.filters || []) {
+    const label = document.createElement("label"); label.textContent = def.label;
+    let control;
+    if (def.type === "select") {
+      control = document.createElement("select");
+      control.innerHTML = '<option value="">All</option>' + (def.options || []).map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("");
+    } else if (def.type === "boolean") {
+      control = document.createElement("select"); control.innerHTML = '<option value="">All</option><option value="true">Yes</option><option value="false">No</option>';
+    } else { control = document.createElement("input"); control.type = def.type === "number" ? "number" : "search"; control.placeholder = `Filter ${def.label.toLowerCase()}`; }
+    control.value = comparisonFilterState.values[def.key] ?? "";
+    control.addEventListener("input", () => { comparisonFilterState.values[def.key] = control.value; renderFeaturedComparisons(comparisonProductsCache); });
+    label.append(control); host.append(label);
+  }
+}
+
 function renderFeaturedComparisons(products) {
   const section = document.getElementById("platform-comparisons-section");
   const grid = document.getElementById("platform-comparisons-grid");
   if (!section || !grid) return;
   grid.replaceChildren();
+  const shownProducts = products.filter((product) => {
+    if (comparisonFilterState.category && product.categoryId !== comparisonFilterState.category) return false;
+    let attributes = {}; try { attributes = typeof product.attributes === "string" ? JSON.parse(product.attributes || "{}") : product.attributes || {}; } catch {}
+    return Object.entries(comparisonFilterState.values).every(([key, value]) => !value || String(attributes[key] ?? "").toLowerCase().includes(value.toLowerCase()));
+  });
   section.classList.toggle("hidden", !products.length);
-  for (const product of products) {
+  for (const product of shownProducts) {
     const offers = Array.isArray(product.offers) ? [...product.offers].sort((a, b) => Number(a.price) - Number(b.price)) : [];
     if (!offers.length) continue;
     const card = document.createElement("article");
@@ -834,7 +874,9 @@ function renderFeaturedComparisons(products) {
     body.className = "comparison-product-body";
     const title = document.createElement("h3");
     title.textContent = product.title || "Product";
-    body.append(title);
+    if (product.slug) {
+      const titleLink = document.createElement("a"); titleLink.href = `/compare/${encodeURIComponent(product.slug)}`; titleLink.className = "comparison-product-title-link"; titleLink.append(title); body.append(titleLink);
+    } else body.append(title);
     if (product.description) {
       const description = document.createElement("p");
       description.className = "comparison-product-description";
@@ -854,6 +896,7 @@ function renderFeaturedComparisons(products) {
     }
     body.append(pricePanel);
     appendComparisonOffer(body, best, true);
+    if (product.slug) { const details = document.createElement("a"); details.className = "comparison-product-details-link"; details.href = `/compare/${encodeURIComponent(product.slug)}`; details.textContent = `View all ${offers.length} seller${offers.length === 1 ? "" : "s"}`; body.append(details); }
     if (offers.length > 1) {
       const more = document.createElement("details");
       more.className = "comparison-more-offers";
@@ -866,6 +909,9 @@ function renderFeaturedComparisons(products) {
     card.append(body);
     grid.append(card);
   }
+  if (products.length && shownProducts.length === 0) {
+    const empty = document.createElement("p"); empty.className = "comparison-filter-empty"; empty.textContent = "No listed products match these filters."; grid.append(empty);
+  }
   section.classList.toggle("hidden", grid.children.length === 0);
 }
 
@@ -873,7 +919,9 @@ async function loadFeaturedComparisons() {
   try {
     const result = await apiFetch("/api/platform/comparisons");
     const products = result.ok && result.data?.success && Array.isArray(result.data.data) ? result.data.data : [];
-    renderFeaturedComparisons(products);
+    comparisonProductsCache = products;
+    comparisonCategoriesCache = Array.isArray(result.data?.categories) ? result.data.categories.map((category) => ({ ...category, filters: typeof category.filters === "string" ? JSON.parse(category.filters || "[]") : category.filters || [] })) : [];
+    renderComparisonFilters(); renderFeaturedComparisons(products);
   } catch (error) {
     console.warn("Failed to load product comparisons:", error);
     renderFeaturedComparisons([]);

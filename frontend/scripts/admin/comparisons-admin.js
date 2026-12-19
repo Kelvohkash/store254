@@ -5,6 +5,7 @@
   if (!listEl || !form || !offersEl) return;
 
   let products = [];
+  let categories = [];
   const errorEl = document.getElementById("comparison-form-error");
   const input = (id) => document.getElementById(id);
   const safeImage = (value) => {
@@ -47,6 +48,8 @@
     input("comparison-id").value = "";
     input("comparison-status").value = "DRAFT";
     input("comparison-featured").checked = false;
+    input("comparison-category").value = "";
+    input("comparison-product-attributes").replaceChildren();
     input("comparison-editor-title").textContent = "Create a product card";
     input("comparison-save-button").textContent = "Save product";
     offersEl.replaceChildren();
@@ -76,7 +79,46 @@
     const result = await platformApiFetch("/comparisons");
     if (!result.ok || !Array.isArray(result.data.data)) throw new Error(result.data.error?.message || "Could not load comparison products.");
     products = result.data.data;
+    const categoryResult = await platformApiFetch("/comparison-categories");
+    if (categoryResult.ok && Array.isArray(categoryResult.data.data)) categories = categoryResult.data.data;
+    renderCategories();
     renderProducts();
+  }
+
+  function renderCategories() {
+    const select = input("comparison-category");
+    const selected = select.value;
+    select.innerHTML = '<option value="">No category</option>' + categories.map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)}</option>`).join("");
+    if (categories.some((category) => category.id === selected)) select.value = selected;
+    const list = input("comparison-category-list");
+    if (list) list.innerHTML = categories.map((category) => `<div class="comparison-category-item"><strong>${escapeHtml(category.name)}</strong><span>${category.filters?.length || 0} filter${category.filters?.length === 1 ? "" : "s"}</span><button type="button" data-category-edit="${escapeHtml(category.id)}">Edit</button><button type="button" data-category-delete="${escapeHtml(category.id)}">Delete</button></div>`).join("") || '<p class="table-message">No categories yet.</p>';
+  }
+
+  function renderAttributeInputs(values = {}) {
+    const host = input("comparison-product-attributes");
+    host.replaceChildren();
+    const category = categories.find((item) => item.id === input("comparison-category").value);
+    for (const definition of category?.filters || []) {
+      const label = document.createElement("label");
+      const caption = document.createElement("span"); caption.textContent = definition.label;
+      let field;
+      if (definition.type === "select") {
+        field = document.createElement("select");
+        field.innerHTML = '<option value="">Choose…</option>' + (definition.options || []).map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("");
+        field.value = values[definition.key] ?? "";
+      } else if (definition.type === "boolean") {
+        field = document.createElement("input"); field.type = "checkbox"; field.checked = Boolean(values[definition.key]);
+      } else {
+        field = document.createElement("input"); field.type = definition.type === "number" ? "number" : "text";
+        field.value = values[definition.key] ?? "";
+      }
+      field.dataset.productAttribute = definition.key;
+      label.append(caption, field); host.append(label);
+    }
+  }
+
+  function attributeData() {
+    return Object.fromEntries([...input("comparison-product-attributes").querySelectorAll("[data-product-attribute]")].map((field) => [field.dataset.productAttribute, field.type === "checkbox" ? field.checked : field.type === "number" ? Number(field.value) : field.value.trim()]).filter(([, value]) => value !== ""));
   }
 
   function editProduct(product) {
@@ -87,6 +129,10 @@
     input("comparison-market-price").value = product.marketPrice || "";
     input("comparison-status").value = product.status || "DRAFT";
     input("comparison-featured").checked = Boolean(product.isFeatured);
+    input("comparison-category").value = product.categoryId || "";
+    let attributes = {};
+    try { attributes = JSON.parse(product.attributes || "{}"); } catch {}
+    renderAttributeInputs(attributes);
     input("comparison-editor-title").textContent = `Edit ${product.title}`;
     input("comparison-save-button").textContent = "Save changes";
     offersEl.replaceChildren();
@@ -104,6 +150,8 @@
     const payload = {
       title: input("comparison-name").value.trim(),
       description: input("comparison-description").value.trim(),
+      categoryId: input("comparison-category").value || null,
+      attributes: attributeData(),
       imageUrl: input("comparison-image").value.trim() || null,
       marketPrice: priceValue ? Number(priceValue) : null,
       status: input("comparison-status").value,
@@ -130,10 +178,28 @@
   });
 
   document.getElementById("comparison-add-offer")?.addEventListener("click", () => addOffer());
+  input("comparison-category")?.addEventListener("change", () => renderAttributeInputs());
   document.getElementById("comparison-reset-button")?.addEventListener("click", resetForm);
   document.getElementById("comparison-new-button")?.addEventListener("click", () => {
     resetForm();
     form.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  input("comparison-category-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const id = input("comparison-category-id").value;
+    let filters;
+    try { filters = JSON.parse(input("comparison-category-filters").value || "[]"); if (!Array.isArray(filters)) throw new Error(); }
+    catch { showAdminToast("Filters must be a JSON list of filter definitions.", true); return; }
+    const result = await platformApiFetch(id ? `/comparison-categories/${encodeURIComponent(id)}` : "/comparison-categories", { method: id ? "PATCH" : "POST", body: JSON.stringify({ name: input("comparison-category-name").value.trim(), filters }) });
+    if (!result.ok || !result.data.success) { showAdminToast(result.data.error?.message || "Could not save category.", true); return; }
+    event.currentTarget.reset(); input("comparison-category-id").value = ""; await loadComparisonAdmin(); showAdminToast("Category saved.");
+  });
+  document.getElementById("comparison-category-reset")?.addEventListener("click", () => { input("comparison-category-form").reset(); input("comparison-category-id").value = ""; });
+  input("comparison-category-list")?.addEventListener("click", async (event) => {
+    const edit = event.target.closest("[data-category-edit]");
+    if (edit) { const category = categories.find((item) => item.id === edit.dataset.categoryEdit); if (!category) return; input("comparison-category-id").value = category.id; input("comparison-category-name").value = category.name; input("comparison-category-filters").value = JSON.stringify(category.filters || [], null, 2); return; }
+    const remove = event.target.closest("[data-category-delete]");
+    if (remove) { const result = await platformApiFetch(`/comparison-categories/${encodeURIComponent(remove.dataset.categoryDelete)}`, { method: "DELETE" }); if (!result.ok || !result.data.success) { showAdminToast(result.data.error?.message || "Could not delete category.", true); return; } await loadComparisonAdmin(); showAdminToast("Category deleted."); }
   });
   offersEl.addEventListener("click", (event) => {
     const remove = event.target.closest(".comparison-remove-offer");

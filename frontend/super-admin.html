@@ -236,6 +236,16 @@
             </div>
             <button id="comparison-new-button" class="modal-btn primary" type="button">Add product</button>
           </div>
+          <div class="comparison-list-card comparison-category-editor">
+            <div class="comparison-editor-heading"><div><span class="eyebrow">SHOP CATEGORIES &amp; FILTERS</span><h3>Manage comparison filters</h3><p>Create categories and define fields shoppers can filter by.</p></div></div>
+            <form id="comparison-category-form" class="comparison-category-form">
+              <input id="comparison-category-id" type="hidden">
+              <label><span>Category name</span><input id="comparison-category-name" required maxlength="80" placeholder="Phones"></label>
+              <label><span>Filters (JSON)</span><textarea id="comparison-category-filters" rows="2" placeholder='[{"key":"brand","label":"Brand","type":"select","options":["Samsung","Apple"]}]'></textarea></label>
+              <div><button class="modal-btn primary" type="submit">Save category</button><button id="comparison-category-reset" class="modal-btn secondary" type="button">New</button></div>
+            </form>
+            <div id="comparison-category-list" class="comparison-category-list"></div>
+          </div>
           <div class="comparison-admin-layout">
             <form id="comparison-product-form" class="comparison-editor-card">
               <div class="comparison-editor-heading">
@@ -247,6 +257,8 @@
               <label><span>Description</span><textarea id="comparison-description" rows="3" maxlength="3000" placeholder="Short details to help shoppers identify the right product"></textarea></label>
               <label><span>Product image URL (optional)</span><input id="comparison-image" type="url" maxlength="2048" placeholder="https://…"></label>
               <label><span>Market price benchmark (KES, optional)</span><input id="comparison-market-price" type="number" min="1" step="1" inputmode="numeric" placeholder="Manually entered reference price"></label>
+              <label><span>Category</span><select id="comparison-category"><option value="">No category</option></select></label>
+              <div id="comparison-product-attributes" class="comparison-product-attributes"></div>
 
               <div class="comparison-offers-heading"><div><h4>Where to buy</h4><p>Add the seller price and online or shop details.</p></div><button id="comparison-add-offer" class="modal-btn secondary" type="button">Add seller</button></div>
               <div id="comparison-offers-editor" class="comparison-offers-editor"></div>

@@ -301,6 +301,19 @@ a.daraja-status:hover {
 .modal-field-error[hidden] { display: none; }
 
 .comparison-admin-layout { display:grid; grid-template-columns:minmax(20rem,.9fr) minmax(22rem,1.1fr); gap:1rem; align-items:start; }
+.comparison-category-editor { margin:0 0 1rem; }
+.comparison-category-editor .comparison-editor-heading p { margin:.3rem 0 0; color:var(--text-muted); font-size:.7rem; }
+.comparison-category-form { display:grid; grid-template-columns:minmax(10rem,.7fr) minmax(18rem,1.5fr) auto; gap:.7rem; align-items:end; }
+.comparison-category-form label { display:grid; gap:.35rem; color:var(--text-main); font-size:.7rem; font-weight:700; }
+.comparison-category-form input,.comparison-category-form textarea { width:100%; padding:.6rem .7rem; border:1px solid var(--border-light); border-radius:.65rem; color:var(--text-main); font:500 .75rem/1.4 "DM Sans",sans-serif; }
+.comparison-category-form>div { display:flex; gap:.35rem; }
+.comparison-category-list { display:grid; gap:.4rem; margin-top:.75rem; }
+.comparison-category-item { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.5rem .65rem; border:1px solid var(--border-light); border-radius:.65rem; color:var(--text-main); font-size:.68rem; }
+.comparison-category-item span { flex:1; color:var(--text-muted); }
+.comparison-category-item button { border:0; background:transparent; color:var(--brand-green); font-size:.66rem; font-weight:750; cursor:pointer; }
+.comparison-product-attributes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.comparison-product-attributes label { display:grid; gap:.35rem; color:var(--text-main); font-size:.72rem; font-weight:700; }
+.comparison-product-attributes input,.comparison-product-attributes select { width:100%; min-width:0; padding:.68rem .75rem; border:1px solid var(--border-light); border-radius:.65rem; background:#fff; color:var(--text-main); }
 .comparison-editor-card,.comparison-list-card { min-width:0; padding:1.15rem; border:1px solid var(--border-light); border-radius:1rem; background:#fff; box-shadow:0 8px 24px rgba(27,48,38,.04); }
 .comparison-editor-card { display:grid; gap:.85rem; }
 .comparison-editor-card label,.comparison-publish-row label { display:grid; gap:.35rem; color:var(--text-main); font-size:.72rem; font-weight:700; }
@@ -335,6 +348,7 @@ a.daraja-status:hover {
 .comparison-admin-badges span { padding:.15rem .4rem; border-radius:999px; color:#486156; background:#edf3ef; font-size:.57rem; font-weight:800; text-transform:uppercase; }
 .comparison-admin-badges .is-published { color:#08734a; background:#e5f7ed; }
 @media(max-width:950px) { .comparison-admin-layout { grid-template-columns:1fr; } }
+@media(max-width:700px) { .comparison-category-form { grid-template-columns:1fr; }.comparison-product-attributes { grid-template-columns:1fr; } }
 @media(max-width:600px) { .comparison-editor-card,.comparison-list-card { padding:.8rem; }.comparison-offer-row { grid-template-columns:1fr; }.comparison-offer-row .offer-full,.comparison-offer-row .offer-row-heading { grid-column:auto; }.comparison-publish-row { grid-template-columns:1fr; }.comparison-admin-item { grid-template-columns:2.8rem minmax(0,1fr); }.comparison-admin-thumb { width:2.8rem;height:2.8rem; }.comparison-admin-actions { grid-column:1/-1; justify-content:flex-start; } }
 
 /* Floating Toast */

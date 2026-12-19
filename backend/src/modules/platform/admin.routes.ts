@@ -19,7 +19,7 @@ import { requireSecret } from "../../security/secrets";
 import { encryptPaymentConfig } from "../../security/payment-credentials";
 import { platformBillingSettings } from "../../db/schema/platform-billing";
 import { copyrightReports } from "../../db/schema/copyright-reports";
-import { comparisonOffers, comparisonProducts } from "../../db/schema/price-comparisons";
+import { comparisonCategories, comparisonOffers, comparisonProducts } from "../../db/schema/price-comparisons";
 import {
   executeImageTakedown,
   extractMediaReference,
@@ -73,9 +73,23 @@ const comparisonOfferSchema = z.object({
   }
 });
 
+const comparisonFilterSchema = z.object({
+  key: z.string().trim().min(1).max(40).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+  label: z.string().trim().min(1).max(80),
+  type: z.enum(["text", "number", "select", "boolean"]),
+  options: z.array(z.string().trim().min(1).max(80)).max(40).optional().default([]),
+});
+const comparisonCategorySchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  filters: z.array(comparisonFilterSchema).max(12).default([]),
+  sortOrder: z.number().int().min(0).max(1000).default(0),
+});
+
 const comparisonProductSchema = z.object({
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(3000).default(""),
+  categoryId: z.string().trim().max(64).nullable().optional(),
+  attributes: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   imageUrl: z.string().trim().max(2048).optional().nullable(),
   marketPrice: z.number().int().min(1).max(100_000_000).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
@@ -408,6 +422,61 @@ async function readComparisonProducts(db: ReturnType<typeof createDb>, productId
   return products.map((product) => ({ ...product, offers: offersByProduct.get(product.id) || [] }));
 }
 
+function comparisonSlug(value: string): string {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "product";
+}
+
+function comparisonCategoryValues(body: z.infer<typeof comparisonCategorySchema>, id?: string) {
+  const categoryId = id || generateUUID();
+  return {
+    id: categoryId,
+    ...(id ? {} : { createdAt: new Date() }),
+    name: body.name,
+    slug: `${comparisonSlug(body.name)}-${categoryId.slice(0, 8)}`,
+    filters: JSON.stringify(body.filters),
+    sortOrder: body.sortOrder,
+    updatedAt: new Date(),
+  };
+}
+
+platformAdminRouter.get("/comparison-categories", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const rows = await createDb(c.env.DB).select().from(comparisonCategories).orderBy(asc(comparisonCategories.sortOrder), asc(comparisonCategories.name));
+  return c.json({ success: true, data: rows.map((row) => ({ ...row, filters: JSON.parse(row.filters || "[]") })) });
+});
+
+platformAdminRouter.post("/comparison-categories", zValidator("json", comparisonCategorySchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const body = c.req.valid("json");
+  const values = comparisonCategoryValues(body);
+  await db.insert(comparisonCategories).values(values);
+  return c.json({ success: true, data: { ...values, filters: body.filters } }, 201);
+});
+
+platformAdminRouter.patch("/comparison-categories/:id", zValidator("json", comparisonCategorySchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const [existing] = await db.select({ id: comparisonCategories.id }).from(comparisonCategories).where(eq(comparisonCategories.id, id)).limit(1);
+  if (!existing) throw new AppError("Comparison category not found.", 404);
+  const body = c.req.valid("json");
+  const values = comparisonCategoryValues(body, id);
+  await db.update(comparisonCategories).set(values).where(eq(comparisonCategories.id, id));
+  return c.json({ success: true, data: { ...values, id, filters: body.filters } });
+});
+
+platformAdminRouter.delete("/comparison-categories/:id", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const [used] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts).where(eq(comparisonProducts.categoryId, id)).limit(1);
+  if (used) throw new AppError("Move products to another category before deleting this category.", 409);
+  await db.delete(comparisonCategories).where(eq(comparisonCategories.id, id));
+  return c.json({ success: true });
+});
+
 function comparisonOfferValues(productId: string, offers: z.infer<typeof comparisonOfferSchema>[]) {
   const now = new Date();
   return offers.map((offer, sortOrder) => ({
@@ -430,6 +499,13 @@ platformAdminRouter.get("/comparisons", async (c) => {
   return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB)) });
 });
 
+platformAdminRouter.get("/comparisons/sitemap", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const data = await createDb(c.env.DB).select({ slug: comparisonProducts.slug, updatedAt: comparisonProducts.updatedAt })
+    .from(comparisonProducts).where(eq(comparisonProducts.status, "PUBLISHED"));
+  return c.json({ success: true, data: data.filter((row) => row.slug) });
+});
+
 platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSchema), async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   const body = c.req.valid("json");
@@ -440,6 +516,9 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
     id,
     title: body.title,
     description: body.description,
+    slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
+    categoryId: body.categoryId || null,
+    attributes: JSON.stringify(body.attributes),
     imageUrl: body.imageUrl?.trim() || null,
     marketPrice: body.marketPrice ?? null,
     status: body.status,
@@ -463,6 +542,9 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
   await db.update(comparisonProducts).set({
     title: body.title,
     description: body.description,
+    slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
+    categoryId: body.categoryId || null,
+    attributes: JSON.stringify(body.attributes),
     imageUrl: body.imageUrl?.trim() || null,
     marketPrice: body.marketPrice ?? null,
     status: body.status,

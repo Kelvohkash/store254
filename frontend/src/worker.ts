@@ -116,11 +116,11 @@ function buildCspPolicy(isLocalHost = false): string {
   const localApiSources = isLocalHost ? " http://localhost:8787 http://127.0.0.1:8787" : "";
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://unpkg.com",
+    "script-src 'self' 'unsafe-inline' https://unpkg.com https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     `img-src 'self' data: blob: https:${localApiSources}`,
-    `connect-src 'self'${localApiSources}`,
+    `connect-src 'self' https://unpkg.com https://static.cloudflareinsights.com https://cloudflareinsights.com${localApiSources}`,
     "frame-src 'none'",
     "base-uri 'self'",
     "object-src 'none'",
@@ -425,8 +425,27 @@ export default {
           ctx,
           120
         );
+        const { data: products } = await fetchCachedSeoJson<Array<{ slug: string; updatedAt?: string | number }>>(
+          env.API,
+          "/api/platform/comparisons/sitemap",
+          "comparison-sitemap",
+          { "X-Forwarded-Host": url.host },
+          clientIp,
+          ctx,
+          120
+        );
+        const baseSitemap = buildPlatformSitemapXml(stores || []);
+        const productUrls = (products || []).map((product) => [
+          "  <url>",
+          `    <loc>https://${PRIMARY_DOMAIN}/compare/${escapeHtml(product.slug)}</loc>`,
+          `    <lastmod>${new Date(product.updatedAt || Date.now()).toISOString().slice(0, 10)}</lastmod>`,
+          "    <changefreq>weekly</changefreq>",
+          "    <priority>0.8</priority>",
+          "  </url>",
+        ].join("\n")).join("\n");
+        const sitemap = productUrls ? baseSitemap.replace("</urlset>", `${productUrls}\n</urlset>`) : baseSitemap;
         return withSecurityHeaders(
-          new Response(buildPlatformSitemapXml(stores || []), {
+          new Response(sitemap, {
             headers: {
               "Content-Type": "application/xml; charset=utf-8",
               "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
@@ -597,6 +616,42 @@ export default {
     const route = parseStorefrontRoute(url.pathname);
     const explicitStoreSlug = sanitizeSlug(url.searchParams.get("store") || url.searchParams.get("subdomain"));
     const isTenantContext = !hostInfo.isPlatformRoot || Boolean(explicitStoreSlug);
+
+    const comparisonPageMatch = !isTenantContext && url.pathname.match(/^\/compare\/([a-z0-9-]+)\/?$/i);
+    if ((request.method === "GET" || request.method === "HEAD") && comparisonPageMatch) {
+      const slug = decodeURIComponent(comparisonPageMatch[1]);
+      const { status, data: product } = await fetchCachedSeoJson<any>(
+        env.API,
+        `/api/platform/comparisons/slug/${encodeURIComponent(slug)}`,
+        `comparison:${slug}`,
+        { "X-Forwarded-Host": url.host },
+        clientIp,
+        ctx,
+        60
+      );
+      if (!product) {
+        const notFound = status === 404 ? 404 : 503;
+        return withSecurityHeaders(new Response(notFound === 404 ? "Product comparison not found." : "Product information is temporarily unavailable.", {
+          status: notFound,
+          headers: { "Content-Type": "text/plain; charset=utf-8", ...(notFound === 503 ? { "Retry-After": "30" } : { "X-Robots-Tag": "noindex, nofollow" }) },
+        }), { isLocalHost: hostInfo.isLocalHost });
+      }
+      const title = escapeHtml(product.title || "Product price comparison");
+      const description = escapeHtml(String(product.description || `Compare prices for ${product.title} from Kenyan shops and websites.`).slice(0, 300));
+      const image = product.imageUrl ? `<meta property="og:image" content="${escapeHtml(product.imageUrl)}">` : "";
+      const offers = Array.isArray(product.offers) ? product.offers : [];
+      const offerHtml = offers.map((offer: any) => `<tr><th scope="row">${escapeHtml(offer.sellerName)}</th><td>KES ${Number(offer.price || 0).toLocaleString("en-KE")}</td><td>${escapeHtml(offer.address || (offer.offerType === "PHYSICAL" ? "Visit shop" : "Online"))}</td><td>${offer.productUrl ? `<a href="${escapeHtml(offer.productUrl)}" rel="nofollow sponsored">Visit seller</a>` : escapeHtml(offer.contactPhone || "Contact seller")}</td></tr>`).join("");
+      const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: product.title, description: product.description, image: product.imageUrl || undefined, offers: offers.map((offer: any) => ({ "@type": "Offer", priceCurrency: "KES", price: offer.price, availability: "https://schema.org/InStock", url: offer.productUrl || undefined, seller: { "@type": "Organization", name: offer.sellerName } })) }).replace(/</g, "\\u003c");
+      const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} price comparison | Store254</title><meta name="description" content="${description}"><link rel="canonical" href="https://${PRIMARY_DOMAIN}/compare/${escapeHtml(slug)}"><meta property="og:type" content="product"><meta property="og:title" content="${title} price comparison"><meta property="og:description" content="${description}">${image}<script type="application/ld+json">${jsonLd}</script><style>body{margin:0;background:#f5f8f5;color:#20352a;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:4rem auto;padding:1.5rem;background:white;border:1px solid #dfe9e1;border-radius:1rem}a{color:#087b4d}h1{line-height:1.2}img{display:block;max-width:100%;max-height:400px;object-fit:contain;margin:1rem 0}table{width:100%;border-collapse:collapse;margin-top:1.5rem}th,td{text-align:left;padding:.8rem;border-bottom:1px solid #e3ebe5}</style></head><body><main><a href="/">Store254</a><h1>${title}</h1><p>${description}</p>${image ? `<img src="${escapeHtml(product.imageUrl)}" alt="${title}">` : ""}${Number(product.marketPrice) > 0 ? `<p>Market price reference: <strong>KES ${Number(product.marketPrice).toLocaleString("en-KE")}</strong></p>` : ""}<h2>Compare shops and websites</h2><table><thead><tr><th>Seller</th><th>Price</th><th>Location</th><th>Buy</th></tr></thead><tbody>${offerHtml}</tbody></table></main></body></html>`;
+      return withSecurityHeaders(new Response(request.method === "HEAD" ? null : page, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+          ...(hostInfo.isPreviewHost ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+        },
+      }), { isLocalHost: hostInfo.isLocalHost });
+    }
 
     // Service worker and offline fallback bypass SEO HTMLRewriter transformations.
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/sw.js") {
