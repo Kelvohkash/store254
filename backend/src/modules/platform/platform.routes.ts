@@ -54,6 +54,7 @@ import { findMerchantStoresByEmail } from "../../services/user-stores.service";
 import { copyrightReports } from "../../db/schema/copyright-reports";
 import { items } from "../../db/schema/items";
 import { extractMediaReference } from "../../services/copyright-takedown.service";
+import { comparisonsRouter } from "./comparisons.routes";
 
 export const platformRouter = new Hono<AppEnv>();
 
@@ -126,6 +127,7 @@ platformRouter.route("/search", searchRouter);
 platformRouter.route("/marketplace", marketplaceRouter);
 platformRouter.route("/single-items", singleItemsRouter);
 platformRouter.route("/rides", ridesRouter);
+platformRouter.route("/comparisons", comparisonsRouter);
 
 platformRouter.get("/google-config", (c) => {
   const clientId = c.env?.GOOGLE_CLIENT_ID?.trim() || "";

@@ -762,8 +762,122 @@ async function loadPlatformStores() {
   renderPinnedStoresSection();
   renderPlatformDirectoryFilters(liveStores);
   filterPlatformStores();
+  await loadFeaturedComparisons();
 
   renderIcons();
+}
+
+function formatComparisonPrice(amount) {
+  return `KES ${Number(amount || 0).toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
+}
+
+function appendComparisonOffer(parent, offer, isBest = false) {
+  const row = document.createElement("div");
+  row.className = `comparison-offer${isBest ? " is-best" : ""}`;
+  const details = document.createElement("div");
+  const seller = document.createElement("strong");
+  seller.textContent = offer.sellerName || "Seller";
+  const meta = document.createElement("span");
+  const location = [offer.address, offer.contactPhone].filter(Boolean).join(" · ");
+  meta.textContent = location || (offer.offerType === "PHYSICAL" ? "Visit shop" : "Online store");
+  details.append(seller, meta);
+  const price = document.createElement("b");
+  price.textContent = formatComparisonPrice(offer.price);
+  row.append(details, price);
+  if (offer.productUrl) {
+    const link = document.createElement("a");
+    link.href = offer.productUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.className = "comparison-shop-link";
+    link.textContent = "Shop online";
+    row.append(link);
+  } else if (offer.address) {
+    const map = document.createElement("a");
+    map.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(offer.address)}`;
+    map.target = "_blank";
+    map.rel = "noopener noreferrer";
+    map.className = "comparison-shop-link";
+    map.textContent = "View location";
+    row.append(map);
+  } else if (offer.contactPhone) {
+    const call = document.createElement("a");
+    call.href = `tel:${offer.contactPhone.replace(/[^+\d]/g, "")}`;
+    call.className = "comparison-shop-link";
+    call.textContent = "Call shop";
+    row.append(call);
+  }
+  parent.append(row);
+}
+
+function renderFeaturedComparisons(products) {
+  const section = document.getElementById("platform-comparisons-section");
+  const grid = document.getElementById("platform-comparisons-grid");
+  if (!section || !grid) return;
+  grid.replaceChildren();
+  section.classList.toggle("hidden", !products.length);
+  for (const product of products) {
+    const offers = Array.isArray(product.offers) ? [...product.offers].sort((a, b) => Number(a.price) - Number(b.price)) : [];
+    if (!offers.length) continue;
+    const card = document.createElement("article");
+    card.className = "comparison-product-card";
+    const imageUrl = safeShowcaseImageUrl(product.imageUrl);
+    if (imageUrl) {
+      const image = document.createElement("img");
+      image.className = "comparison-product-image";
+      image.src = imageUrl;
+      image.alt = product.title || "Product";
+      image.loading = "lazy";
+      card.append(image);
+    } else card.classList.add("comparison-product-no-image");
+    const body = document.createElement("div");
+    body.className = "comparison-product-body";
+    const title = document.createElement("h3");
+    title.textContent = product.title || "Product";
+    body.append(title);
+    if (product.description) {
+      const description = document.createElement("p");
+      description.className = "comparison-product-description";
+      description.textContent = product.description;
+      body.append(description);
+    }
+    const pricePanel = document.createElement("div");
+    pricePanel.className = "comparison-price-panel";
+    const best = offers[0];
+    const bestPrice = document.createElement("div");
+    bestPrice.innerHTML = `<span>Lowest listed price</span><strong>${formatComparisonPrice(best.price)}</strong>`;
+    pricePanel.append(bestPrice);
+    if (Number(product.marketPrice) > 0) {
+      const benchmark = document.createElement("div");
+      benchmark.innerHTML = `<span>Market price</span><strong>${formatComparisonPrice(product.marketPrice)}</strong>`;
+      pricePanel.append(benchmark);
+    }
+    body.append(pricePanel);
+    appendComparisonOffer(body, best, true);
+    if (offers.length > 1) {
+      const more = document.createElement("details");
+      more.className = "comparison-more-offers";
+      const summary = document.createElement("summary");
+      summary.textContent = `Compare ${offers.length} sellers`;
+      more.append(summary);
+      offers.slice(1).forEach((offer) => appendComparisonOffer(more, offer));
+      body.append(more);
+    }
+    card.append(body);
+    grid.append(card);
+  }
+  section.classList.toggle("hidden", grid.children.length === 0);
+}
+
+async function loadFeaturedComparisons() {
+  try {
+    const result = await apiFetch("/api/platform/comparisons");
+    const products = result.ok && result.data?.success && Array.isArray(result.data.data) ? result.data.data : [];
+    renderFeaturedComparisons(products);
+  } catch (error) {
+    console.warn("Failed to load product comparisons:", error);
+    renderFeaturedComparisons([]);
+  }
 }
 
 if (typeof document !== "undefined") {

@@ -13,3 +13,4 @@ export * from "./kenya-locations";
 export * from "./copyright-reports";
 export * from "./rides";
 export * from "./inquiries";
+export * from "./price-comparisons";

@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { eq, and, desc, inArray, ne } from "drizzle-orm";
+import { eq, and, desc, inArray, ne, asc } from "drizzle-orm";
 import type { AppEnv } from "../../types/context";
 import { createDb } from "../../db";
 import { tenants } from "../../db/schema/tenants";
@@ -10,7 +10,7 @@ import { items } from "../../db/schema/items";
 import { orders } from "../../db/schema/orders";
 import { tenantPaymentConfigs } from "../../db/schema/payment-configs";
 import { AppError } from "../../security/error-handler";
-import { hashOtp, timingSafeEqual } from "../../security/crypto";
+import { generateUUID, hashOtp, timingSafeEqual } from "../../security/crypto";
 import { sanitizeSubdomain } from "../../security/sanitize";
 import { EmailService } from "../../services/email.service";
 import { sign, verify } from "hono/jwt";
@@ -19,6 +19,7 @@ import { requireSecret } from "../../security/secrets";
 import { encryptPaymentConfig } from "../../security/payment-credentials";
 import { platformBillingSettings } from "../../db/schema/platform-billing";
 import { copyrightReports } from "../../db/schema/copyright-reports";
+import { comparisonOffers, comparisonProducts } from "../../db/schema/price-comparisons";
 import {
   executeImageTakedown,
   extractMediaReference,
@@ -41,6 +42,57 @@ const storeBillingPriceSchema = z.object({
 });
 const amendSubdomainSchema = z.object({
   subdomain: z.string().trim().min(2).max(32),
+});
+
+const comparisonOfferSchema = z.object({
+  sellerName: z.string().trim().min(1).max(120),
+  price: z.number().int().min(1).max(100_000_000),
+  offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]),
+  productUrl: z.string().trim().max(2048).optional().nullable(),
+  address: z.string().trim().max(240).optional().nullable(),
+  contactPhone: z.string().trim().max(32).optional().nullable(),
+}).superRefine((offer, ctx) => {
+  const hasUrl = Boolean(offer.productUrl?.trim());
+  const hasPhysicalDetails = Boolean(offer.address?.trim() || offer.contactPhone?.trim());
+  if (offer.offerType === "ONLINE" && !hasUrl) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Online offers need a product URL." });
+  }
+  if (offer.offerType === "PHYSICAL" && !hasPhysicalDetails) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["address"], message: "Physical shops need an address or phone number." });
+  }
+  if (offer.offerType === "BOTH" && (!hasUrl || !hasPhysicalDetails)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Offers available online and in person need a URL and shop address or phone number." });
+  }
+  if (hasUrl) {
+    try {
+      const url = new URL(offer.productUrl!);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Enter a valid http or https product URL." });
+    }
+  }
+});
+
+const comparisonProductSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(3000).default(""),
+  imageUrl: z.string().trim().max(2048).optional().nullable(),
+  marketPrice: z.number().int().min(1).max(100_000_000).optional().nullable(),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+  isFeatured: z.boolean().default(false),
+  offers: z.array(comparisonOfferSchema).max(30).default([]),
+}).superRefine((product, ctx) => {
+  if (product.status === "PUBLISHED" && product.offers.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offers"], message: "Add at least one shop offer before publishing." });
+  }
+  if (product.imageUrl?.trim()) {
+    try {
+      const url = new URL(product.imageUrl);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageUrl"], message: "Enter a valid http or https image URL." });
+    }
+  }
 });
 
 function cleanContactString(value: unknown): string | null {
@@ -335,6 +387,102 @@ platformAdminRouter.use("*", async (c, next) => {
     401,
     "UNAUTHORIZED_ADMIN"
   );
+});
+
+async function readComparisonProducts(db: ReturnType<typeof createDb>, productId?: string) {
+  const products = productId
+    ? await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, productId))
+    : await db.select().from(comparisonProducts).orderBy(desc(comparisonProducts.updatedAt));
+  if (products.length === 0) return [];
+  const offers = await db
+    .select()
+    .from(comparisonOffers)
+    .where(inArray(comparisonOffers.productId, products.map((product) => product.id)))
+    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
+  const offersByProduct = new Map<string, typeof offers>();
+  for (const offer of offers) {
+    const list = offersByProduct.get(offer.productId) || [];
+    list.push(offer);
+    offersByProduct.set(offer.productId, list);
+  }
+  return products.map((product) => ({ ...product, offers: offersByProduct.get(product.id) || [] }));
+}
+
+function comparisonOfferValues(productId: string, offers: z.infer<typeof comparisonOfferSchema>[]) {
+  const now = new Date();
+  return offers.map((offer, sortOrder) => ({
+    id: generateUUID(),
+    productId,
+    sellerName: offer.sellerName,
+    price: offer.price,
+    offerType: offer.offerType,
+    productUrl: offer.productUrl?.trim() || null,
+    address: offer.address?.trim() || null,
+    contactPhone: offer.contactPhone?.trim() || null,
+    sortOrder,
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
+
+platformAdminRouter.get("/comparisons", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB)) });
+});
+
+platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const body = c.req.valid("json");
+  const db = createDb(c.env.DB);
+  const id = generateUUID();
+  const now = new Date();
+  await db.insert(comparisonProducts).values({
+    id,
+    title: body.title,
+    description: body.description,
+    imageUrl: body.imageUrl?.trim() || null,
+    marketPrice: body.marketPrice ?? null,
+    status: body.status,
+    isFeatured: body.isFeatured,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const offers = comparisonOfferValues(id, body.offers);
+  if (offers.length) await db.insert(comparisonOffers).values(offers);
+  return c.json({ success: true, data: (await readComparisonProducts(db, id))[0] }, 201);
+});
+
+platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProductSchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const [existing] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
+  const body = c.req.valid("json");
+  const now = new Date();
+  await db.update(comparisonProducts).set({
+    title: body.title,
+    description: body.description,
+    imageUrl: body.imageUrl?.trim() || null,
+    marketPrice: body.marketPrice ?? null,
+    status: body.status,
+    isFeatured: body.isFeatured,
+    updatedAt: now,
+  }).where(eq(comparisonProducts.id, id));
+  await db.delete(comparisonOffers).where(eq(comparisonOffers.productId, id));
+  const offers = comparisonOfferValues(id, body.offers);
+  if (offers.length) await db.insert(comparisonOffers).values(offers);
+  return c.json({ success: true, data: (await readComparisonProducts(db, id))[0] });
+});
+
+platformAdminRouter.delete("/comparisons/:id", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const [existing] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
+  await db.delete(comparisonProducts).where(eq(comparisonProducts.id, id));
+  return c.json({ success: true, message: "Comparison product deleted." });
 });
 
 // 1. List All Stores (with status filtering and search)

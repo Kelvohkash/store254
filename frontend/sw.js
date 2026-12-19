@@ -1,4 +1,4 @@
-const CACHE_VERSION = "store254-pwa-v36";
+const CACHE_VERSION = "store254-pwa-v50";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   "/",
@@ -25,7 +25,7 @@ const PRECACHE_URLS = [
   "/styles/storefront-quality.css",
   "/styles/storefront-quality.css?v=20261116",
   "/styles/platform-home.css",
-  "/styles/platform-home.css?v=20261116",
+  "/styles/platform-home.css?v=20261219",
   "/styles/ui-polish.css",
   "/styles/ui-polish.css?v=20261116",
   "/assets/store254Logo.webp",

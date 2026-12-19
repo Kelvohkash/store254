@@ -383,6 +383,11 @@
     try {
       await loadBillingSettings();
       await loadDashboard();
+      try {
+        await window.loadComparisonAdmin?.();
+      } catch (error) {
+        showAdminToast(error.message || "Could not load comparison products.", true);
+      }
     } catch (error) {
       setAdminNotice(error.message || "Could not load platform data.", true);
       ui.rows.innerHTML = '<tr><td colspan="7" class="table-message">The business directory could not be loaded. Try refreshing.</td></tr>';
