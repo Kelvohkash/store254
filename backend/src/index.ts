@@ -1,3 +1,4 @@
+import { refreshPublishedSellerPrices } from "./modules/platform/comparison-price-refresh";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { eq } from "drizzle-orm";
@@ -278,4 +279,8 @@ tenantScope.route("/payments/settings", paymentSettingsRouter);
 
 app.route("/api", tenantScope);
 
-export default app;
+export default Object.assign(app, {
+  async scheduled(_controller: ScheduledController, env: AppEnv["Bindings"]) {
+    if (env.ENVIRONMENT === "production") await refreshPublishedSellerPrices(env.DB);
+  },
+});

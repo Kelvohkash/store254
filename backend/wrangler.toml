@@ -13,6 +13,9 @@ routes = [
 
 # ─── Plain Environment Variables ────────────────────────────────────────────
 # Non-sensitive config — safe to store here in plaintext
+[triggers]
+crons = ["*/5 * * * *"]
+
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "fea03ee93f6946098d11283c1231a5c6"

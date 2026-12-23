@@ -52,7 +52,7 @@
  }
  function matchProducts(q,category,countyScoped=true){
   const selected=state.products.filter(p=>filterCategory(p,category)&&searchMatch(p,q));
-  const eligible=selected.map(p=>({product:p,offers:(Array.isArray(p.offers)?p.offers:[]).filter(o=>Number.isFinite(Number(o.price))&&Number(o.price)>0&&(!countyScoped||!state.county||Boolean(state.town)||(o.coverage==="LOCAL"?localMatch(o):state.includeNational)))
+  const eligible=selected.map(p=>({product:p,offers:(Array.isArray(p.offers)?p.offers:[]).filter(o=>o.priceRefreshStatus!=="OUT_OF_STOCK"&&Number.isFinite(Number(o.price))&&Number(o.price)>0&&(!countyScoped||!state.county||Boolean(state.town)||(o.coverage==="LOCAL"?localMatch(o):state.includeNational)))
     .filter(o=>!countyScoped||!state.town||state.includeNational||o.coverage==="LOCAL").sort((a,b)=>Number(a.price)-Number(b.price))}));
   const rippling=countyScoped&&Boolean(state.town);
   if(rippling){
@@ -79,7 +79,7 @@
    const img=el("img");img.loading="lazy";img.alt=p.title;img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>media.replaceChildren(placeholder()),{once:true});img.src=imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
-  const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(money(row.min)));
+  const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No active prices":money(row.min)));
   const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s"),"product-meta");
   const visit=el("a","Compare sellers","button secondary");visit.href=scopedUrl(p);
   body.append(cat,h,price,meta);

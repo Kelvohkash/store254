@@ -2,6 +2,9 @@ import { PRIMARY_DOMAIN, escapeHtml } from "./seo";
 
 export interface ComparisonOfferPayload {
   sellerName?: string;
+  priceCheckedAt?: string | number | Date | null;
+  priceRefreshAttemptedAt?: string | number | Date | null;
+  priceRefreshStatus?: string | null;
   delivery?: string;
   condition?: string;
   price?: number | string;
@@ -340,7 +343,7 @@ img{max-width:100%}
 .cmp-offer-price{font-family:var(--heading);font-size:1.18rem;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 .cmp-offer-card.is-best .cmp-offer-price{color:var(--green-dark)}
 .cmp-offer-delta{font-size:.68rem;font-weight:700;color:var(--subtle)}
-.cmp-offer-delta.is-best{color:#15803d}
+.cmp-offer-delta.is-best{color:#15803d}.cmp-unavailable{color:#92400e;font-weight:750}
 
 .cmp-offer-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.45rem}
 .cmp-offer-cta{min-height:2rem;padding:.3rem .6rem;font-size:.76rem;border-radius:.48rem;box-shadow:none}
@@ -520,6 +523,9 @@ export function buildComparisonPageHtml(
       condition: String(offer.condition || "UNSPECIFIED").toUpperCase(),
       sellerName: String(offer.sellerName || "Seller").trim(),
       price: Number(offer.price || 0),
+      priceCheckedAt: offer.priceCheckedAt,
+      priceRefreshStatus: String(offer.priceRefreshStatus || ""),
+      available: offer.priceRefreshStatus !== "OUT_OF_STOCK",
       originalPrice: Number(offer.originalPrice || 0),
       originalPriceCheckedOn: String(offer.originalPriceCheckedOn || ""),
       offerType: String(offer.offerType || "ONLINE").toUpperCase(),
@@ -534,14 +540,14 @@ export function buildComparisonPageHtml(
       address: offer.address ? String(offer.address).trim() : "",
       contactPhone: offer.contactPhone ? String(offer.contactPhone).trim() : "",
     }))
-    .sort((a, b) => (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity));
+    .sort((a, b) => Number(b.available)-Number(a.available) || (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity));
 
-  const validPrices = offers.map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
+  const validPrices = offers.filter(o=>o.available).map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
   const lowestPrice = validPrices.length ? Math.min(...validPrices) : 0;
   const highestPrice = validPrices.length ? Math.max(...validPrices) : 0;
   const marketPrice = Number(product.marketPrice || 0);
-  const bestOffer = offers.find((offer) => Number.isFinite(offer.price) && offer.price > 0) || null;
-  const sellerCount = new Set(offers.filter((offer) => Number.isFinite(offer.price) && offer.price > 0)
+  const bestOffer = offers.find((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0) || null;
+  const sellerCount = new Set(offers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
     .map((offer) => offer.sellerName.toLowerCase())).size;
   const seoPageTitle = rawTitle.length + " | Price comparison in Kenya".length <= 80
     ? `${rawTitle} | Price comparison in Kenya` : rawTitle;
@@ -592,9 +598,11 @@ export function buildComparisonPageHtml(
     ? offers.map((offer) => {
         const verifiedAt = Date.parse(offer.originalPriceCheckedOn + "T00:00:00Z");
         const saleAge = Date.now() - verifiedAt;
-        const sale = Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
+        const sale = offer.available && Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
           && saleAge >= 0 && saleAge < 7 * 24 * 60 * 60 * 1000;
         const isBest = offer === bestOffer;
+        const checkedLabel = formatUpdatedDate(offer.priceCheckedAt);
+        const priceStatus = !offer.available ? "Seller reports out of stock" : offer.priceRefreshStatus === "VERIFIED" && checkedLabel ? "Price checked " + checkedLabel : offer.productUrl && offer.priceRefreshStatus ? (checkedLabel ? "Last verified " + checkedLabel + " · latest check unavailable" : "Price not automatically verified") : "";
         const typeMeta = getOfferTypeMeta(offer.offerType);
         const locMain = buildOfferLocationText(offer);
         const locSub = offer.address && offer.address !== locMain ? offer.address : "";
@@ -615,7 +623,7 @@ export function buildComparisonPageHtml(
           ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(offer.areaLatitude + "," + offer.areaLongitude) : "";
 
         return `
-        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-offer-search="${escapeHtml([offer.sellerName,locMain,offer.address,offer.countyName,offer.constituencyName,offer.wardName,offer.locationName].filter(Boolean).join(" "))}" data-delivery="${escapeHtml(offer.delivery)}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
+        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-available="${offer.available ? "yes" : "no"}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-offer-search="${escapeHtml([offer.sellerName,locMain,offer.address,offer.countyName,offer.constituencyName,offer.wardName,offer.locationName].filter(Boolean).join(" "))}" data-delivery="${escapeHtml(offer.delivery)}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
           <div class="cmp-seller-block">
             <span class="cmp-seller-avatar" aria-hidden="true">${escapeHtml(offer.sellerName.slice(0, 1).toUpperCase() || "S")}</span>
             <div class="cmp-seller-info">
@@ -632,7 +640,7 @@ export function buildComparisonPageHtml(
                   ${escapeHtml(locMain)}
                 </span>
                 ${locSub ? `<span class="cmp-loc-sub">${escapeHtml(locSub)}</span>` : ""}
-                ${mapsHref && offer.productUrl ? `<a class="cmp-loc-sub" href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer">Find listed shop address on map</a>` : areaMap ? `<a class="cmp-loc-sub" href="${escapeHtml(areaMap)}" target="_blank" rel="noopener noreferrer">View mapped area (not shop pin)</a>` : ""}
+                ${mapsHref && offer.productUrl ? `<a class="cmp-loc-sub" href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer">Directions</a>` : areaMap ? `<a class="cmp-loc-sub" href="${escapeHtml(areaMap)}" target="_blank" rel="noopener noreferrer">View mapped area (not shop pin)</a>` : ""}
               </div>
               ${facts ? `<span class="cmp-offer-facts">${escapeHtml(facts)}</span>` : ""}
             </div>
@@ -640,16 +648,17 @@ export function buildComparisonPageHtml(
 
           <div class="cmp-price-block">
             ${sale ? `<div class="cmp-seller-original"><span>Seller’s listed original</span> <s>${escapeHtml(formatKes(offer.originalPrice))}</s></div>` : ""}
-            <div>${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong></div>
+            <div>${!offer.available ? '<span class="cmp-seller-sale-label">Last listed price</span>' : ""}${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong></div>
             ${deltaHtml}
+            ${priceStatus ? `<span class="cmp-offer-delta${offer.available ? "" : " cmp-unavailable"}">${escapeHtml(priceStatus)}</span>` : ""}
           </div>
 
           <div class="cmp-offer-actions">
-            ${telHref ? `<a class="cmp-btn cmp-btn-secondary cmp-offer-cta" href="${escapeHtml(telHref)}" aria-label="Call ${escapeHtml(offer.sellerName)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Call</span></a>` : ""}
+            ${telHref ? `<a class="cmp-btn cmp-btn-secondary cmp-offer-cta" href="${escapeHtml(telHref)}" aria-label="Call ${escapeHtml(offer.sellerName)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>${escapeHtml(offer.contactPhone)}</span></a>` : ""}
             ${offer.productUrl
               ? `<a class="cmp-btn ${isBest ? "cmp-btn-primary" : "cmp-btn-secondary"} cmp-offer-cta" href="${escapeHtml(offer.productUrl)}" target="_blank" rel="nofollow sponsored noopener noreferrer"><span>Visit seller</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`
               : mapsHref
-                ? `<a class="cmp-btn ${isBest ? "cmp-btn-primary" : "cmp-btn-secondary"} cmp-offer-cta" href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer"><span>Directions (address search)</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`
+                ? `<a class="cmp-btn ${isBest ? "cmp-btn-primary" : "cmp-btn-secondary"} cmp-offer-cta" href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer"><span>Directions</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`
                 : `<span class="cmp-badge cmp-badge-muted">In-store only</span>`}
           </div>
         </article>`;
@@ -657,7 +666,7 @@ export function buildComparisonPageHtml(
     : `<div class="cmp-empty-offers">No seller offers are currently listed for this product. Check back soon.</div>`;
 
   // Comparison pages report seller list prices, not Store254 inventory.
-  const structuredOffers = offers.filter((offer) => Number.isFinite(offer.price) && offer.price > 0)
+  const structuredOffers = offers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
     .map((offer) => ({
       "@type": "Offer", priceCurrency: "KES", price: offer.price, url: offer.productUrl || undefined,
       seller: { "@type": "Organization", name: offer.sellerName },
@@ -1015,6 +1024,7 @@ export function buildComparisonPageHtml(
           ((low===null&&high===null)||(Number.isFinite(price)&&price>0&&(low===null||price>=low)&&(high===null||price<=high)));
       });
       matching.sort((a,b)=>{
+        if(a.dataset.available!==b.dataset.available)return Number(b.dataset.available==="yes")-Number(a.dataset.available==="yes");
         if(mode==="NAME_ASC")return a.dataset.offerName.localeCompare(b.dataset.offerName);
         if(mode==="NEAREST"&&scopedTown){const l=ringInfo(a),r=ringInfo(b);const cmp=l.ring-r.ring||(Number.isFinite(l.distanceKm)?l.distanceKm:Infinity)-(Number.isFinite(r.distanceKm)?r.distanceKm:Infinity);if(cmp)return cmp;}
         const left=Number(a.dataset.offerPrice),right=Number(b.dataset.offerPrice);
