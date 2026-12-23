@@ -137,37 +137,20 @@ export function parseDescriptionAndSpecs(
     }
   }
 
-  // 2) Parse inline "-Key: Value" / "• Key: Value" / newline specs from description
-  const text = String(rawDescription || "").replace(/\r\n/g, "\n").trim();
+  // Preserve prose separately from legacy inline and multiline feature lists.
+  const text = String(rawDescription || "").replace(/\r\n?/g, "\n").trim();
   if (!text) return { intro: "", specs };
-
-  // Split on inline bullet-like spec markers (e.g. " -Display: ... -Tuner: ..." or newline bullets)
-  const segments = text
-    .split(/(?:\n+|(?:\s+|^)(?:[-•*–])\s*(?=[A-Za-z][A-Za-z0-9 &/()-]{1,32}:\s))/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
+  const label = /^(?:[-–—*•·]\s*)?([\p{L}][\p{L}\p{N} +&/()._-]{0,40}):\s*(\S.*)$/u;
+  const segments = text.split(/\n+|[ \t]+[-–—*•·]\s*(?=[\p{L}][\p{L}\p{N} +&/()._-]{0,40}:)/u);
   const introParts: string[] = [];
-  let parsedSpecCount = 0;
-  for (const segment of segments) {
-    const match = segment.match(/^([A-Za-z][A-Za-z0-9 &/()-]{1,32}):\s+(.+)$/);
-    if (match && !/^https?$/i.test(match[1])) {
-      pushSpec(match[1], match[2]);
-      parsedSpecCount += 1;
-    } else {
-      introParts.push(segment);
-    }
+  for (const part of segments) {
+    const line = part.trim();
+    if (!line) continue;
+    const match = line.match(label);
+    if (match && !/^https?$/i.test(match[1])) pushSpec(match[1], match[2]);
+    else introParts.push(line.replace(/^[-–—*•·]\s+/, ""));
   }
-
-  // If no specs were extracted from the text, return the full original description as intro
-  if (parsedSpecCount === 0) {
-    return { intro: text, specs };
-  }
-
-  return {
-    intro: introParts.join(" "),
-    specs,
-  };
+  return { intro: introParts.join("\n"), specs };
 }
 
 function getOfferTypeMeta(offerType: unknown): { label: string; filterKey: string; badgeClass: string } {
@@ -233,61 +216,53 @@ img{max-width:100%}
 .cmp-breadcrumb .sep{color:#bcc9c1}
 .cmp-breadcrumb .current{color:var(--ink);font-weight:700;max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Hero Two-Column Layout */
-.cmp-hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:1.35rem;align-items:start}
+/* Product header */
+.cmp-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:1.25rem;align-items:start}
+.cmp-hero > *,.cmp-detail-grid > *{min-width:0}
 .cmp-card{background:var(--surface);border:1px solid var(--line);border-radius:1.2rem;box-shadow:var(--shadow)}
 
 /* Gallery */
-.cmp-gallery-card{padding:1.1rem;display:grid;gap:.8rem}
-.cmp-hero-left{display:grid;gap:1.15rem;min-width:0}
-.cmp-hero-left .cmp-section{margin-top:0;min-width:0}
-.cmp-hero-left .cmp-offer-card{grid-template-columns:minmax(0,1fr) auto;gap:.65rem}
-.cmp-hero-left .cmp-loc-block{grid-column:1/-1;grid-row:2}
-.cmp-hero-left .cmp-offer-actions{grid-column:1/-1;justify-content:flex-start}
-.cmp-stage{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:.95rem;background:linear-gradient(155deg,#f8fbf9,#edf3ef);border:1px solid var(--line-soft);overflow:hidden;cursor:zoom-in}
-.cmp-stage.no-zoom{cursor:default}
-.cmp-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;padding:0;background:#fff;transition:transform .24s ease}
+.cmp-gallery-card{padding:.75rem;display:grid;gap:.55rem}
+.cmp-stage{position:relative;display:grid;place-items:center;width:100%;height:clamp(13rem,25vw,19rem);border-radius:.85rem;background:#f4f7f5;border:1px solid var(--line-soft);overflow:hidden;cursor:zoom-in}
+.cmp-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;padding:0;transition:transform .24s ease}
 .cmp-stage:hover img{transform:scale(1.02)}
 .cmp-photo-counter{position:absolute;right:.7rem;bottom:.7rem;padding:.26rem .6rem;border-radius:999px;background:rgba(15,35,25,.76);color:#fff;font-size:.68rem;font-weight:700;backdrop-filter:blur(6px)}
 .cmp-zoom-hint{position:absolute;left:.7rem;bottom:.7rem;display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .56rem;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--line);color:var(--muted);font-size:.65rem;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .cmp-zoom-hint svg{width:.75rem;height:.75rem}
-.cmp-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.2rem,5.2rem));gap:.55rem}
+.cmp-thumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.75rem,3.5rem));gap:.45rem}
 .cmp-thumb{padding:0;border:2px solid var(--line);border-radius:.7rem;background:#fff;aspect-ratio:1;overflow:hidden;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
 .cmp-thumb:hover{border-color:#93c9ac}
 .cmp-thumb.is-active{border-color:var(--green);box-shadow:0 0 0 3px rgba(7,131,78,.14)}
 .cmp-thumb img{display:block;width:100%;height:100%;object-fit:contain;padding:.2rem}
-.cmp-empty-photo{display:flex;flex-direction:column;align-items:center;gap:.5rem;color:var(--subtle);font-size:.82rem;font-weight:600}
-.cmp-empty-photo svg{width:2.5rem;height:2.5rem;opacity:.65}
 
 /* Summary Panel */
-.cmp-summary-card{padding:1.45rem;display:grid;gap:1.05rem}
+.cmp-summary-card{padding:1.4rem 1.5rem;display:grid;gap:.85rem}
+.cmp-hero.has-no-photo{grid-template-columns:minmax(0,1fr)}
 .cmp-badges{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
 .cmp-badge{display:inline-flex;align-items:center;gap:.32rem;padding:.24rem .62rem;border-radius:999px;font-size:.67rem;font-weight:800;letter-spacing:.02em}
 .cmp-badge-live{background:var(--green-soft);border:1px solid #bbf7d0;color:#065f46}
 .cmp-badge-live i{width:.4rem;height:.4rem;border-radius:50%;background:#10b981}
 .cmp-badge-featured{background:var(--amber-soft);border:1px solid #fcd34d;color:#92400e}
 .cmp-badge-muted{background:#f2f6f3;border:1px solid var(--line);color:var(--muted);font-weight:700}
-.cmp-title{margin:0;font-family:var(--heading);font-size:clamp(1.45rem,2.5vw,2rem);font-weight:800;line-height:1.18;letter-spacing:-.03em;color:var(--ink)}
-.cmp-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.6}
+.cmp-title{margin:0;font-family:var(--heading);font-size:clamp(1.45rem,2.65vw,2.25rem);font-weight:800;line-height:1.18;letter-spacing:-.035em;color:var(--ink);overflow-wrap:anywhere}
 
 /* Best Price Box */
-.cmp-price-hero{padding:1.1rem 1.15rem;border-radius:.95rem;background:linear-gradient(135deg,#064e3b 0%,#05754b 60%,#0b935f 100%);color:#fff;box-shadow:0 12px 26px rgba(6,78,59,.18);display:grid;gap:.55rem}
+.cmp-price-hero{padding:.85rem 1rem;border-radius:.85rem;background:#eaf7ef;border:1px solid #c6e5d2;color:#073d2b;display:grid;gap:.35rem}
 .cmp-price-hero-top{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
-.cmp-price-label{display:block;color:#a7f3d0;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.cmp-price-label{display:block;color:#356551;font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
 .cmp-price-main{display:block;margin-top:.12rem;font-family:var(--heading);font-size:clamp(1.7rem,3vw,2.25rem);font-weight:800;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
 .cmp-price-ref{text-align:right}
-.cmp-price-ref span{display:block;color:#d1fae5;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.cmp-price-ref s{display:block;margin-top:.1rem;color:rgba(255,255,255,.82);font-size:.95rem;font-weight:700;font-variant-numeric:tabular-nums}
-.cmp-price-ref strong{display:block;margin-top:.1rem;color:#fff;font-size:.95rem;font-weight:800;font-variant-numeric:tabular-nums}
-.cmp-price-pills{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;padding-top:.45rem;border-top:1px solid rgba(255,255,255,.16);font-size:.72rem;color:#d1fae5}
+.cmp-price-ref span{display:block;color:#356551;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.cmp-price-ref strong{display:block;margin-top:.1rem;color:#073d2b;font-size:.95rem;font-weight:800;font-variant-numeric:tabular-nums}
+.cmp-price-pills{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;font-size:.8rem;color:#356551}
 .cmp-save-pill{display:inline-flex;align-items:center;gap:.25rem;padding:.2rem .58rem;border-radius:999px;background:#fef3c7;color:#78350f;font-size:.68rem;font-weight:800}
 .cmp-save-pill.is-save{background:#bbf7d0;color:#064e3b}
 
 .cmp-price-empty{padding:1rem;border-radius:.9rem;background:#f7faf8;border:1px dashed #c7d6cd;color:var(--muted);font-size:.86rem}
 
 /* Hero CTAs */
-.cmp-hero-ctas{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
-.cmp-btn{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:2.85rem;padding:.65rem 1.05rem;border-radius:.78rem;border:1px solid transparent;font:750 .84rem var(--font);text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform .14s ease,box-shadow .14s ease,background-color .14s ease,border-color .14s ease}
+.cmp-hero-ctas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.cmp-btn{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:2.85rem;padding:.65rem 1.05rem;border-radius:.78rem;border:1px solid transparent;font:750 .84rem var(--font);text-decoration:none;cursor:pointer;white-space:normal;text-align:center;transition:transform .14s ease,box-shadow .14s ease,background-color .14s ease,border-color .14s ease}
 .cmp-btn svg{width:.98rem;height:.98rem;flex-shrink:0}
 .cmp-btn:hover{transform:translateY(-1px)}
 .cmp-btn-primary{background:var(--green);color:#fff;box-shadow:0 8px 18px rgba(7,131,78,.2)}
@@ -295,15 +270,12 @@ img{max-width:100%}
 .cmp-btn-secondary{background:#fff;color:var(--ink);border-color:var(--line)}
 .cmp-btn-secondary:hover{border-color:var(--green);color:var(--green);background:var(--green-soft)}
 
-.cmp-trust-note{display:flex;align-items:flex-start;gap:.55rem;padding:.72rem .85rem;border-radius:.78rem;background:#f6faf7;border:1px solid var(--line-soft);color:var(--muted);font-size:.73rem;line-height:1.48}
-.cmp-trust-note svg{width:1rem;height:1rem;color:var(--green);flex-shrink:0;margin-top:.1rem}
 
-/* Quick Spec Preview Strip on Hero */
-.cmp-quick-specs{display:grid;gap:.45rem;padding-top:.8rem;border-top:1px solid var(--line-soft)}
-.cmp-quick-specs-title{font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--subtle)}
-.cmp-quick-spec-row{display:grid;grid-template-columns:minmax(6.5rem,.38fr) minmax(0,.62fr);gap:.6rem;font-size:.79rem;line-height:1.42}
-.cmp-quick-spec-row span{color:var(--subtle);font-weight:650}
-.cmp-quick-spec-row strong{color:var(--ink);font-weight:650}
+.cmp-btn:focus-visible,.cmp-stage:focus-visible,.cmp-thumb:focus-visible,.cmp-filter-btn:focus-visible{outline:3px solid #15803d;outline-offset:3px}
+.cmp-detail-grid{display:grid;gap:1.35rem;align-items:start;margin-top:1.6rem}
+@media(min-width:1060px){.cmp-detail-grid.has-specs{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+.cmp-detail-grid .cmp-section{margin:0}
+.cmp-seller-meta{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .42rem}
 
 /* Sections */
 .cmp-section{margin-top:1.75rem;scroll-margin-top:5.2rem}
@@ -322,32 +294,32 @@ img{max-width:100%}
 .cmp-sort-select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(7,131,78,.12)}
 
 /* Offer Comparison Cards */
-.cmp-offer-facts{display:block;font-size:.72rem;color:var(--muted);margin-top:.3rem}
-.cmp-submission{margin-top:1rem;padding:1rem;background:#fff;border:1px solid var(--line);border-radius:1rem}
+.cmp-offer-facts{font-size:.75rem;color:var(--muted);line-height:1.35}
+.cmp-submission{scroll-margin-top:5rem;margin-top:1rem;padding:1rem;background:#fff;border:1px solid var(--line);border-radius:1rem}
 .cmp-submission summary{cursor:pointer;font-weight:700}
 .cmp-submission form{display:grid;gap:.7rem;margin-top:1rem;max-width:34rem}
 .cmp-submission #cmp-shop-fields:not([hidden]){display:grid;gap:.7rem}
 .cmp-submission label{display:grid;gap:.25rem;font-size:.85rem}
 .cmp-submission input,.cmp-submission select{padding:.6rem;border:1px solid var(--line);border-radius:.5rem;font:inherit}
 .cmp-offers-list{display:grid;gap:.75rem}
-.cmp-offer-card{display:grid;grid-template-columns:minmax(12.5rem,1.25fr) minmax(10rem,1fr) minmax(8.5rem,.75fr) auto;align-items:center;gap:1rem 1.25rem;padding:1.05rem 1.2rem;background:#fff;border:1px solid var(--line);border-radius:1rem;box-shadow:0 2px 10px rgba(15,38,27,.035);transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.cmp-offer-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(7rem,auto) minmax(6.9rem,auto);align-items:center;gap:.65rem .95rem;padding:.85rem .95rem;background:#fff;border:1px solid var(--line);border-radius:1rem;box-shadow:0 2px 10px rgba(15,38,27,.035);transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
 .cmp-offer-card:hover{transform:translateY(-1px);border-color:#bfd4c6;box-shadow:var(--shadow)}
 .cmp-offer-card.is-best{border:2px solid var(--green);background:linear-gradient(90deg,#f3fbf6 0%,#ffffff 38%);box-shadow:0 10px 26px rgba(7,131,78,.11)}
 .cmp-offer-card[hidden]{display:none!important}
 
-.cmp-seller-block{display:flex;align-items:center;gap:.8rem;min-width:0}
+.cmp-seller-block{display:flex;align-items:center;gap:.65rem;min-width:0}
 .cmp-seller-avatar{display:grid;width:2.7rem;height:2.7rem;flex:0 0 auto;place-items:center;border-radius:.8rem;background:#eef4f0;border:1px solid #d7e5dc;color:#065f46;font-family:var(--heading);font-size:1rem;font-weight:800}
 .cmp-offer-card.is-best .cmp-seller-avatar{background:var(--green);border-color:var(--green);color:#fff}
 .cmp-seller-info{min-width:0;display:grid;gap:.2rem}
 .cmp-seller-name-row{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
-.cmp-seller-name{color:var(--ink);font-family:var(--heading);font-size:.94rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-seller-name{color:var(--ink);font-family:var(--heading);font-size:.94rem;font-weight:800;overflow-wrap:anywhere}
 .cmp-best-badge{display:inline-flex;align-items:center;gap:.22rem;padding:.14rem .48rem;border-radius:999px;background:var(--green);color:#fff;font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
 .cmp-type-pill{display:inline-flex;align-items:center;width:fit-content;padding:.14rem .48rem;border-radius:999px;font-size:.62rem;font-weight:750;background:#edf3ef;color:#3d5649}
 .cmp-type-pill.is-online{background:var(--blue-soft);color:var(--blue)}
 .cmp-type-pill.is-physical{background:var(--amber-soft);color:#92400e}
 
 .cmp-loc-block{display:grid;gap:.2rem;min-width:0}
-.cmp-loc-main{display:inline-flex;align-items:center;gap:.35rem;color:var(--ink);font-size:.82rem;font-weight:650}
+.cmp-loc-main{display:inline-flex;align-items:center;gap:.35rem;color:var(--muted);font-size:.76rem;font-weight:650;overflow-wrap:anywhere}
 .cmp-loc-main svg{width:.9rem;height:.9rem;color:var(--green);flex-shrink:0}
 .cmp-loc-sub{color:var(--subtle);font-size:.72rem;line-height:1.38}
 
@@ -364,17 +336,22 @@ img{max-width:100%}
 .cmp-offer-cta{min-height:2.4rem;padding:.48rem .92rem;font-size:.78rem;border-radius:.68rem}
 .cmp-empty-offers{padding:2.2rem 1rem;text-align:center;color:var(--muted);background:#fff;border:1px dashed #cbd8d0;border-radius:1rem;font-size:.86rem}
 
-/* Full Specs Card */
-.cmp-specs-card{padding:1.35rem}
-.cmp-specs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1.75rem}
-.cmp-spec-item{display:grid;grid-template-columns:minmax(7rem,.42fr) minmax(0,.58fr);gap:.6rem;padding:.65rem 0;border-bottom:1px solid var(--line-soft);font-size:.84rem}
-.cmp-spec-label{color:var(--muted);font-weight:650}
-.cmp-spec-value{color:var(--ink);font-weight:650;word-break:break-word}
+/* Product facts */
+.cmp-specs-card{padding:1rem 1.15rem}
+.cmp-specs-grid{display:grid;grid-template-columns:1fr;margin:0}
+.cmp-spec-item{display:grid;grid-template-columns:minmax(4.7rem,.36fr) minmax(0,.64fr);gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line-soft);font-size:.84rem;line-height:1.45}
+.cmp-spec-item:last-child{border-bottom:0}
+.cmp-spec-label{color:var(--muted);font-weight:650;overflow-wrap:anywhere}
+.cmp-spec-value{margin:0;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.cmp-overview-list{margin:0;padding:0 0 0 1.15rem;display:grid;gap:.45rem;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.cmp-overview-list li::marker{color:var(--green)}
+.cmp-overview-list + .cmp-specs-grid{margin-top:.75rem;border-top:1px solid var(--line-soft)}
 
 /* Disclaimer + Footer */
 .cmp-disclaimer{margin-top:1.75rem;padding:1rem 1.2rem;border-radius:1rem;background:#eef5f0;border:1px solid #d5e4da;color:#3d5347;font-size:.78rem;line-height:1.55;display:flex;align-items:flex-start;gap:.75rem}
 .cmp-disclaimer svg{width:1.15rem;height:1.15rem;color:var(--green);flex-shrink:0;margin-top:.1rem}
 .cmp-disclaimer strong{color:var(--ink)}
+.cmp-disclaimer ul{margin:.25rem 0 0;padding-left:1.05rem}
 
 .cmp-footer{margin-top:2.5rem;border-top:1px solid var(--line);background:#fff}
 .cmp-footer-inner{max-width:1160px;margin:0 auto;padding:1.4rem 1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;font-size:.78rem;color:var(--muted)}
@@ -398,31 +375,36 @@ img{max-width:100%}
 .cmp-notfound h1{margin:0;font-family:var(--heading);font-size:1.5rem;font-weight:800}
 .cmp-notfound p{margin:.55rem 0 1.4rem;color:var(--muted);font-size:.9rem}
 
-@media(max-width:940px){
-  .cmp-hero{grid-template-columns:1fr}
-  .cmp-hero-left{display:contents}
-  .cmp-gallery-card{order:1}
-  .cmp-summary-card{order:2}
-  .cmp-hero-left .cmp-section{order:3}
-  .cmp-offer-card{grid-template-columns:1fr auto;gap:.8rem}
-  .cmp-loc-block{grid-column:1/-1;order:3}
-  .cmp-offer-actions{grid-column:1/-1;order:4;justify-content:flex-start}
-  .cmp-specs-grid{grid-template-columns:1fr}
+@media(max-width:740px){
+  .cmp-hero{grid-template-columns:minmax(0,1fr);gap:.7rem}
+  .cmp-stage{height:clamp(9rem,48vw,13rem)}
+  .cmp-offer-card{grid-template-columns:minmax(0,1fr) auto}
+  .cmp-offer-actions{grid-column:1/-1;justify-content:flex-start}
+  .cmp-offer-actions .cmp-btn{flex:1;min-height:2.75rem}
 }
-@media(max-width:640px){
-  .cmp-header-inner{padding:.62rem .9rem}
+@media(max-width:480px){
+  .cmp-header-inner{padding:.55rem .8rem}
   .cmp-brand-tag,.cmp-nav-link.is-hide-sm{display:none}
-  .cmp-wrap{padding:.9rem .9rem 2.75rem}
-  .cmp-gallery-card,.cmp-summary-card,.cmp-specs-card{padding:1rem}
-  .cmp-stage{aspect-ratio:1}
-  .cmp-hero-ctas{grid-template-columns:1fr}
-  .cmp-price-ref{text-align:left}
-  .cmp-offer-card{grid-template-columns:1fr;padding:.95rem}
-  .cmp-price-block{text-align:left;flex-direction:row;display:flex;align-items:baseline;gap:.55rem}
-  .cmp-offer-actions .cmp-btn{flex:1}
-  .cmp-spec-item,.cmp-quick-spec-row{grid-template-columns:1fr;gap:.12rem}
-  .cmp-notfound{margin:2.5rem 1rem}
+  .cmp-wrap{padding:.75rem .72rem 2.25rem}
+  .cmp-breadcrumb{margin-bottom:.65rem}
+  .cmp-breadcrumb .current{max-width:60vw}
+  .cmp-summary-card,.cmp-specs-card{padding:.9rem}
+  .cmp-summary-card{gap:.7rem}
+  .cmp-gallery-card{padding:.5rem}
+  .cmp-detail-grid{margin-top:1.05rem;gap:1.15rem}
+  .cmp-hero-ctas .cmp-btn{padding:.55rem .45rem;font-size:.8rem}
+  .cmp-offer-controls{width:100%;gap:.35rem}
+  .cmp-filter-btn{height:2.35rem;padding:0 .55rem}
+  .cmp-sort-select{min-width:0;flex:1;height:2.85rem;font-size:.72rem}
+  .cmp-offer-card{padding:.75rem;gap:.55rem}
+  .cmp-seller-avatar{display:none}
+  .cmp-offer-price{font-size:1.04rem;white-space:nowrap}
+  .cmp-price-block{max-width:8rem;overflow-wrap:anywhere}
+  .cmp-spec-item{gap:.5rem}
+  .cmp-notfound{margin:2.5rem .6rem}
 }
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cmp-stage img,.cmp-btn,.cmp-offer-card{transition:none}}
+
 `;
 
 export function buildComparisonNotFoundHtml(isUnavailable = false): string {
@@ -482,7 +464,7 @@ export function buildComparisonPageHtml(
     : `<meta name="twitter:card" content="summary">`;
 
   const { intro, specs } = parseDescriptionAndSpecs(product.description, product.attributes);
-  const quickSpecs = specs.slice(0, 4);
+  const overview = intro.split(/\n+|(?<=[.!?])\s+(?=[\p{Lu}\d])/u).map((line) => line.trim()).filter(Boolean);
 
   const rawOffers = Array.isArray(product.offers) ? product.offers : [];
   const offers = [...rawOffers]
@@ -502,7 +484,7 @@ export function buildComparisonPageHtml(
       address: offer.address ? String(offer.address).trim() : "",
       contactPhone: offer.contactPhone ? String(offer.contactPhone).trim() : "",
     }))
-    .sort((a, b) => a.price - b.price);
+    .sort((a, b) => (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity));
 
   const validPrices = offers.map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
   const lowestPrice = validPrices.length ? Math.min(...validPrices) : 0;
@@ -553,29 +535,25 @@ export function buildComparisonPageHtml(
         ${productImages.map((src, idx) => `<button type="button" class="cmp-thumb${idx === 0 ? " is-active" : ""}" data-thumb-src="${escapeHtml(src)}" data-thumb-index="${idx}" aria-label="View photo ${idx + 1}"><img src="${escapeHtml(src)}" alt="${title} thumbnail ${idx + 1}" loading="lazy"></button>`).join("")}
       </div>` : ""}
     `
-    : `
-      <div class="cmp-stage no-zoom">
-        <div class="cmp-empty-photo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>
-          <span>No photo provided</span>
-        </div>
-      </div>
-    `;
+    : "";
 
   // Offers list markup
   const offersHtml = offers.length
-    ? offers.map((offer, idx) => {
+    ? offers.map((offer) => {
         const verifiedAt = Date.parse(offer.originalPriceCheckedOn + "T00:00:00Z");
         const saleAge = Date.now() - verifiedAt;
         const sale = Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
           && saleAge >= 0 && saleAge < 7 * 24 * 60 * 60 * 1000;
-        const isBest = idx === 0 && offer.price > 0 && offer.price === lowestPrice;
+        const isBest = offer === bestOffer;
         const typeMeta = getOfferTypeMeta(offer.offerType);
         const locMain = buildOfferLocationText(offer);
         const locSub = offer.address && offer.address !== locMain ? offer.address : "";
         const telHref = sanitizeTelHref(offer.contactPhone);
+        const delivery = offer.delivery === "YES" ? "Delivery available" : offer.delivery === "NO" ? "No delivery" : "";
+        const condition = offer.condition === "UNSPECIFIED" ? "" : offer.condition.charAt(0) + offer.condition.slice(1).toLowerCase();
+        const facts = [condition, delivery].filter(Boolean).join(" · ");
         const delta = offer.price - lowestPrice;
-        const deltaHtml = isBest
+        const deltaHtml = !(offer.price > 0) || !lowestPrice ? "" : isBest
           ? `<span class="cmp-offer-delta is-best">Lowest price</span>`
           : delta > 0
             ? `<span class="cmp-offer-delta">+${escapeHtml(formatKes(delta))} vs lowest</span>`
@@ -593,22 +571,23 @@ export function buildComparisonPageHtml(
                 <strong class="cmp-seller-name">${escapeHtml(offer.sellerName)}</strong>
                 ${isBest ? `<span class="cmp-best-badge">★ Best deal</span>` : ""}
               </div>
-              <span class="cmp-type-pill ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span>
-              <span class="cmp-offer-facts">Condition: ${escapeHtml(offer.condition.charAt(0) + offer.condition.slice(1).toLowerCase())} · Delivery: ${offer.delivery === "YES" ? "Available" : offer.delivery === "NO" ? "Not available" : "Unspecified"}</span>
+              <div class="cmp-seller-meta">
+                <span class="cmp-type-pill ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span>
+              </div>
+              <div class="cmp-loc-block">
+                <span class="cmp-loc-main">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  ${escapeHtml(locMain)}
+                </span>
+                ${locSub ? `<span class="cmp-loc-sub">${escapeHtml(locSub)}</span>` : ""}
+              </div>
+              ${facts ? `<span class="cmp-offer-facts">${escapeHtml(facts)}</span>` : ""}
             </div>
-          </div>
-
-          <div class="cmp-loc-block">
-            <span class="cmp-loc-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              ${escapeHtml(locMain)}
-            </span>
-            ${locSub ? `<span class="cmp-loc-sub">${escapeHtml(locSub)}</span>` : ""}
           </div>
 
           <div class="cmp-price-block">
             ${sale ? `<div class="cmp-seller-original"><span>Seller’s listed original</span> <s>${escapeHtml(formatKes(offer.originalPrice))}</s></div>` : ""}
-            <div>${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${escapeHtml(formatKes(offer.price))}</strong></div>
+            <div>${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong></div>
             ${deltaHtml}
           </div>
 
@@ -646,30 +625,16 @@ export function buildComparisonPageHtml(
   };
   const jsonLd = JSON.stringify(jsonLdPayload).replace(/</g, "\\u003c");
 
-  const primaryCtaHref = bestOffer?.productUrl ? bestOffer.productUrl : "#compare-sellers";
-  const primaryCtaAttrs = bestOffer?.productUrl ? `target="_blank" rel="nofollow sponsored noopener noreferrer"` : "";
-  const primaryCtaLabel = bestOffer?.productUrl ? `Best deal at ${escapeHtml(bestOffer.sellerName)}` : "See where to buy";
-
-  const quickSpecsHtml = quickSpecs.length
-    ? `<div class="cmp-quick-specs">
-        <span class="cmp-quick-specs-title">Key highlights</span>
-        ${quickSpecs.map((spec) => `<div class="cmp-quick-spec-row"><span>${escapeHtml(spec.label)}</span><strong>${escapeHtml(spec.value)}</strong></div>`).join("")}
-      </div>`
-    : "";
-
-  const fullSpecsSectionHtml = specs.length > 0
-    ? `<section class="cmp-section" id="specifications">
+  const fullSpecsSectionHtml = specs.length || overview.length
+    ? `<section class="cmp-section" id="specifications" aria-labelledby="cmp-specs-title">
         <div class="cmp-section-head">
-          <div>
-            <p class="cmp-eyebrow">PRODUCT DETAILS</p>
-            <h2>Specifications &amp; overview</h2>
-          </div>
+          <div><p class="cmp-eyebrow">PRODUCT DETAILS</p><h2 id="cmp-specs-title">Product specs</h2></div>
         </div>
         <div class="cmp-card cmp-specs-card">
-          ${intro ? `<p class="cmp-intro" style="margin-bottom:.95rem;">${escapeHtml(intro)}</p>` : ""}
-          <div class="cmp-specs-grid">
-            ${specs.map((spec) => `<div class="cmp-spec-item"><span class="cmp-spec-label">${escapeHtml(spec.label)}</span><span class="cmp-spec-value">${escapeHtml(spec.value)}</span></div>`).join("")}
-          </div>
+          ${overview.length ? `<ul class="cmp-overview-list">${overview.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}
+          ${specs.length ? `<dl class="cmp-specs-grid">
+            ${specs.map((spec) => `<div class="cmp-spec-item"><dt class="cmp-spec-label">${escapeHtml(spec.label)}</dt><dd class="cmp-spec-value">${escapeHtml(spec.value)}</dd></div>`).join("")}
+          </dl>` : ""}
         </div>
       </section>`
     : "";
@@ -720,45 +685,12 @@ export function buildComparisonPageHtml(
 
   <main class="cmp-wrap">
     <nav class="cmp-breadcrumb" aria-label="Breadcrumb">
-      <a href="/">Store254</a>
-      <span class="sep">/</span>
-      <a href="/#platform-comparisons-section">Price comparisons</a>
+      <a href="/">Marketplace</a>
       <span class="sep">/</span>
       <span class="current">${title}</span>
     </nav>
 
-    <section class="cmp-hero">
-      <div class="cmp-hero-left">
-      <div class="cmp-card cmp-gallery-card">${galleryHtml}</div>
-    <section class="cmp-section" id="compare-sellers">
-      <div class="cmp-section-head">
-        <div>
-          <p class="eyebrow cmp-eyebrow">WHERE TO BUY IN KENYA</p>
-          <h2>Compare shops &amp; websites</h2>
-          <p class="cmp-section-sub">${offers.length ? `Sorted from lowest price across ${offers.length} listed seller${offers.length === 1 ? "" : "s"}.` : "Seller offers will appear here when available."}</p>
-        </div>
-        ${offers.length > 1 ? `
-        <div class="cmp-offer-controls">
-          ${showTypeFilters ? `
-          <div class="cmp-filter-group" role="group" aria-label="Filter sellers by type">
-            <button type="button" class="cmp-filter-btn is-active" data-filter-type="ALL">All</button>
-            <button type="button" class="cmp-filter-btn" data-filter-type="ONLINE">Online</button>
-            <button type="button" class="cmp-filter-btn" data-filter-type="PHYSICAL">Shops</button>
-          </div>` : ""}
-          <select id="cmp-sort-select" class="cmp-sort-select" aria-label="Sort seller offers">
-            <option value="PRICE_ASC">Lowest price first</option>
-            <option value="PRICE_DESC">Highest price first</option>
-            <option value="NAME_ASC">Seller A–Z</option>
-          </select>
-        </div>` : ""}
-      </div>
-
-      <div id="cmp-offers-list" class="cmp-offers-list">
-        ${offersHtml}
-      </div>
-    </section>
-      </div>
-
+    <section class="cmp-hero${productImages.length ? "" : " has-no-photo"}" aria-labelledby="cmp-page-title">
       <div class="cmp-card cmp-summary-card">
         <div class="cmp-badges">
           <span class="cmp-badge cmp-badge-live"><i></i>Price check</span>
@@ -766,8 +698,7 @@ export function buildComparisonPageHtml(
           ${updatedLabel ? `<span class="cmp-badge cmp-badge-muted">Updated ${escapeHtml(updatedLabel)}</span>` : ""}
         </div>
 
-        <h1 class="cmp-title">${title}</h1>
-        ${intro ? `<p class="cmp-intro">${escapeHtml(intro)}</p>` : ""}
+        <h1 class="cmp-title" id="cmp-page-title">${title}</h1>
 
         ${lowestPrice > 0 ? `
         <div class="cmp-price-hero">
@@ -784,30 +715,49 @@ export function buildComparisonPageHtml(
           </div>
           <div class="cmp-price-pills">
             ${savingsPillHtml}
-            <span>${offers.length} seller${offers.length === 1 ? "" : "s"} compared${highestPrice > lowestPrice ? ` · up to ${escapeHtml(formatKes(highestPrice))}` : ""}</span>
+            <span>${sellerCount} seller${sellerCount === 1 ? "" : "s"} compared${highestPrice > lowestPrice ? ` &middot; up to ${escapeHtml(formatKes(highestPrice))}` : ""}</span>
           </div>
         </div>` : `<div class="cmp-price-empty">${marketPrice > 0 ? `Market price reference: <strong>${escapeHtml(formatKes(marketPrice))}</strong> · ` : ""}No active seller prices listed yet.</div>`}
 
         <div class="cmp-hero-ctas">
-          <a class="cmp-btn cmp-btn-primary" href="${escapeHtml(primaryCtaHref)}" ${primaryCtaAttrs}>
-            <span>${primaryCtaLabel}</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
-          </a>
-          <a class="cmp-btn cmp-btn-secondary" id="cmp-add-price" href="#submit-price"><span>Add your price</span></a>
-        </div>
-
-        ${quickSpecsHtml}
-
-        <div class="cmp-trust-note">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>Store254 does not sell or process this order. Confirm final price, warranty, and stock directly with the seller before paying.</span>
+          <a class="cmp-btn cmp-btn-primary" href="#compare-sellers">${offers.length ? "Compare sellers" : "See seller listings"}<span aria-hidden="true">↓</span></a>
+          ${fullSpecsSectionHtml ? `<a class="cmp-btn cmp-btn-secondary" href="#specifications">Product specs</a>` : ""}
         </div>
       </div>
+      ${productImages.length ? `<div class="cmp-card cmp-gallery-card">${galleryHtml}</div>` : ""}
     </section>
 
+    <div class="cmp-detail-grid${fullSpecsSectionHtml ? " has-specs" : ""}">
+      <section class="cmp-section" id="compare-sellers" aria-labelledby="cmp-sellers-title">
+        <div class="cmp-section-head">
+          <div>
+            <p class="eyebrow cmp-eyebrow">WHERE TO BUY IN KENYA</p>
+            <h2 id="cmp-sellers-title">Compare seller prices</h2>
+            <p class="cmp-section-sub">${offers.length ? "Check stock, final price and warranty with the seller." : "Seller offers will appear here when available."}</p>
+          </div>
+          ${offers.length > 1 ? `
+          <div class="cmp-offer-controls">
+            ${showTypeFilters ? `
+            <div class="cmp-filter-group" role="group" aria-label="Filter sellers by type">
+              <button type="button" class="cmp-filter-btn is-active" data-filter-type="ALL" aria-pressed="true">All</button>
+              <button type="button" class="cmp-filter-btn" data-filter-type="ONLINE" aria-pressed="false">Online</button>
+              <button type="button" class="cmp-filter-btn" data-filter-type="PHYSICAL" aria-pressed="false">Shops</button>
+            </div>` : ""}
+            <select id="cmp-sort-select" class="cmp-sort-select" aria-label="Sort seller offers">
+              <option value="PRICE_ASC">Lowest price first</option>
+              <option value="PRICE_DESC">Highest price first</option>
+              <option value="NAME_ASC">Seller A–Z</option>
+            </select>
+          </div>` : ""}
+          ${product.id ? `<a class="cmp-btn cmp-btn-secondary cmp-offer-cta" id="cmp-add-price" href="#submit-price">Add your price</a>` : ""}
+        </div>
 
-
-    ${fullSpecsSectionHtml}
+        <div id="cmp-offers-list" class="cmp-offers-list">
+          ${offersHtml}
+        </div>
+      </section>
+      ${fullSpecsSectionHtml}
+    </div>
 
     ${product.id ? `<details class="cmp-submission" id="submit-price">
       <summary>Submit your store’s price</summary>
@@ -832,7 +782,7 @@ export function buildComparisonPageHtml(
     </details>` : ""}
     <aside class="cmp-disclaimer" aria-label="Price comparison disclaimer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <div><strong>Independent comparison notice:</strong> Prices and availability shown on Store254 are curated reference snapshots from Kenyan retailers and may change without notice. Always confirm delivery fees, exact model number, and warranty terms directly with the seller.</div>
+      <div><strong>Before you buy</strong><ul><li>Store254 compares prices. You buy directly from the seller.</li><li>Confirm the model, stock, delivery fees and warranty with the seller.</li></ul></div>
     </aside>
   </main>
 
@@ -970,9 +920,11 @@ export function buildComparisonPageHtml(
       const cards = Array.from(list.querySelectorAll(".cmp-offer-card"));
       const mode = sortSelect?.value || "PRICE_ASC";
       cards.sort((a, b) => {
-        if (mode === "PRICE_DESC") return Number(b.dataset.offerPrice || 0) - Number(a.dataset.offerPrice || 0);
         if (mode === "NAME_ASC") return String(a.dataset.offerName || "").localeCompare(String(b.dataset.offerName || ""));
-        return Number(a.dataset.offerPrice || 0) - Number(b.dataset.offerPrice || 0);
+        const left = Number(a.dataset.offerPrice) || 0;
+        const right = Number(b.dataset.offerPrice) || 0;
+        if (left <= 0 || right <= 0) return Number(right > 0) - Number(left > 0);
+        return mode === "PRICE_DESC" ? right - left : left - right;
       });
       cards.forEach((card) => {
         const type = card.dataset.offerType || "";
@@ -985,7 +937,10 @@ export function buildComparisonPageHtml(
     filterBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         activeType = btn.dataset.filterType || "ALL";
-        filterBtns.forEach((other) => other.classList.toggle("is-active", other === btn));
+        filterBtns.forEach((other) => {
+          other.classList.toggle("is-active", other === btn);
+          other.setAttribute("aria-pressed", String(other === btn));
+        });
         applyOfferView();
       });
     });

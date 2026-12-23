@@ -52,8 +52,7 @@ describe("comparison offer details", () => {
     const html = buildComparisonPageHtml({
       id: "product-1", title: "Example", offers: [{ ...online, condition: "REFURBISHED", delivery: "YES" }],
     }, "example");
-    expect(html).toContain("Condition: Refurbished");
-    expect(html).toContain("Delivery: Available");
+    expect(html).toContain("Refurbished · Delivery available");
     expect(html).toContain('id="cmp-submission-form"');
     expect(html).toContain("after Store254 reviews and approves");
   });

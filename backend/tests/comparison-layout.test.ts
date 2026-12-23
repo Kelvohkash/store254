@@ -12,8 +12,8 @@ describe("comparison layout", () => {
     expect(html).toContain("Nairobi, Starehe, CBD");
     expect(html).toContain('id="cmp-add-price"');
     expect(html).toContain("Add your price");
-    expect(html).toContain(".cmp-stage{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;");
-    expect(html.indexOf('id="compare-sellers"')).toBeLessThan(html.indexOf('class="cmp-card cmp-summary-card"'));
+    expect(html).toContain("height:clamp(9rem,48vw,13rem)");
+    expect(html.indexOf('class="cmp-card cmp-summary-card"')).toBeLessThan(html.indexOf('id="compare-sellers"'));
   });
 
   it("uses exact-model and verified offer metadata without claiming seller stock", () => {
@@ -31,4 +31,52 @@ describe("comparison layout", () => {
     expect(data(empty)).not.toHaveProperty("offers");
     expect(empty).not.toContain('property="product:price:amount"');
   });
+  it("puts title and price first and uses one accessible facts list", () => {
+    const html = buildComparisonPageHtml({
+      title: 'Vitron 32 inch HTC3218',
+      description: 'Frameless TV. Built for compact rooms. -Display: 32-inch HD (1366 × 768) -Tuner: Built-in DVB-T2 · Audio: Dual speakers',
+      attributes: { brand: "Vitron" },
+      imageUrl: "/api/media/platform/comparison-test.jpg",
+      offers: [{ sellerName: "TV seller", price: 9299, productUrl: "https://example.com/tv" }],
+    }, "tv-test");
+    const body = html.split("<body>")[1];
+    expect(body.indexOf('<h1 class="cmp-title"')).toBeLessThan(body.indexOf('id="cmp-stage"'));
+    expect(body.indexOf('class="cmp-price-main"')).toBeLessThan(body.indexOf('id="compare-sellers"'));
+    expect(body).toContain('href="#compare-sellers">Compare sellers');
+    expect(body).toContain('<li>Frameless TV.</li><li>Built for compact rooms.</li>');
+    expect(body).toContain('<dt class="cmp-spec-label">Display</dt><dd class="cmp-spec-value">32-inch HD (1366 × 768)</dd>');
+    expect(body).toContain('<dt class="cmp-spec-label">Tuner</dt>');
+    expect(body).toContain('<dt class="cmp-spec-label">Audio</dt>');
+    expect(body.match(/32-inch HD/g)).toHaveLength(1);
+    expect(body).not.toContain('platform-comparisons-section');
+    expect(body).not.toContain("Condition: Unspecified");
+    expect(body).not.toContain("Delivery: Unspecified");
+  });
+
+  it("gives products without photos a compact header and retains plain descriptions", () => {
+    const html = buildComparisonPageHtml({ title: "Compact speaker", description: "USB power. Fits on a small desk." }, "speaker");
+    const body = html.split("<body>")[1];
+    expect(body).toContain('class="cmp-hero has-no-photo"');
+    expect(body).not.toContain('class="cmp-card cmp-gallery-card"');
+    expect(body).toContain('<li>USB power.</li><li>Fits on a small desk.</li>');
+    expect(body).not.toContain('id="cmp-add-price"');
+  });
+
+  it("keeps mixed seller filters, valid seller actions and known facts", () => {
+    const html = buildComparisonPageHtml({
+      id: "price-compare", title: "Speaker", offers: [
+        { sellerName: "Physical shop", price: 5000, offerType: "PHYSICAL", condition: "NEW", delivery: "YES",
+          contactPhone: "0700000000", address: "Nairobi CBD", coverage: "LOCAL" },
+        { sellerName: "Online shop", price: 5100, offerType: "ONLINE", productUrl: "https://example.com/speaker" },
+      ],
+    }, "speaker-prices");
+    expect(html).toContain('data-filter-type="ALL" aria-pressed="true"');
+    expect(html).toContain('data-filter-type="PHYSICAL" aria-pressed="false"');
+    expect(html).toContain('id="cmp-sort-select"');
+    expect(html).toContain("New · Delivery available");
+    expect(html).toContain("Visit seller");
+    expect(html).toContain("Directions");
+    expect(html).toContain('id="cmp-add-price" href="#submit-price"');
+  });
+
 });
