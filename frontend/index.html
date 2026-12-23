@@ -67,7 +67,7 @@
   <link rel="stylesheet" href="/styles/base.css?v=20261116">
   <link rel="stylesheet" href="/styles/storefront-components.css?v=20261116g">
   <link rel="stylesheet" href="/styles/storefront-quality.css?v=20261116">
-  <link rel="stylesheet" href="/styles/platform-home.css?v=20261223-nationwide-categories">
+  <link rel="stylesheet" href="/styles/platform-home.css?v=20261223-category-levels">
   <link rel="stylesheet" href="/styles/ui-polish.css?v=20261116">
   <style>
     html[data-storefront="true"] #platform-hero,
@@ -454,6 +454,10 @@
           </div>
         </div>
         <div id="marketplace-category-grid" class="marketplace-category-grid" role="group" aria-label="Marketplace categories"></div>
+        <div id="marketplace-subcategory-panel" class="marketplace-subcategory-panel" hidden>
+          <span id="marketplace-subcategory-title" class="marketplace-subcategory-title"></span>
+          <div id="marketplace-subcategory-grid" class="marketplace-subcategory-grid" role="group" aria-label="Subcategories"></div>
+        </div>
       </section>
       <div id="marketplace-search-results-wrap" class="hidden mt-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
@@ -2303,7 +2307,7 @@
   <script src="/scripts/storefront/orders.js?v=20261116c"></script>
   <script src="/scripts/storefront/storefront.js?v=20261202b"></script>
   <script src="/scripts/storefront/platform.js?v=20261223-mixed"></script>
-  <script src="/scripts/storefront/marketplace-search.js?v=20261223-nationwide-categories"></script>
+  <script src="/scripts/storefront/marketplace-search.js?v=20261223-category-levels"></script>
   <script src="/scripts/storefront/marketplace-cart.js?v=20261116c"></script>
   <script src="/scripts/storefront/onboarding.js?v=20261116"></script>
   <script src="/scripts/storefront/copyright-report.js?v=20261116"></script>

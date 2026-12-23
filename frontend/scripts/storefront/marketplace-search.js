@@ -36,25 +36,50 @@
     return category.terms.some((term) => text.includes(" " + term + " "));
   }
 
+  function makeCategoryButton(entry, child = false) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = child ? "marketplace-subcategory-card" : "marketplace-category-card";
+    button.dataset.marketplaceCategory = entry.id;
+    const icon = document.createElement("i"); icon.dataset.lucide = entry.icon;
+    const label = document.createElement("span"); label.textContent = entry.label;
+    button.append(icon, label);
+    button.setAttribute("aria-pressed", String(entry.id === activeCategory));
+    button.addEventListener("click", () => window.setMarketplaceCategory(entry.id));
+    return button;
+  }
+
+  function renderCategorySelection() {
+    const selected = globalCategories.find(entry => entry.id === activeCategory);
+    const parentId = selected?.parent || selected?.id || "";
+    const parent = globalCategories.find(entry => entry.id === parentId);
+    document.getElementById("marketplace-category-grid")?.querySelectorAll("button").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.marketplaceCategory === parentId));
+    });
+    const panel = document.getElementById("marketplace-subcategory-panel");
+    const childrenHost = document.getElementById("marketplace-subcategory-grid");
+    if (!panel || !childrenHost) return;
+    const children = globalCategories.filter(entry => entry.parent && entry.parent === parentId);
+    panel.hidden = children.length === 0;
+    childrenHost.replaceChildren();
+    if (!children.length || !parent) return;
+    document.getElementById("marketplace-subcategory-title").textContent = parent.label;
+    childrenHost.append(makeCategoryButton({id: parent.id, label:"All " + parent.label.toLowerCase(), icon:"layout-grid"},true));
+    for (const entry of children) childrenHost.append(makeCategoryButton(entry,true));
+    if (typeof renderIcons === "function") renderIcons();
+  }
+
   async function loadGlobalCategories() {
     const host = document.getElementById("marketplace-category-grid");
     if (!host) return;
     try {
-      const response = await fetch("/scripts/storefront/marketplace-categories.json");
+      const response = await fetch("/scripts/storefront/marketplace-categories.json?v=20261223-category-levels");
       if (!response.ok) throw Error("Categories unavailable");
       const entries = await response.json();
       globalCategories = Array.isArray(entries) ? entries : [];
-      for (const entry of [{id:"", label:"All listings", icon:"layout-grid"}, ...globalCategories]) {
-        const button = document.createElement("button");
-        button.type = "button"; button.className = "marketplace-category-card";
-        button.dataset.marketplaceCategory = entry.id;
-        button.setAttribute("aria-pressed", String(entry.id === activeCategory));
-        const icon = document.createElement("i"); icon.dataset.lucide = entry.icon;
-        const label = document.createElement("span"); label.textContent = entry.label;
-        button.append(icon, label);
-        button.addEventListener("click", () => window.setMarketplaceCategory(entry.id));
-        host.append(button);
+      for (const entry of [{id:"", label:"All listings", icon:"layout-grid"}, ...globalCategories.filter(entry => !entry.parent)]) {
+        host.append(makeCategoryButton(entry));
       }
+      renderCategorySelection();
       if (typeof renderIcons === "function") renderIcons();
     } catch { host.textContent = "Categories are temporarily unavailable. You can still search above."; }
   }
@@ -68,7 +93,7 @@
   };
   window.setMarketplaceCategory = function (categoryId) {
     activeCategory = globalCategories.some((entry) => entry.id === categoryId) ? categoryId : "";
-    document.querySelectorAll("[data-marketplace-category]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.marketplaceCategory === activeCategory)));
+    renderCategorySelection();
     activeItemType = ""; inStockOnly = false; globalBrowse = true; expandFullSearch = false;
     document.querySelectorAll("[data-marketplace-type-btn]").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.marketplaceTypeBtn === ""));
     const stock = document.getElementById("marketplace-instock-toggle");

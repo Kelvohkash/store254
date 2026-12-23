@@ -12,6 +12,11 @@ describe("nationwide marketplace categories", () => {
     const tv = dialect.sqlToQuery(marketplaceCategoryCondition("tvs")!);
     expect(tv.params).toContain("% tv %");
     expect(tv.params).toContain("% televisions %");
+    const electronics = dialect.sqlToQuery(marketplaceCategoryCondition("electronics")!);
+    expect(electronics.params).toContain("% woofer %");
+    expect(electronics.params).toContain("% phone %");
+    expect(electronics.params).toContain("% tv %");
+    expect(electronics.params.length).toBeLessThan(75);
     const housing = dialect.sqlToQuery(marketplaceCategoryCondition("vacant-houses")!);
     expect(housing.params).toContain("% apartment %");
     expect(housing.params).not.toContain("% housing %");
@@ -32,6 +37,8 @@ describe("nationwide marketplace categories", () => {
         setAttribute(k: string,v: string){ node.attrs[k] = v; },
         addEventListener(k: string,cb: Function){ node[k] = cb; },
         append(...children: any[]){ node.children.push(...children); },
+        replaceChildren(){ node.children=[]; },
+        querySelectorAll(){ return node.children; },
       };
       return node;
     }
@@ -64,13 +71,22 @@ describe("nationwide marketplace categories", () => {
     vm.runInNewContext(source,context);
     handlers.DOMContentLoaded();
     await new Promise(resolve=>setTimeout(resolve,20));
-    expect(el("marketplace-category-grid").children.length).toBe(categories.length+1);
+    expect(el("marketplace-category-grid").children.length).toBe(categories.filter((c:any)=>!c.parent).length+1);
+    expect(el("marketplace-subcategory-panel").hidden).toBe(true);
     await context.runMarketplaceProductSearch("TV",{userInitiated:true});
     expect(pickerCalls).toBe(0);
     expect(el("marketplace-search-results").innerHTML).toContain("Vitron Smart TV");
     expect(el("marketplace-search-results").innerHTML).not.toContain("Speaker shop");
     expect(el("marketplace-search-results").innerHTML).not.toContain("Draft TV");
     expect(el("marketplace-ripple-headline").textContent).toContain("across Kenya");
+    await context.setMarketplaceCategory("electronics");
+    expect(el("marketplace-subcategory-panel").hidden).toBe(false);
+    expect(el("marketplace-subcategory-grid").children.map((b:any)=>b.dataset.marketplaceCategory)).toEqual(["electronics","tvs","audio","phones","computers","electronic-accessories"]);
+    expect(el("marketplace-search-results").innerHTML).toContain("Vitron Smart TV");
+    expect(el("marketplace-search-results").innerHTML).toContain("Speaker");
+    await context.setMarketplaceCategory("tvs");
+    expect(el("marketplace-search-results").innerHTML).not.toContain("Speaker");
+    expect(el("marketplace-category-grid").children.find((b:any)=>b.dataset.marketplaceCategory==="electronics").attrs["aria-pressed"]).toBe("true");
     context.setMarketplaceCategory("vacant-houses");
     await new Promise(resolve=>setTimeout(resolve,20));
     expect(calls[calls.length-1].searchParams.get("category")).toBe("vacant-houses");

@@ -1,5 +1,66 @@
 [
   {
+    "id": "electronics",
+    "label": "Electronics",
+    "icon": "monitor",
+    "terms": [
+      "electronics",
+      "electronic",
+      "tv",
+      "tvs",
+      "television",
+      "televisions",
+      "smarttv",
+      "smart tv",
+      "woofer",
+      "woofers",
+      "subwoofer",
+      "subwoofers",
+      "speaker",
+      "speakers",
+      "soundbar",
+      "soundbars",
+      "audio",
+      "home theater",
+      "home theatre",
+      "headphones",
+      "earbuds",
+      "phone",
+      "phones",
+      "smartphone",
+      "smartphones",
+      "iphone",
+      "iphones",
+      "handset",
+      "handsets",
+      "laptop",
+      "laptops",
+      "computer",
+      "computers",
+      "desktop pc",
+      "tablet",
+      "tablets",
+      "monitor",
+      "monitors",
+      "printer",
+      "printers",
+      "macbook",
+      "keyboard",
+      "keyboards",
+      "charger",
+      "chargers",
+      "power bank",
+      "power banks",
+      "usb cable",
+      "hdmi cable",
+      "electronic accessories",
+      "phone accessories",
+      "headset",
+      "headsets"
+    ],
+    "parent": null
+  },
+  {
     "id": "tvs",
     "label": "TVs",
     "icon": "tv",
@@ -10,7 +71,137 @@
       "televisions",
       "smarttv",
       "smart tv"
-    ]
+    ],
+    "parent": "electronics"
+  },
+  {
+    "id": "audio",
+    "label": "Woofers & audio",
+    "icon": "speaker",
+    "terms": [
+      "woofer",
+      "woofers",
+      "subwoofer",
+      "subwoofers",
+      "speaker",
+      "speakers",
+      "soundbar",
+      "soundbars",
+      "audio",
+      "home theater",
+      "home theatre",
+      "headphones",
+      "earbuds"
+    ],
+    "parent": "electronics"
+  },
+  {
+    "id": "phones",
+    "label": "Phones",
+    "icon": "smartphone",
+    "terms": [
+      "phone",
+      "phones",
+      "smartphone",
+      "smartphones",
+      "iphone",
+      "iphones",
+      "handset",
+      "handsets"
+    ],
+    "parent": "electronics"
+  },
+  {
+    "id": "computers",
+    "label": "Computers",
+    "icon": "laptop",
+    "terms": [
+      "laptop",
+      "laptops",
+      "computer",
+      "computers",
+      "desktop pc",
+      "tablet",
+      "tablets",
+      "monitor",
+      "monitors",
+      "printer",
+      "printers",
+      "macbook",
+      "keyboard",
+      "keyboards"
+    ],
+    "parent": "electronics"
+  },
+  {
+    "id": "electronic-accessories",
+    "label": "Accessories",
+    "icon": "cable",
+    "terms": [
+      "charger",
+      "chargers",
+      "power bank",
+      "power banks",
+      "usb cable",
+      "hdmi cable",
+      "electronic accessories",
+      "phone accessories",
+      "headset",
+      "headsets"
+    ],
+    "parent": "electronics"
+  },
+  {
+    "id": "property",
+    "label": "Property",
+    "icon": "house",
+    "terms": [
+      "property",
+      "real estate",
+      "vacant house",
+      "vacant houses",
+      "house for rent",
+      "houses for rent",
+      "house to let",
+      "houses to let",
+      "apartment",
+      "apartments",
+      "bedsitter",
+      "bedsitters",
+      "rental house",
+      "rental houses",
+      "rental property",
+      "rental properties",
+      "maisonette",
+      "maisonettes",
+      "flat for rent",
+      "rental unit",
+      "rental units",
+      "rental home",
+      "rental homes",
+      "house rental",
+      "single room",
+      "double room",
+      "one bedroom",
+      "two bedroom",
+      "1 bedroom",
+      "2 bedroom",
+      "3 bedroom",
+      "land",
+      "plot",
+      "plots",
+      "acre",
+      "acres",
+      "shamba",
+      "commercial property",
+      "office space",
+      "shop to let",
+      "shops to let",
+      "warehouse",
+      "warehouses",
+      "commercial space"
+    ],
+    "parent": null
   },
   {
     "id": "vacant-houses",
@@ -46,42 +237,37 @@
       "1 bedroom",
       "2 bedroom",
       "3 bedroom"
-    ]
+    ],
+    "parent": "property"
   },
   {
-    "id": "phones",
-    "label": "Phones",
-    "icon": "smartphone",
+    "id": "land",
+    "label": "Land & plots",
+    "icon": "map",
     "terms": [
-      "phone",
-      "phones",
-      "smartphone",
-      "smartphones",
-      "iphone",
-      "iphones",
-      "handset",
-      "handsets"
-    ]
+      "land",
+      "plot",
+      "plots",
+      "acre",
+      "acres",
+      "shamba"
+    ],
+    "parent": "property"
   },
   {
-    "id": "audio",
-    "label": "Audio",
-    "icon": "speaker",
+    "id": "commercial-property",
+    "label": "Commercial spaces",
+    "icon": "building",
     "terms": [
-      "woofer",
-      "woofers",
-      "subwoofer",
-      "subwoofers",
-      "speaker",
-      "speakers",
-      "soundbar",
-      "soundbars",
-      "audio",
-      "home theater",
-      "home theatre",
-      "headphones",
-      "earbuds"
-    ]
+      "commercial property",
+      "office space",
+      "shop to let",
+      "shops to let",
+      "warehouse",
+      "warehouses",
+      "commercial space"
+    ],
+    "parent": "property"
   },
   {
     "id": "fashion",
@@ -105,12 +291,58 @@
       "sweater",
       "sweaters",
       "trousers",
+      "shorts",
+      "sneakers",
+      "sneaker",
+      "sandals",
+      "sandal",
+      "boots",
+      "boot"
+    ],
+    "parent": null
+  },
+  {
+    "id": "clothing",
+    "label": "Clothing",
+    "icon": "shirt",
+    "terms": [
+      "clothing",
+      "kitenge",
+      "shirt",
+      "shirts",
+      "dress",
+      "dresses",
+      "suit",
+      "suits",
+      "uniform",
+      "uniforms",
+      "sweater",
+      "sweaters",
+      "trousers",
       "shorts"
-    ]
+    ],
+    "parent": "fashion"
+  },
+  {
+    "id": "footwear",
+    "label": "Footwear",
+    "icon": "footprints",
+    "terms": [
+      "footwear",
+      "shoes",
+      "shoe",
+      "sneakers",
+      "sneaker",
+      "sandals",
+      "sandal",
+      "boots",
+      "boot"
+    ],
+    "parent": "fashion"
   },
   {
     "id": "home",
-    "label": "Home & appliances",
+    "label": "Home & living",
     "icon": "washing-machine",
     "terms": [
       "home appliances",
@@ -131,13 +363,183 @@
       "mattress",
       "mattresses",
       "bed",
-      "beds"
-    ]
+      "beds",
+      "chair",
+      "chairs",
+      "table",
+      "tables",
+      "cabinet",
+      "cabinets"
+    ],
+    "parent": null
+  },
+  {
+    "id": "appliances",
+    "label": "Appliances",
+    "icon": "washing-machine",
+    "terms": [
+      "home appliances",
+      "appliance",
+      "appliances",
+      "fridge",
+      "fridges",
+      "refrigerator",
+      "refrigerators",
+      "washing machine",
+      "microwave",
+      "cooker",
+      "solar panel",
+      "solar panels"
+    ],
+    "parent": "home"
+  },
+  {
+    "id": "furniture",
+    "label": "Furniture",
+    "icon": "armchair",
+    "terms": [
+      "furniture",
+      "sofa",
+      "sofas",
+      "mattress",
+      "mattresses",
+      "bed",
+      "beds",
+      "chair",
+      "chairs",
+      "table",
+      "tables",
+      "cabinet",
+      "cabinets"
+    ],
+    "parent": "home"
+  },
+  {
+    "id": "vehicles",
+    "label": "Vehicles",
+    "icon": "car",
+    "terms": [
+      "car",
+      "cars",
+      "motorcycle",
+      "motorcycles",
+      "motorbike",
+      "motorbikes",
+      "vehicle",
+      "vehicles",
+      "truck",
+      "trucks",
+      "car parts",
+      "motorcycle parts",
+      "tyre",
+      "tyres",
+      "tire",
+      "tires",
+      "vehicle parts",
+      "spare parts"
+    ],
+    "parent": null
+  },
+  {
+    "id": "cars",
+    "label": "Cars & motorcycles",
+    "icon": "car",
+    "terms": [
+      "car",
+      "cars",
+      "motorcycle",
+      "motorcycles",
+      "motorbike",
+      "motorbikes",
+      "vehicle",
+      "vehicles",
+      "truck",
+      "trucks"
+    ],
+    "parent": "vehicles"
+  },
+  {
+    "id": "vehicle-parts",
+    "label": "Vehicle parts",
+    "icon": "wrench",
+    "terms": [
+      "car parts",
+      "motorcycle parts",
+      "tyre",
+      "tyres",
+      "tire",
+      "tires",
+      "vehicle parts",
+      "spare parts"
+    ],
+    "parent": "vehicles"
+  },
+  {
+    "id": "food",
+    "label": "Food & groceries",
+    "icon": "shopping-basket",
+    "terms": [
+      "food",
+      "groceries",
+      "grocery",
+      "produce",
+      "vegetables",
+      "fruit",
+      "fruits",
+      "rice",
+      "flour",
+      "milk",
+      "eggs",
+      "beans",
+      "prepared meals",
+      "meal",
+      "meals",
+      "restaurant",
+      "catering",
+      "food delivery",
+      "takeaway"
+    ],
+    "parent": null
+  },
+  {
+    "id": "groceries",
+    "label": "Groceries",
+    "icon": "shopping-basket",
+    "terms": [
+      "groceries",
+      "grocery",
+      "produce",
+      "vegetables",
+      "fruit",
+      "fruits",
+      "rice",
+      "flour",
+      "milk",
+      "eggs",
+      "beans"
+    ],
+    "parent": "food"
+  },
+  {
+    "id": "meals",
+    "label": "Prepared meals",
+    "icon": "utensils",
+    "terms": [
+      "prepared meals",
+      "meal",
+      "meals",
+      "restaurant",
+      "catering",
+      "food delivery",
+      "takeaway"
+    ],
+    "parent": "food"
   },
   {
     "id": "services",
     "label": "Services",
     "icon": "briefcase-business",
-    "terms": []
+    "terms": [],
+    "parent": null
   }
 ]

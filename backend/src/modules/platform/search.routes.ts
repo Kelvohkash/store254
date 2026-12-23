@@ -25,7 +25,7 @@ const optionalInt = z.preprocess((val) => {
 
 const productSearchQuerySchema = z.object({
   q: z.string().max(160).optional(),
-  category: z.enum(["tvs","vacant-houses","phones","audio","fashion","home","services"]).optional(),
+  category: z.enum(["electronics","tvs","audio","phones","computers","electronic-accessories","property","vacant-houses","land","commercial-property","fashion","clothing","footwear","home","appliances","furniture","vehicles","cars","vehicle-parts","food","groceries","meals","services"]).optional(),
   locationId: z.string().max(100).optional(),
   countyId: z.string().max(64).optional(),
   lat: optionalNum,
