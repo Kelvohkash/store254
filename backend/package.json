@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@hono/zod-validator": "^0.4.3",
     "drizzle-orm": "^0.39.3",
     "hono": "^4.7.2",

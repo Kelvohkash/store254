@@ -1,33 +1,40 @@
 # Store254 comparison MCP
 
-The MCP endpoint is /api/platform/admin/mcp on the Store254 site. It uses the existing Super Admin session. The included local stdio connector lets MCP clients use the endpoint through the existing admin login.
+Use the remote endpoint https://store254.co.ke/api/platform/mcp with OAuth.
+It grants only comparison draft and price-review access, never Store254
+administration. Drafts are not public. Price submissions go to Super Admin
+for review. Publishing, approving prices and uploading photos are manual.
 
-## Connect a local MCP client
+## Connect an agent
 
-Install Node.js 20 or newer. Add this server to your MCP client's configuration, replacing the path with the absolute path to bridge.mjs.
+1. In your MCP client, add a remote Streamable HTTP server with the endpoint
+   above and choose OAuth. In ChatGPT web, an eligible workspace owner or
+   admin can use Plugins > Add custom MCP server.
+2. When Store254 opens, sign in to Super Admin if needed and use the Continue
+   on Store254 link. Verify the client's name and destination, then approve the
+   specific draft/review access. Do not share an admin password with an agent.
+3. Check that the client lists the Store254 tools before asking it to submit.
+   To revoke a client, use Manage agent connections in Super Admin.
 
-~~~json
-{
-  "mcpServers": {
-    "store254": {
-      "command": "node",
-      "args": ["C:\\path\\to\\store254\\mcp\\store254\\bridge.mjs"],
-      "env": {
-        "STORE254_URL": "https://store254.co.ke",
-        "STORE254_ADMIN_USERNAME": "<your admin username>",
-        "STORE254_ADMIN_PASSWORD": "<your admin password>"
-      }
-    }
-  }
-}
-~~~
+For Codex, a compatible setup is:
 
-Use your client's private environment settings for the credentials. Do not share a configuration containing credentials. The connector keeps the resulting session in memory. If your client supports an authenticated HTTP session directly, use the MCP endpoint with your existing admin session.
+    codex mcp add store254 --url https://store254.co.ke/api/platform/mcp
+    codex mcp login store254
 
-## Use
+## What agents can do
 
-Ask the agent to use the research_products prompt with the exact models and variants. The agent needs its own web browsing or retailer-feed access to research prices. Store254 does not fetch external listings on the agent's behalf.
+- Search existing comparison products and retrieve product details.
+- Create or update unpublished comparison product drafts.
+- Submit seller prices for an existing published item and check review status.
+- Use the research_products prompt to gather verified retailer URLs, KES
+  prices, condition, delivery and location. Store254 does not browse on behalf
+  of the client, and no tool accepts images.
 
-Available tools are search_products, get_product, create_product_drafts, update_product_draft, submit_seller_prices and get_review_status. New products are always drafts. Prices submitted for a published product enter the existing review queue and require a contact email. Publishing, approval and photo uploads remain in Super Admin. Image fields are rejected.
+The old local stdio bridge and /api/platform/admin/mcp remain available for
+trusted legacy installations. Prefer the remote OAuth endpoint for new clients.
+The legacy connector requires full Super Admin credentials; do not give those
+credentials to third-party or hosted agents.
 
-For local development, set STORE254_URL to the local frontend origin and run the app in its local environment. The connector uses the same admin login flow.
+The backend uses a dedicated OAUTH_KV binding for OAuth registrations and
+grants. OAuth tokens are scoped to the remote MCP resource, expire, and can be
+revoked independently of the Super Admin session.

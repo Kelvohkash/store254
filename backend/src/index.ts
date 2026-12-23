@@ -21,6 +21,7 @@ import { platformRouter, sanitizePublicTenantSettings } from "./modules/platform
 import { getStaticLocationById } from "./modules/platform/kenya-static-data";
 import { resolveStorePinCoords } from "./modules/platform/locations.service";
 import { platformAdminRouter } from "./modules/platform/admin.routes";
+import { comparisonOAuth, comparisonOAuthPaths, isComparisonOAuthOrigin } from "./modules/platform/comparison-oauth";
 import { authRouter } from "./modules/auth/auth.routes";
 import { googleGatewayRouter } from "./modules/auth/google-gateway.routes";
 import { categoriesRouter } from "./modules/catalog/categories.routes";
@@ -100,6 +101,14 @@ app.get("/health", (c) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+for (const path of comparisonOAuthPaths) {
+  app.all(path, (c) => {
+    if (!isComparisonOAuthOrigin(c.req.url)) return c.text("Not found.", 404);
+    if (!c.env.OAUTH_KV) return c.text("Store254 agent authorization unavailable.", 503);
+    return comparisonOAuth.fetch(c.req.raw, c.env, c.executionCtx as Parameters<typeof comparisonOAuth.fetch>[2]);
+  });
+}
 
 // Platform registration, landing page, SEO discovery, and superadmin management
 app.route("/api/platform/admin", platformAdminRouter);

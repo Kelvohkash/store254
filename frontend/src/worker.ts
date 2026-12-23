@@ -221,6 +221,17 @@ export default {
       }
     }
 
+    // Keep the canonical public URL for MCP OAuth discovery, consent and token audience checks.
+    const mcpOAuthPath = url.pathname === "/api/platform/mcp"
+      || url.pathname.startsWith("/api/platform/agent-oauth/")
+      || url.pathname === "/.well-known/oauth-authorization-server"
+      || url.pathname === "/.well-known/oauth-protected-resource"
+      || url.pathname === "/.well-known/oauth-protected-resource/api/platform/mcp";
+    if (mcpOAuthPath) {
+      if (url.origin !== `https://${PRIMARY_DOMAIN}`) return new Response(null, { status: 404 });
+      return env.API.fetch(request);
+    }
+
     // Proxy API and OAuth endpoints directly to the backend worker.
     if (
       url.pathname === "/api" ||

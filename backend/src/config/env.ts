@@ -4,6 +4,7 @@
 export interface Env {
   // Cloudflare D1 Database binding
   DB: D1Database;
+  OAUTH_KV?: KVNamespace;
 
   // Cloudflare KV binding (optional, for persistent rate-limiting/cache)
   CACHE_KV?: KVNamespace;

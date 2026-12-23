@@ -13,6 +13,10 @@ routes = [
 
 # ─── Plain Environment Variables ────────────────────────────────────────────
 # Non-sensitive config — safe to store here in plaintext
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "fea03ee93f6946098d11283c1231a5c6"
+
 [vars]
 ENVIRONMENT = "production"
 PRIMARY_DOMAIN = "store254.co.ke"

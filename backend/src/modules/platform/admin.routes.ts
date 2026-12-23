@@ -224,6 +224,19 @@ async function verifySuperAdminJwt(token: string, jwtSecret: string) {
   return payload;
 }
 
+export async function readPlatformAdminSession(request: Request, env: AppEnv["Bindings"]): Promise<{ id: string } | null> {
+  const token = request.headers.get("Cookie")?.split(";").map(part => part.trim())
+    .find(part => part.startsWith("__Host-store254_admin_session="))?.slice("__Host-store254_admin_session=".length);
+  const secret = env.PLATFORM_ADMIN_JWT_SECRET;
+  if (!token || !secret) return null;
+  try {
+    const payload = await verifySuperAdminJwt(token, secret);
+    return payload?.sub === "super-admin" ? { id: payload.sub } : null;
+  } catch {
+    return null;
+  }
+}
+
 function assertAdminOrigin(c: Context<AppEnv>): void {
   const origin = c.req.header("origin");
   if (!origin) {
