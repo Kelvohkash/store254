@@ -33,7 +33,7 @@
   input.addEventListener("input",()=>{const q=input.value.trim();const request=++seq;clearTimeout(timer);close();rows=[];list.replaceChildren();onEdit?.();if(q.length<2){say("Type at least 2 characters.");return;}say("Searching locations...");timer=setTimeout(()=>void lookup(q,request),180);});
   input.addEventListener("keydown",e=>{
    if(e.key==="Escape"){e.preventDefault();seq++;clearTimeout(timer);close();return;}
-   if(!rows.length||list.hidden)return;
+   if(!rows.length||list.hidden){if(e.key==="Enter")e.preventDefault();return;}
    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();move((active+(e.key==="ArrowDown"?1:-1)+rows.length)%rows.length);}
    else if(e.key==="Enter"){e.preventDefault();e.stopPropagation?.();if(active>=0)choose(rows[active].item);}
    else if(e.key==="Tab")close();

@@ -12,10 +12,10 @@
 <meta property="og:url" content="https://store254.co.ke/">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/assets/store254Icon.webp"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Store254","url":"https://store254.co.ke/"}</script>
-<link rel="stylesheet" href="/styles/price-marketplace.css?v=20261223-v5">
-<link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v5">
-<script src="/scripts/kenya-location-search.js?v=20261223-v5" defer></script>
-<script src="/scripts/price-marketplace.js?v=20261223-v5" defer></script>
+<link rel="stylesheet" href="/styles/price-marketplace.css?v=20261223-v6">
+<link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6">
+<script src="/scripts/kenya-location-search.js?v=20261223-v6" defer></script>
+<script src="/scripts/price-marketplace.js?v=20261223-v6" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -25,35 +25,44 @@
  </nav>
 </header>
 <main class="shell">
- <section class="hero" aria-labelledby="main-title">
-  <span class="eyebrow"><span class="dot"></span> Kenya's price marketplace</span>
-  <h1 id="main-title"><span>Find the better deals.</span></h1>
-  <p>Compare listed prices across Kenya or find shops near you. Buy directly from the seller you choose.</p>
-  <form id="search-form" role="search">
-   <label class="searchbox"><span aria-hidden="true">⌕</span><input type="search" id="query" aria-label="Search products by name or model" placeholder="Search by product, brand or model…" autocomplete="off"></label>
-   <button class="button primary" type="submit">Search</button>
-  </form>
-  <div class="quicklinks"><span>Popular:</span><button data-query="TV">TVs</button><button data-query="woofer">Woofers</button><button data-query="phone">Phones</button><button data-query="laptop">Laptops</button></div>
+ <section id="search-hero" class="hero unified-hero" aria-labelledby="main-title">
+  <div class="hero-copy">
+   <span class="eyebrow"><span class="dot"></span> Kenya's price marketplace</span>
+   <h1 id="main-title"><span>Find the better deals.</span></h1>
+   <p>Compare prices across Kenya. Find sellers near you and buy directly.</p>
+  </div>
+  <div class="hero-discovery">
+   <form id="search-form" class="search-composer" role="search">
+    <label class="searchbox hero-product-field"><svg class="hero-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="query" aria-label="Search products by name or model" placeholder="Search product, brand or model" autocomplete="off"></label>
+    <div class="location-panel hero-location-field" id="location-panel" aria-label="Find products near you">
+     <div class="location-typeahead">
+      <label class="location-sr-only" for="location-query">Find a county, constituency, ward, town or shopping centre</label>
+      <div class="location-input-shell">
+       <svg class="location-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5.2-8 10-8 10s-8-4.8-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+       <input id="location-query" type="search" role="combobox" aria-autocomplete="list" aria-controls="location-results" aria-expanded="false" placeholder="Enter location, town or county" maxlength="80" autocomplete="off">
+      </div>
+      <div class="location-results" id="location-results" role="listbox" aria-label="Matching locations" hidden></div>
+     </div>
+     <button type="button" class="hero-gps" id="near-me" aria-label="Use my location (GPS)" title="Use my location (GPS)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m10 7h-3m-7 10v-3M2 12h3"/></svg><span>GPS</span></button>
+    </div>
+    <button class="button primary hero-search-submit" type="submit">Search</button>
+   </form>
+   <p id="location-search-status" class="location-search-status location-sr-only" role="status" aria-live="polite"></p>
+   <p id="location-status" role="status" class="hero-location-status"></p>
+   <div class="hero-discovery-meta">
+    <div class="quicklinks"><span>Popular:</span><button data-query="TV">TVs</button><button data-query="woofer">Woofers</button><button data-query="phone">Phones</button><button data-query="laptop">Laptops</button></div>
+    <div class="location-scope" role="group" aria-label="Search location"><button type="button" id="all-kenya-scope" aria-pressed="true">All Kenya</button><button type="button" id="nearby-scope" aria-pressed="false">Near me</button><button type="button" id="change-location" hidden>Change</button></div>
+   </div>
+   <div class="ripple-scope"><label class="scope" id="ripple-mode-wrap" hidden>Search reach <select id="ripple-mode"><option value="auto">Smart Ripple (automatic)</option><option value="exact">Only this centre</option><option value="full">All connected stages</option></select></label><label class="scope" id="national-wrap" hidden><input type="checkbox" id="national" checked> Include nationwide offers</label></div>
+   <div id="ripple-trail" class="ripple-trail" hidden><p id="ripple-summary" role="status"></p><details><summary>Connected centres</summary><div id="ripple-stages" class="ripple-stages"></div><p id="linked-centres"></p></details></div>
+  </div>
+  <div class="hero-network" aria-label="Kenya coverage">
+   <div class="hero-network-title"><span class="dot"></span> Connected across Kenya</div>
+   <div class="coverage-label" id="coverage-label">47 counties · Connected town and shopping centre network</div>
+  </div>
  </section>
  <section id="catalog" aria-labelledby="catalog-title">
-  <div class="section-head"><div><h2 id="catalog-title">Explore the catalog</h2><p>Choose a category or search for an exact product.</p></div>
-  <div class="location-scope" role="group" aria-label="Search location"><button type="button" id="all-kenya-scope" aria-pressed="true">All Kenya</button><button type="button" id="nearby-scope" aria-pressed="false">Near me</button><button type="button" id="change-location" class="change-location" hidden>Change</button></div></div>
-  <p class="coverage-label" id="coverage-label">Kenya's connected town and shopping centre network</p>
-  <div class="location-panel" id="location-panel" aria-label="Find products near you" hidden>
-   <div class="location-typeahead">
-    <label class="location-sr-only" for="location-query">Find a county, constituency, ward, town or shopping centre</label>
-    <div class="location-input-shell">
-     <svg class="location-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5.2-8 10-8 10s-8-4.8-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
-     <input id="location-query" type="search" role="combobox" aria-autocomplete="list" aria-controls="location-results" aria-expanded="false" placeholder="Enter location, town or county" maxlength="80" autocomplete="off">
-    </div>
-    <div class="location-results" id="location-results" role="listbox" aria-label="Matching locations" hidden></div>
-   </div>
-   <button type="button" class="button secondary" id="near-me" aria-label="Use my location (GPS)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m10 7h-3m-7 10v-3M2 12h3"/></svg><span>Use GPS</span></button>
-   <p id="location-search-status" class="location-search-status location-sr-only" role="status" aria-live="polite"></p>
-   <p id="location-status" role="status" class="muted"></p>
-  </div>
-  <div class="ripple-scope"><label class="scope" id="ripple-mode-wrap" hidden>Search reach <select id="ripple-mode"><option value="auto">Smart Ripple (automatic)</option><option value="exact">Only this centre</option><option value="full">All connected stages</option></select></label><label class="scope" id="national-wrap" hidden><input type="checkbox" id="national" checked> Include nationwide offers</label></div>
-  <div id="ripple-trail" class="ripple-trail" hidden><p id="ripple-summary" role="status"></p><div id="ripple-stages" class="ripple-stages"></div><details><summary>Connected centres</summary><p id="linked-centres"></p></details></div>
+  <div class="section-head"><div><h2 id="catalog-title">Explore the catalog</h2><p>Browse by category or compare prices.</p></div></div>
   <div id="category-grid" class="category-grid" role="group" aria-label="Categories"></div>
   <div id="subcategory-panel" class="subcategories" hidden><span id="subcategory-label"></span><div id="subcategory-grid" role="group" aria-label="Subcategories"></div></div>
   <div class="results-head"><p id="results-label" role="status" aria-live="polite">Loading listings…</p><label>Sort <select id="sort"><option value="recommended">Recommended</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="offers">Most sellers</option><option value="nearest" disabled>Nearest mapped area</option></select></label></div>

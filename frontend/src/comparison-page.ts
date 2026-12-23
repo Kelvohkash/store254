@@ -433,7 +433,7 @@ export function buildComparisonNotFoundHtml(isUnavailable = false): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v5"><style>${COMPARISON_PAGE_STYLES}</style>
+  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
   <header class="cmp-header">
@@ -825,7 +825,7 @@ export function buildComparisonPageHtml(
   </div>
   <div id="cmp-toast" class="cmp-toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/scripts/kenya-location-search.js?v=20261223-v5"></script>
+  <script src="/scripts/kenya-location-search.js?v=20261223-v6"></script>
   <script>
   (() => {
     const mainImg = document.getElementById("cmp-main-img");

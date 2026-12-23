@@ -119,12 +119,12 @@
 
  async function locationData(path){const r=await fetch("/api/platform/locations/"+path),d=await r.json();if(!r.ok)throw Error(d.error||"Location search unavailable");return d;}
  let nearbyLoad=0,geoLoad=0;
- const picker=Store254LocationSearch.create({input:$("location-query"),list:$("location-results"),status:$("location-search-status"),onSelect:item=>void chooseLocation(item)});
+ const picker=Store254LocationSearch.create({input:$("location-query"),list:$("location-results"),status:$("location-search-status"),onEdit:()=>{if(!$("location-query").value.trim()&&state.scopePlace)void chooseLocation(null)},onSelect:item=>void chooseLocation(item)});
  function locationControls(){
   $("national-wrap").hidden=!state.county;$("ripple-mode-wrap").hidden=!state.town;$("ripple-trail").hidden=!state.town;
   $("national").disabled=Boolean(state.town&&state.mode==="exact");
   $("all-kenya-scope").setAttribute("aria-pressed",String(!state.county));$("nearby-scope").setAttribute("aria-pressed",String(Boolean(state.county)));
-  $("nearby-scope").textContent=state.scopePlace?Store254LocationSearch.label(state.scopePlace):"Near me";
+  $("nearby-scope").textContent=state.scopePlace?"Local search":"Near me";
   const nearest=$("sort").querySelector('[value="nearest"]');if(nearest)nearest.disabled=!state.town;
   if(!state.town&&state.sort==="nearest"){state.sort="recommended";$("sort").value="recommended";}
  }
@@ -137,7 +137,7 @@
    state.ripple=new Map((d.data.locations||[]).map(n=>[n.id,n]));state.rings=d.data.rings||[];state.directLinks=d.data.directLinks||[];state.rippleLoading=false;
    if(!d.data.origin.mapped)$("location-status").textContent="This centre's precise coordinates have not been verified. Other unmapped sellers are listed without distances.";
    saveLocation(item);
-   $("location-panel").hidden=true; $("change-location").hidden=false;render();
+   $("location-panel").hidden=false; $("change-location").hidden=true;render();
   }catch{if(load!==nearbyLoad)return;state.rippleLoading=false;state.rippleError=true;render();}
  }
  function saveLocation(item){try{if(typeof localStorage!=="undefined"){const {id,name,type,countyId,countyName,constituencyId,constituencyName,wardId,wardName}=item;localStorage.setItem("store254_buyer_centre_v2",JSON.stringify({id,name,type,countyId,countyName,constituencyId,constituencyName,wardId,wardName}));}}catch{}}
@@ -146,7 +146,7 @@
   state.town=null;state.ripple.clear();state.rippleLoading=false;state.rippleError=false;state.mode="auto";state.stage=0;state.shown=24;++nearbyLoad;
   picker.set(item);locationControls();
   if(item&&!["COUNTY","CONSTITUENCY","WARD"].includes(item.type)){await setTown(item,"auto");return;}
-  $("location-panel").hidden=true;$("change-location").hidden=!item;
+  $("location-panel").hidden=false;$("change-location").hidden=true;
   if(item){saveLocation(item);$("location-status").textContent="";}
   else {$("location-status").textContent="";}
   render();
@@ -203,7 +203,7 @@
  $("national").addEventListener("change",()=>{state.includeNational=$("national").checked;state.shown=24;render();});
  $("near-me").addEventListener("click",()=>void locateVisitor());
  $("nearby-scope").addEventListener("click",()=>void showNearby());
- $("change-location").addEventListener("click",()=>{$("location-panel").hidden=!$("location-panel").hidden;if(!$("location-panel").hidden)picker.focus();});
+ $("change-location").addEventListener("click",()=>{$("location-panel").hidden=false;picker.focus();});
  $("all-kenya-scope").addEventListener("click",()=>void chooseLocation(null));
  $("sort").addEventListener("change",()=>{state.sort=$("sort").value;render();});
  $("more").addEventListener("click",()=>{state.shown+=24;render();});
@@ -213,11 +213,11 @@
  $("report-form").addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,status=$("report-status"),btn=form.querySelector("button[type=submit]");const data=Object.fromEntries(new FormData(form));data.goodFaithConfirmed=true;data.targetType="ITEM_IMAGE";btn.disabled=true;status.textContent="Submitting report…";try{const r=await fetch("/api/platform/copyright-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error?.message||"Could not submit the report.");form.reset();status.textContent="Report received. Store254 will review it.";}catch(e){status.textContent=e.message||"Could not submit.";}finally{btn.disabled=false;}});
  state.query=new URLSearchParams(location.search).get("q")||"";$("query").value=state.query;
  async function showNearby(){
-  $("location-panel").hidden=false;$("change-location").hidden=false;picker.focus();if(state.county)return;
+  $("location-panel").hidden=false;$("change-location").hidden=true;picker.focus();if(state.county)return;
   try{if(typeof localStorage==="undefined")return;const saved=JSON.parse(localStorage.getItem("store254_buyer_centre_v2")||"null");if(!saved?.id||!saved.countyId)return;await chooseLocation({...saved,type:saved.type||"TOWN"});}catch{}
  }
  async function coverage(){try{const d=await locationData("stats");if(!Number.isFinite(d.counties)||!Number.isFinite(d.constituencies))return;
   const towns=d.locations??d.totalLocations??d.towns, links=d.neighbors??d.neighborLinks??d.links??d.neighborEdges;
-  const fmt=x=>Number(x).toLocaleString("en-KE");$("coverage-label").textContent=[fmt(d.counties)+" counties",fmt(d.constituencies)+" constituencies",Number.isFinite(towns)?fmt(towns)+" connected centres":"",Number.isFinite(links)?fmt(links)+" mapped links":""].filter(Boolean).join(" | ");}catch{}}
+  const fmt=x=>Number(x).toLocaleString("en-KE");const stats=[[d.counties,"counties"],[d.constituencies,"constituencies"],[towns,"connected centres"],[links,"mapped links"]].filter(([n])=>Number.isFinite(n));$("coverage-label").replaceChildren(...stats.map(([n,label])=>{const metric=el("span",undefined,"coverage-metric");metric.append(el("strong",fmt(n)),el("span",label));return metric;}));}catch{}}
  void fetchCategories();void fetchCatalog();void coverage();
 })();

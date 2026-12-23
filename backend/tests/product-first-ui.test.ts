@@ -73,7 +73,7 @@ describe("connected location discovery",()=>{
    }};
   vm.runInNewContext(pickerSource,context);vm.runInNewContext(source,context);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,30));await settle();
-  const grid=()=>textOf($("product-grid"));expect(grid()).toContain("unrelated TV");expect(gpsCalls).toBe(0);expect($("coverage-label").textContent).toContain("23,000 connected centres");
+  const grid=()=>textOf($("product-grid"));expect(grid()).toContain("unrelated TV");expect(gpsCalls).toBe(0);expect(textOf($("coverage-label"))).toMatch(/23,000\s+connected centres/);expect($("coverage-label").children).toHaveLength(4);
   const locationInput=$("location-query"), type=async(q:string)=>{locationInput.value=q;locationInput.handlers.input();await new Promise(resolve=>setTimeout(resolve,220));};
   const press=(key:string)=>locationInput.handlers.keydown({key,preventDefault(){},stopPropagation(){}});
   $("nearby-scope").handlers.click();await type("mu");expect(textOf($("location-results"))).toContain("Muranga County");press("Escape");expect($("location-results").hidden).toBe(true);
