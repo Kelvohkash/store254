@@ -470,13 +470,6 @@ export function buildComparisonPageHtml(
 ): string {
   const rawTitle = String(product.title || "Product price comparison").trim();
   const title = escapeHtml(rawTitle);
-  const rawMetaDesc = String(
-    product.description || `Compare prices for ${rawTitle} from Kenyan shops and websites.`
-  )
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 300);
-  const metaDesc = escapeHtml(rawMetaDesc);
   const canonicalUrl = `https://${PRIMARY_DOMAIN}/compare/${encodeURIComponent(slug)}`;
 
   const productImages = normalizeImages(product);
@@ -515,7 +508,18 @@ export function buildComparisonPageHtml(
   const lowestPrice = validPrices.length ? Math.min(...validPrices) : 0;
   const highestPrice = validPrices.length ? Math.max(...validPrices) : 0;
   const marketPrice = Number(product.marketPrice || 0);
-  const bestOffer = offers[0] || null;
+  const bestOffer = offers.find((offer) => Number.isFinite(offer.price) && offer.price > 0) || null;
+  const sellerCount = new Set(offers.filter((offer) => Number.isFinite(offer.price) && offer.price > 0)
+    .map((offer) => offer.sellerName.toLowerCase())).size;
+  const seoPageTitle = rawTitle.length + " | Price comparison in Kenya".length <= 80
+    ? `${rawTitle} | Price comparison in Kenya` : rawTitle;
+  const seoLead = lowestPrice > 0
+    ? `From ${formatKes(lowestPrice)}. Compare ${rawTitle} from ${sellerCount} Kenyan seller${sellerCount === 1 ? "" : "s"}.`
+    : `Compare ${rawTitle} in Kenya. See product specifications and available seller links.`;
+  const rawMeta = [seoLead, intro].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  const cut = Array.from(rawMeta).slice(0, 160).join("");
+  const rawMetaDesc = Array.from(rawMeta).length > 160 ? cut.replace(/\s+\S*$/, "") + "…" : rawMeta;
+  const metaDesc = escapeHtml(rawMetaDesc);
   const updatedLabel = formatUpdatedDate(product.updatedAt || product.createdAt);
 
   const hasOnlineOffer = offers.some((o) => o.offerType === "ONLINE" || o.offerType === "BOTH");
@@ -620,7 +624,12 @@ export function buildComparisonPageHtml(
       }).join("")
     : `<div class="cmp-empty-offers">No seller offers are currently listed for this product. Check back soon.</div>`;
 
-  // JSON-LD schema.org Product + AggregateOffer
+  // Comparison pages report seller list prices, not Store254 inventory.
+  const structuredOffers = offers.filter((offer) => Number.isFinite(offer.price) && offer.price > 0)
+    .map((offer) => ({
+      "@type": "Offer", priceCurrency: "KES", price: offer.price, url: offer.productUrl || undefined,
+      seller: { "@type": "Organization", name: offer.sellerName },
+    }));
   const jsonLdPayload: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -630,30 +639,10 @@ export function buildComparisonPageHtml(
     ...(productImages.length
       ? { image: productImages.map((src) => (src.startsWith("/") ? `https://${PRIMARY_DOMAIN}${src}` : src)) }
       : {}),
-    offers: offers.length > 1 && lowestPrice > 0
-      ? {
-          "@type": "AggregateOffer",
-          priceCurrency: "KES",
-          lowPrice: lowestPrice,
-          highPrice: highestPrice || lowestPrice,
-          offerCount: offers.length,
-          offers: offers.map((offer) => ({
-            "@type": "Offer",
-            priceCurrency: "KES",
-            price: offer.price,
-            availability: "https://schema.org/InStock",
-            url: offer.productUrl || undefined,
-            seller: { "@type": "Organization", name: offer.sellerName },
-          })),
-        }
-      : offers.map((offer) => ({
-          "@type": "Offer",
-          priceCurrency: "KES",
-          price: offer.price,
-          availability: "https://schema.org/InStock",
-          url: offer.productUrl || undefined,
-          seller: { "@type": "Organization", name: offer.sellerName },
-        })),
+    ...(structuredOffers.length > 1 ? {
+      offers: { "@type": "AggregateOffer", priceCurrency: "KES", lowPrice: lowestPrice, highPrice: highestPrice,
+        offerCount: structuredOffers.length, offers: structuredOffers },
+    } : structuredOffers.length === 1 ? { offers: structuredOffers[0] } : {}),
   };
   const jsonLd = JSON.stringify(jsonLdPayload).replace(/</g, "\\u003c");
 
@@ -691,16 +680,19 @@ export function buildComparisonPageHtml(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07834e">
-  <title>${title} price comparison in Kenya | Store254</title>
+  <title>${escapeHtml(seoPageTitle)}</title>
   <meta name="description" content="${metaDesc}">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <link rel="icon" type="image/webp" href="/assets/store254Icon.webp">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <meta property="og:type" content="product">
   <meta property="og:site_name" content="Store254">
-  <meta property="og:title" content="${title} price comparison | Store254">
+  <meta property="og:title" content="${escapeHtml(seoPageTitle)}">
   <meta property="og:description" content="${metaDesc}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
+  <meta name="twitter:title" content="${escapeHtml(seoPageTitle)}">
+  <meta name="twitter:description" content="${metaDesc}">
+  ${lowestPrice > 0 ? `<meta property="product:price:amount" content="${lowestPrice}"><meta property="product:price:currency" content="KES">` : ""}
   ${ogImageMeta}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

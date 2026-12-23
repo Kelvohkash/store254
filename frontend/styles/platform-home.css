@@ -711,7 +711,10 @@ html[data-platform-view="stores"] #platform-stores-section .platform-intro h1 {
 .marketplace-results-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.9rem; }
 .marketplace-result-skeleton { padding:.75rem; border:1px solid #e2e8f0; border-radius:1rem; background:#fff; }
 .marketplace-product-card { display:flex; flex-direction:column; cursor:pointer; border:1px solid #e2ece5; border-radius:1rem; background:#fff; overflow:hidden; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
-.marketplace-product-card:hover { transform:translateY(-2px); border-color:#86efac; box-shadow:0 10px 24px rgba(29,76,48,.08); }
+.marketplace-product-card:hover, .marketplace-product-card:focus-within { transform:translateY(-2px); border-color:#86efac; box-shadow:0 10px 24px rgba(29,76,48,.08); }
+.marketplace-product-title a { color:inherit; text-decoration:none; }
+.marketplace-product-title a:hover, .marketplace-product-title a:focus-visible { text-decoration:underline; }
+.marketplace-price-prefix { margin-right:.2em; font-size:.7em; color:#475c50; }
 .marketplace-product-media { position:relative; aspect-ratio:4/3; background:#f1f5f9; overflow:hidden; }
 .marketplace-product-media img, .marketplace-product-media .item-artwork-fallback, .marketplace-product-media .item-artwork-svg { width:100% !important; height:100% !important; object-fit:cover; display:block !important; }
 .marketplace-ring-badge { position:absolute; left:.55rem; bottom:.55rem; max-width:calc(100% - 1.1rem); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:.22rem .55rem; border-radius:999px; font-size:.66rem; font-weight:800; backdrop-filter:blur(6px); }

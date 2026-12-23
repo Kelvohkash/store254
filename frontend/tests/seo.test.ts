@@ -470,7 +470,8 @@ test("empty categories are excluded from sitemap and marked noindex, IndexNow ke
     "FANICE BEAUTY AND DESIGN"
   );
   assert.ok(Array.from(longTitle).length <= 60, `Expected <= 60 chars, got ${Array.from(longTitle).length}: ${longTitle}`);
-  assert.ok(longTitle.endsWith("(KES 500) | FANICE BEAUTY AND DESIGN"));
+  assert.match(longTitle, /^Kitenge Shirts For Men Custom Tailored African/);
+  assert.match(longTitle, /\(KES 500\)$/);
 
   const payloadWithEmptyCat = {
     ...samplePayload,

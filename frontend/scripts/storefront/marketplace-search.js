@@ -12,6 +12,92 @@
   let inStockOnly = false;
   let currentSort = "smart";
   let lastQuery = "";
+  const catalogPageSize = 24;
+  let shownCount = catalogPageSize;
+  let mixedResults = [];
+  let comparisonCache = { until: 0, dataset: null };
+  let comparisonRequest = null;
+
+  async function readComparisons() {
+    if (comparisonCache.dataset && Date.now() < comparisonCache.until) return comparisonCache.dataset;
+    if (!comparisonRequest) {
+      comparisonRequest = (async () => {
+        try {
+          const res = await apiFetch("/api/platform/comparisons");
+          if (!res.ok || !res.data?.success || !Array.isArray(res.data.data)) return { data: [], categories: [] };
+          const dataset = { data: res.data.data, categories: Array.isArray(res.data.categories) ? res.data.categories : [] };
+          comparisonCache = { until: Date.now() + 60_000, dataset };
+          return dataset;
+        } catch { return { data: [], categories: [] }; }
+      })().finally(() => { comparisonRequest = null; });
+    }
+    return comparisonRequest;
+  }
+
+  function comparisonRows(dataset, query, buyer) {
+    const normalize = (text) => String(text || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const words = normalize(query).match(/[a-z0-9]+/g) || [];
+    const catNames = new Map(dataset.categories.map((category) => [category.id, category.name]));
+    return dataset.data.flatMap((product) => {
+      if (product.status !== "PUBLISHED" || !/^[a-z0-9-]+$/i.test(String(product.slug || ""))) return [];
+      const sourceOffers = Array.isArray(product.offers) ? product.offers : [];
+      const eligible = sourceOffers.filter((offer) => {
+        if (!Number.isFinite(Number(offer.price)) || Number(offer.price) <= 0) return false;
+        if (offer.coverage !== "LOCAL") return true;
+        if (!buyer?.countyId || buyer.countyId !== offer.countyId) return false;
+        if (offer.locationId && buyer.locationId) return offer.locationId === buyer.locationId;
+        if (!offer.locationId && offer.locationName && buyer.locationName)
+          return normalize(offer.locationName) === normalize(buyer.locationName);
+        return true;
+      }).sort((a,b) => Number(a.price) - Number(b.price));
+      const best = eligible[0];
+      if (!best) return [];
+      const categoryName = catNames.get(product.categoryId) || "Product";
+      const target = normalize([product.title, product.description, product.slug, product.attributes, categoryName,
+        ...eligible.map((offer) => offer.sellerName)].join(" "));
+      const compactTitle = normalize(product.title).replace(/[^a-z0-9]+/g, "");
+      if (!words.every((word) => target.includes(word) || (word.length > 2 && compactTitle.includes(word)))) return [];
+      let images = [];
+      try {
+        const raw = typeof product.imageUrls === "string" ? JSON.parse(product.imageUrls) : product.imageUrls;
+        if (Array.isArray(raw)) images = raw;
+      } catch {}
+      const rawImage = images[0] || product.imageUrl;
+      let imageUrl = "";
+      if (rawImage) {
+        try {
+          const parsed = new URL(rawImage, location.origin);
+          if (["http:", "https:"].includes(parsed.protocol)) imageUrl = parsed.href;
+        } catch {}
+      }
+      const age = Date.now() - Date.parse(String(best.originalPriceCheckedOn || "") + "T00:00:00Z");
+      const original = Number(best.originalPrice);
+      const validSale = best.productUrl && Number.isSafeInteger(original) && original > Number(best.price)
+        && age >= 0 && age < 7 * 24 * 60 * 60 * 1000;
+      return [{ id: product.id, kind: "COMPARISON", title: product.title, itemType: "PHYSICAL", currency: "KES",
+        images: imageUrl ? [imageUrl] : [], categoryName, basePrice: Number(best.price), compareAtPrice: validSale ? original : null,
+        comparisonHref: "/compare/" + encodeURIComponent(product.slug), sellerCount: new Set(eligible.map((offer) => normalize(offer.sellerName))).size }];
+    });
+  }
+
+  function mixMarketplaceRows(items, comparisons, sort) {
+    if (sort === "price_asc" || sort === "price_desc") {
+      return [...items, ...comparisons].sort((a,b) => {
+        const x = Number(a.startingPrice ?? a.basePrice), y = Number(b.startingPrice ?? b.basePrice);
+        if (!Number.isFinite(x) || x <= 0) return !Number.isFinite(y) || y <= 0 ? 0 : 1;
+        if (!Number.isFinite(y) || y <= 0) return -1;
+        return sort === "price_asc" ? x-y : y-x;
+      });
+    }
+    const merged = [];
+    let comp = 0;
+    items.forEach((item, index) => {
+      merged.push(item);
+      if (index % 3 === 2 && comp < comparisons.length) merged.push(comparisons[comp++]);
+    });
+    return [...merged, ...comparisons.slice(comp)];
+  }
+
 
   function loadSavedBuyerLocation() {
     try {
@@ -474,6 +560,89 @@
     window.runMarketplaceProductSearch();
   };
 
+  function renderMixedMarketplaceGrid() {
+    const gridEl = document.getElementById("marketplace-search-results");
+    if (!gridEl) return;
+      gridEl.innerHTML = mixedResults.slice(0, shownCount)
+        .map((item) => {
+          const comparison = item.kind === "COMPARISON";
+          const store = item.store || {};
+          const isService = item.itemType === "SERVICE";
+          const artwork = typeof window !== "undefined" && window.Store254ItemArtwork
+            ? window.Store254ItemArtwork
+            : null;
+          const artCtx = {
+            categoryName: item.categoryName,
+            businessType: item.store?.businessType,
+            storeName: item.store?.name,
+          };
+          const hasPhoto = Array.isArray(item.images) && Boolean(item.images[0]);
+          const fallbackDataUri = artwork ? artwork.buildDataUri(item, artCtx) : "/assets/store254Icon.webp";
+          const fallbackStageHtml = artwork ? artwork.renderStageHtml(item, artCtx) : "";
+          const imgUrl = hasPhoto ? item.images[0] : fallbackDataUri;
+          const hasDisc = item.compareAtPrice && item.compareAtPrice > item.basePrice;
+          const locBadge = store.locationLabel ? escapeHtml(store.locationLabel) : "";
+          const quickCartPayload = escapeHtml(
+            JSON.stringify({
+              itemId: item.id,
+              storeId: store.id,
+              storeName: store.name,
+              storeSubdomain: store.subdomain,
+              storeLocationLabel: store.locationLabel || "",
+              title: item.title,
+              unitPrice: item.startingPrice ?? item.basePrice,
+              currency: item.currency || "KES",
+              image: imgUrl,
+              quantity: 1,
+              itemType: item.itemType,
+            })
+          );
+          const mediaHtml = hasPhoto
+            ? `<img src="${escapeHtml(item.images[0])}" alt="${escapeHtml(item.title)}" loading="lazy" data-mp-broken-artwork="1" />
+               <div class="item-artwork-onerror hidden w-full h-full">${fallbackStageHtml}</div>`
+            : fallbackStageHtml || `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />`;
+          const availabilityLabel = comparison ? "Compare prices" : isService
+            ? (item.inStock ? "Bookable" : "Paused")
+            : (item.inStock ? "Available" : "Out of stock");
+          const availabilityClass = comparison ? "text-emerald-700" : isService
+            ? (item.inStock ? "text-indigo-700" : "text-amber-700")
+            : (item.inStock ? "text-emerald-700" : "text-amber-700");
+          const actionLabel = isService ? "Book" : "+ Cart";
+          return `
+            <article class="marketplace-product-card" ${comparison ? 'data-marketplace-comparison="true"' : `role="button" tabindex="0" data-mp-quick-view="${escapeHtml(item.id)}"`}>
+              <div class="marketplace-product-media">
+                ${mediaHtml}
+                ${locBadge ? `<span class="marketplace-ring-badge ring-local">${locBadge}</span>` : ""}
+              </div>
+              <div class="marketplace-product-body">
+                <span class="marketplace-product-cat">${escapeHtml(item.categoryName || (isService ? "Service" : item.itemType))}</span>
+                <h3 class="marketplace-product-title">${comparison ? `<a href="${escapeHtml(item.comparisonHref)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h3>
+                <div class="marketplace-product-price-row">
+                  <strong>${comparison && item.sellerCount > 1 ? '<span class="marketplace-price-prefix">From</span>' : ""}${formatKesPrice(item.startingPrice ?? item.basePrice, item.currency)}</strong>
+                  ${hasDisc ? `<del>${formatKesPrice(item.compareAtPrice, item.currency)}</del>` : ""}
+                </div>
+                <div class="marketplace-product-store-row">
+                  <span class="truncate">${comparison ? `${item.sellerCount} listed seller${item.sellerCount === 1 ? "" : "s"}` : escapeHtml(store.name)}</span>
+                  <span class="shrink-0 font-semibold ${availabilityClass}">${availabilityLabel}</span>
+                </div>
+                <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold text-slate-500">${comparison ? "Seller listings" : "Quick View"}</span>
+                  ${
+                    comparison ? `<a href="${escapeHtml(item.comparisonHref)}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-700 text-emerald-800 border-emerald-200 hover:text-white text-[11px] font-extrabold border transition-colors">Compare</a>`
+                    : item.inStock
+                      ? `<button type="button" data-mp-action="quick-add" data-item="${quickCartPayload}" class="px-2.5 py-1 rounded-lg ${isService ? "bg-indigo-50 hover:bg-indigo-700 text-indigo-800 border-indigo-200" : "bg-emerald-50 hover:bg-emerald-700 text-emerald-800 border-emerald-200"} hover:text-white text-[11px] font-extrabold border transition-colors">${actionLabel}</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            </article>`;
+        })
+        .join("");
+
+    document.getElementById("marketplace-show-more-btn")?.classList.toggle("hidden", shownCount >= mixedResults.length);
+    if (typeof renderIcons === "function") renderIcons();
+  }
+
   window.runMarketplaceProductSearch = async function runMarketplaceProductSearch(overrideQuery, opts = {}) {
     const input = document.getElementById("marketplace-product-query");
     if (typeof overrideQuery === "string" && input) {
@@ -501,6 +670,7 @@
     if (!gridEl || !resultsWrap) return;
 
     resultsWrap.classList.remove("hidden");
+    document.getElementById("marketplace-show-more-btn")?.classList.add("hidden");
     gridEl.innerHTML = Array.from({ length: 4 }, () => `
       <div class="marketplace-result-skeleton animate-pulse">
         <div class="h-36 bg-slate-200 rounded-xl mb-3"></div>
@@ -511,6 +681,8 @@
 
     if (searchAbortCtrl) searchAbortCtrl.abort();
     searchAbortCtrl = new AbortController();
+    const signal = searchAbortCtrl.signal;
+    const allowComparisons = !inStockOnly && (!activeItemType || activeItemType === "PHYSICAL");
 
     const params = new URLSearchParams();
     if (q) params.set("q", q);
@@ -528,21 +700,13 @@
     params.set("limit", "24");
 
     try {
-      const res = await apiFetch(`/api/platform/search/products?${params.toString()}`, {
-        signal: searchAbortCtrl.signal,
-      });
-
-      if (!res.ok || !res.data?.success) {
-        if (statusEl) {
-          const locPart = selectedBuyerLocation?.locationName ? ` near ${selectedBuyerLocation.locationName}` : "";
-          statusEl.textContent = `Product not found${locPart}`;
-        }
-        gridEl.innerHTML = renderOnboardingEmptyProductsState(q, selectedBuyerLocation);
-        if (typeof renderIcons === "function") renderIcons();
-        return;
-      }
-
-      const payload = res.data;
+      const [res, comparisons] = await Promise.all([
+        apiFetch(`/api/platform/search/products?${params.toString()}`, { signal })
+          .catch((err) => { if (err?.name === "AbortError") throw err; return null; }),
+        allowComparisons ? readComparisons() : Promise.resolve({ data: [], categories: [] }),
+      ]);
+      if (signal.aborted) return;
+      const payload = res?.ok && res.data?.success ? res.data : {};
       const summary = payload.rippleSummary || {};
       if (summary.origin?.name && selectedBuyerLocation && !selectedBuyerLocation.locationId) {
         saveBuyerLocation({
@@ -554,8 +718,10 @@
         });
       }
 
+      const regular = Array.isArray(payload.results) ? payload.results : [];
+      const itemsList = mixMarketplaceRows(regular, comparisonRows(comparisons, q, selectedBuyerLocation), currentSort);
       if (statusEl) {
-        const count = Number(payload.returnedCount || 0);
+        const count = itemsList.length;
         const locPart = selectedBuyerLocation?.locationName
           ? ` near ${selectedBuyerLocation.locationName}`
           : "";
@@ -589,89 +755,18 @@
         expandBtn.classList.toggle("hidden", !payload.hasMoreNationalMatches);
       }
 
-      const itemsList = Array.isArray(payload.results) ? payload.results : [];
       if (itemsList.length === 0) {
         gridEl.innerHTML = renderOnboardingEmptyProductsState(q, selectedBuyerLocation);
         if (typeof renderIcons === "function") renderIcons();
         return;
       }
 
-      gridEl.innerHTML = itemsList
-        .map((item) => {
-          const isService = item.itemType === "SERVICE";
-          const artwork = typeof window !== "undefined" && window.Store254ItemArtwork
-            ? window.Store254ItemArtwork
-            : null;
-          const artCtx = {
-            categoryName: item.categoryName,
-            businessType: item.store?.businessType,
-            storeName: item.store?.name,
-          };
-          const hasPhoto = Array.isArray(item.images) && Boolean(item.images[0]);
-          const fallbackDataUri = artwork ? artwork.buildDataUri(item, artCtx) : "/assets/store254Icon.webp";
-          const fallbackStageHtml = artwork ? artwork.renderStageHtml(item, artCtx) : "";
-          const imgUrl = hasPhoto ? item.images[0] : fallbackDataUri;
-          const hasDisc = item.compareAtPrice && item.compareAtPrice > item.basePrice;
-          const locBadge = item.store.locationLabel ? escapeHtml(item.store.locationLabel) : "";
-          const quickCartPayload = escapeHtml(
-            JSON.stringify({
-              itemId: item.id,
-              storeId: item.store.id,
-              storeName: item.store.name,
-              storeSubdomain: item.store.subdomain,
-              storeLocationLabel: item.store.locationLabel || "",
-              title: item.title,
-              unitPrice: item.startingPrice ?? item.basePrice,
-              currency: item.currency || "KES",
-              image: imgUrl,
-              quantity: 1,
-              itemType: item.itemType,
-            })
-          );
-          const mediaHtml = hasPhoto
-            ? `<img src="${escapeHtml(item.images[0])}" alt="${escapeHtml(item.title)}" loading="lazy" data-mp-broken-artwork="1" />
-               <div class="item-artwork-onerror hidden w-full h-full">${fallbackStageHtml}</div>`
-            : fallbackStageHtml || `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />`;
-          const availabilityLabel = isService
-            ? (item.inStock ? "Bookable" : "Paused")
-            : (item.inStock ? "Available" : "Out of stock");
-          const availabilityClass = isService
-            ? (item.inStock ? "text-indigo-700" : "text-amber-700")
-            : (item.inStock ? "text-emerald-700" : "text-amber-700");
-          const actionLabel = isService ? "Book" : "+ Cart";
-          return `
-            <article class="marketplace-product-card" role="button" tabindex="0" data-mp-quick-view="${escapeHtml(item.id)}">
-              <div class="marketplace-product-media">
-                ${mediaHtml}
-                ${locBadge ? `<span class="marketplace-ring-badge ring-local">${locBadge}</span>` : ""}
-              </div>
-              <div class="marketplace-product-body">
-                <span class="marketplace-product-cat">${escapeHtml(item.categoryName || (isService ? "Service" : item.itemType))}</span>
-                <h3 class="marketplace-product-title">${escapeHtml(item.title)}</h3>
-                <div class="marketplace-product-price-row">
-                  <strong>${formatKesPrice(item.startingPrice ?? item.basePrice, item.currency)}</strong>
-                  ${hasDisc ? `<del>${formatKesPrice(item.compareAtPrice, item.currency)}</del>` : ""}
-                </div>
-                <div class="marketplace-product-store-row">
-                  <span class="truncate">${escapeHtml(item.store.name)}</span>
-                  <span class="shrink-0 font-semibold ${availabilityClass}">${availabilityLabel}</span>
-                </div>
-                <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold text-slate-500">Quick View</span>
-                  ${
-                    item.inStock
-                      ? `<button type="button" data-mp-action="quick-add" data-item="${quickCartPayload}" class="px-2.5 py-1 rounded-lg ${isService ? "bg-indigo-50 hover:bg-indigo-700 text-indigo-800 border-indigo-200" : "bg-emerald-50 hover:bg-emerald-700 text-emerald-800 border-emerald-200"} hover:text-white text-[11px] font-extrabold border transition-colors">${actionLabel}</button>`
-                      : ""
-                  }
-                </div>
-              </div>
-            </article>`;
-        })
-        .join("");
-
+      mixedResults = itemsList;
+      shownCount = catalogPageSize;
+      renderMixedMarketplaceGrid();
       if (typeof renderIcons === "function") renderIcons();
     } catch (err) {
-      if (err && err.name === "AbortError") return;
+      if (signal.aborted || err?.name === "AbortError") return;
       if (statusEl) {
         const locPart = selectedBuyerLocation?.locationName ? ` near ${selectedBuyerLocation.locationName}` : "";
         statusEl.textContent = `Product not found${locPart}`;
@@ -778,6 +873,10 @@
   window.addEventListener("DOMContentLoaded", () => {
     selectedBuyerLocation = loadSavedBuyerLocation();
     syncLocationPillUI();
+    document.getElementById("marketplace-show-more-btn")?.addEventListener("click", () => {
+      shownCount += catalogPageSize;
+      renderMixedMarketplaceGrid();
+    });
     if (document.documentElement.dataset.storefront !== "true" && document.documentElement.dataset.platformView !== "stores") {
       const initialQuery = new URLSearchParams(window.location.search).get("q")?.trim() || "";
       window.runMarketplaceProductSearch(initialQuery || undefined);

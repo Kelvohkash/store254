@@ -9,14 +9,17 @@ export function buildIndexNowKeyFile(): string {
 
 const SEO_TITLE_MAX = 60;
 
+
 export function buildItemSeoTitle(itemTitle: string, priceLabel: string, storeName: string, maxLength = SEO_TITLE_MAX): string {
-  const suffix = ` (${priceLabel}) | ${storeName}`;
-  const full = `${itemTitle}${suffix}`;
-  if (Array.from(full).length <= maxLength) return full;
+  const name = String(itemTitle || "Product").replace(/\s+/g, " ").trim();
+  const primary = priceLabel ? `${name} (${priceLabel})` : name;
+  const branded = storeName ? `${primary} | ${storeName}` : primary;
+  if (Array.from(branded).length <= maxLength) return branded;
+  // A long seller name is less useful than retaining the product name and current price.
+  if (Array.from(primary).length <= maxLength) return primary;
+  const suffix = priceLabel ? ` (${priceLabel})` : "";
   const room = Math.max(12, maxLength - Array.from(suffix).length - 1);
-  const chars = Array.from(String(itemTitle).replace(/\s+/g, " ").trim());
-  if (chars.length <= room) return full;
-  const cut = chars.slice(0, room).join("");
+  const cut = Array.from(name).slice(0, room).join("");
   const lastSpace = cut.lastIndexOf(" ");
   const trimmed = (lastSpace > 12 ? cut.slice(0, lastSpace) : cut).trim();
   return `${trimmed}…${suffix}`;
@@ -1234,10 +1237,10 @@ export function buildPlatformSeoData(
   const isStoresView = view === "stores";
   const title = isStoresView
     ? "Active Kenyan Storefronts | Store254"
-    : "Store254 | Kenyan Online Stores, Every hustle has a home here";
+    : "Shop and Compare Prices in Kenya | Store254";
   const description = isStoresView
     ? "Browse verified independent Kenyan online stores across counties and towns on Store254."
-    : "Search local products and services, discover independent Kenyan online stores, and launch your own .store254.co.ke storefront with M-Pesa.";
+    : "Find products and services from Kenyan sellers, compare listed prices, and shop directly with local stores on Store254.";
   const canonicalUrl = isStoresView ? `${origin}/stores` : `${origin}/`;
   const robots = isPreview
     ? "noindex, nofollow"
@@ -2698,9 +2701,7 @@ export function buildStorefrontSeoData(options: {
         ? matchedItem.description
           ? `${matchedItem.description} Portfolio project by ${tenant.name}.`
           : `${matchedItem.title} — Portfolio project by ${tenant.name} (${subdomainLabel}) on Store254.`
-        : matchedItem.description
-          ? `${matchedItem.description} ${isService ? "Book" : "Order"} from ${tenant.name} for ${priceLabel} with M-Pesa checkout.`
-          : `${isService ? "Book" : "Buy"} ${matchedItem.title} from ${tenant.name} (${subdomainLabel}) for ${priceLabel}. Fast service and instant M-Pesa payment.`
+        : `${isService ? "Book" : "Buy"} ${matchedItem.title} for ${priceLabel} from ${tenant.name} (${subdomainLabel}). ${matchedItem.description || "See product information and checkout options."}`
     );
     const canonicalUrl = `${origin}/item/${encodeURIComponent(matchedItem.slug)}`;
     const primaryItemImg =

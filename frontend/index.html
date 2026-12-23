@@ -39,8 +39,8 @@
       window.addEventListener("orientationchange", normalizeDisplayAndFontScale, { passive: true });
     })();
   </script>
-  <title>Store254 | Kenyan Online Stores, Every hustle has a home here</title>
-  <meta name="description" content="Browse independent Kenyan stores and shop directly from their online storefronts.">
+  <title>Shop and Compare Prices in Kenya | Store254</title>
+  <meta name="description" content="Find products and services from Kenyan sellers, compare listed prices, and shop directly with local stores on Store254.">
   <meta name="theme-color" content="#0f7a44">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -67,7 +67,7 @@
   <link rel="stylesheet" href="/styles/base.css?v=20261116">
   <link rel="stylesheet" href="/styles/storefront-components.css?v=20261116g">
   <link rel="stylesheet" href="/styles/storefront-quality.css?v=20261116">
-  <link rel="stylesheet" href="/styles/platform-home.css?v=20261223-sale">
+  <link rel="stylesheet" href="/styles/platform-home.css?v=20261223-mixed">
   <link rel="stylesheet" href="/styles/ui-polish.css?v=20261116">
   <style>
     html[data-storefront="true"] #platform-hero,
@@ -472,7 +472,8 @@
 
         <div id="marketplace-search-results" class="marketplace-results-grid" aria-live="polite"></div>
 
-        <div class="flex justify-center pt-1">
+        <div class="flex flex-wrap justify-center gap-2 pt-1">
+          <button id="marketplace-show-more-btn" type="button" class="hidden px-4 py-2 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold transition-colors">Show more listings</button>
           <button id="marketplace-expand-nationwide-btn" type="button" onclick="expandMarketplaceSearchNationwide()" class="hidden px-4 py-2 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold transition-colors">
             Show more across Kenya
           </button>
@@ -480,16 +481,6 @@
       </div>
     </section>
 
-    <section id="platform-comparisons-section" class="platform-comparisons-section hidden" aria-labelledby="platform-comparisons-title">
-      <div class="comparison-showcase-heading">
-        <div><p class="platform-eyebrow">COMPARE BEFORE YOU BUY</p><h2 id="platform-comparisons-title">Find the best place to buy</h2><p>Compare listed prices from websites and local shops around Kenya.</p></div>
-      </div>
-      <div class="comparison-location-hint"><span id="comparison-location-label">Global offers are shown everywhere. Set a location to check nearby shops.</span><button type="button" data-comparison-location-picker>Set location</button></div>
-      <div id="comparison-catalog-filters" class="comparison-catalog-filters"></div>
-      <div id="platform-comparisons-grid" class="platform-comparisons-grid" aria-live="polite"></div>
-    </section>
-
-    <!-- Platform Stores Section -->
     <section id="platform-stores-section" class="platform-stores-section" aria-labelledby="platform-stores-title">
       <div class="stores-only-nav mb-4 flex flex-wrap items-center justify-between gap-2">
         <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold transition-colors">
@@ -2301,8 +2292,8 @@
   <script src="/scripts/storefront/checkout.js?v=20261116c"></script>
   <script src="/scripts/storefront/orders.js?v=20261116c"></script>
   <script src="/scripts/storefront/storefront.js?v=20261202b"></script>
-  <script src="/scripts/storefront/platform.js?v=20261223-sale"></script>
-  <script src="/scripts/storefront/marketplace-search.js?v=20261116c"></script>
+  <script src="/scripts/storefront/platform.js?v=20261223-mixed"></script>
+  <script src="/scripts/storefront/marketplace-search.js?v=20261223-mixed"></script>
   <script src="/scripts/storefront/marketplace-cart.js?v=20261116c"></script>
   <script src="/scripts/storefront/onboarding.js?v=20261116"></script>
   <script src="/scripts/storefront/copyright-report.js?v=20261116"></script>
