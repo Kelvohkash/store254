@@ -23,6 +23,7 @@
   let editorKey = null;
   let currentRoute;
   let loadingComparisonAdmin;
+  let pendingModelRequest;
 
   const errorEl = document.getElementById("comparison-form-error");
   const input = (id) => document.getElementById(id);
@@ -116,7 +117,7 @@
       } else if (editorKey !== route) {
         editorKey = route;
         if (product) editProduct(product);
-        else resetForm();
+        else { resetForm(); if (pendingModelRequest) { const row=pendingModelRequest; pendingModelRequest=null; input("comparison-name").value=row.title||""; input("comparison-brand").value=row.brand||""; input("comparison-model").value=row.model||""; input("comparison-variant").value=row.variant||""; const category=categories.find(c=>String(c.name).toLowerCase()===String(row.category).toLowerCase()); if(category){input("comparison-category").value=category.id;renderAttributeInputs();} } }
       }
     }
     if (inside && currentRoute !== undefined && currentRoute !== hash) heading.focus({ preventScroll: true });
@@ -760,6 +761,9 @@
   function editProduct(product) {
     input("comparison-id").value = product.id;
     input("comparison-name").value = product.title || "";
+    input("comparison-brand").value = product.brand || "";
+    input("comparison-model").value = product.model || "";
+    input("comparison-variant").value = product.variant || "";
     input("comparison-description").value = product.description || "";
     const images = readComparisonImages(product);
     comparisonImageNames.clear();
@@ -856,6 +860,33 @@
     showAdminToast(targetStatus === "PUBLISHED" ? `“${product.title}” is now live.` : `“${product.title}” moved to Draft.`);
   }
 
+  async function loadComparisonProductRequests() {
+    const container = input("comparison-product-requests-list");
+    if (!container) return;
+    container.textContent = "Loading new-model requests.";
+    const result = await platformApiFetch("/comparison-product-requests");
+    if (!result.ok || !Array.isArray(result.data?.data)) { container.textContent = "Could not load requests. Refresh to try again."; return; }
+    container.replaceChildren();
+    if (!result.data.data.length) { container.textContent = "No new product requests awaiting review."; return; }
+    for (const row of result.data.data) {
+      const card = document.createElement("article");
+      card.className = "comparison-section-card";
+      const lines = [row.title, [row.brand,row.model,row.variant,row.category].filter(Boolean).join(" · "), [row.sellerName,money(row.price),row.condition,row.delivery].filter(Boolean).join(" · "),[row.location,row.phone,row.contactEmail].filter(Boolean).join(" · ")];
+      lines.forEach((value,i) => { const line=document.createElement(i===0?"strong":"p");line.textContent=value;card.append(line); });
+      const url=safeHttpUrl(row.productUrl);
+      if(url){const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Seller listing (verify model first)";card.append(link);}
+      const instruction=document.createElement("p");instruction.textContent="Verify the exact model and seller offer. Create a draft if needed, then select the matching catalog product. Linking alone does not publish this submitted offer.";card.append(instruction);
+      const select=document.createElement("select");select.setAttribute("aria-label","Matching catalog product");select.append(new Option("Select an exact match",""));
+      const choices=products.filter(p=>p.status==="DRAFT"||p.status==="PUBLISHED").sort((a,b)=>String(a.title).localeCompare(String(b.title)));
+      for(const p of choices)select.append(new Option(p.title+" ["+p.status+"]",p.id));
+      card.append(select);
+      const actions=document.createElement("div");actions.className="section-heading-actions";
+      const review=async (decision)=>{if(decision==="APPROVE"&&!select.value){showAdminToast("Choose the verified matching product first.",true);return;}approve.disabled=reject.disabled=true;const body=decision==="APPROVE"?{decision,productId:select.value}:{decision};const response=await platformApiFetch("/comparison-product-requests/"+encodeURIComponent(row.id)+"/review",{method:"POST",body:JSON.stringify(body)});if(!response.ok){showAdminToast(response.data?.error?.message||"Could not review request.",true);approve.disabled=reject.disabled=false;return;}showAdminToast(decision==="APPROVE"?"Product request linked; seller offer still requires verification.":"Request rejected.");await loadComparisonProductRequests();};
+      const approve=document.createElement("button");approve.type="button";approve.className="modal-btn primary";approve.textContent="Link verified product";approve.addEventListener("click",()=>review("APPROVE"));
+      const reject=document.createElement("button");reject.type="button";reject.className="modal-btn secondary";reject.textContent="Reject";reject.addEventListener("click",()=>review("REJECT"));const prepare=document.createElement("button");prepare.type="button";prepare.className="modal-btn secondary";prepare.textContent="Prepare a new draft";prepare.addEventListener("click",()=>{pendingModelRequest=row;openComparisonPage("/new");});actions.append(prepare,approve,reject);card.append(actions);container.append(card);
+    }
+  }
+
   async function loadComparisonSubmissions() {
     const container = input("comparison-submissions-list");
     if (!container) return;
@@ -925,6 +956,7 @@
         }
         products = result.data.data;
         dataReady = true;
+        void loadComparisonProductRequests();
         if (categoryResult.ok && Array.isArray(categoryResult.data.data)) {
           categories = categoryResult.data.data;
           categoriesReady = true;
@@ -1053,6 +1085,7 @@
     const priceValue = input("comparison-market-price").value;
     const payload = {
       title: input("comparison-name").value.trim(),
+      ...(input("comparison-brand").value.trim() || input("comparison-model").value.trim() ? {brand:input("comparison-brand").value.trim(),model:input("comparison-model").value.trim(),variant:input("comparison-variant").value.trim()||undefined} : {}),
       description: input("comparison-description").value.trim(),
       categoryId: input("comparison-category").value || null,
       attributes: attributeData(),

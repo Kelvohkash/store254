@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import app from "../src/index";
+import { legacyPlatformHandlerFixture } from "./legacy-route-fixtures";
 import { createDb } from "../src/db";
 import { tenants } from "../src/db/schema/tenants";
 import { items } from "../src/db/schema/items";
@@ -286,6 +287,18 @@ function makeWebpBytes(): Uint8Array {
 }
 
 describe("Single-Item Quick Sell & Portfolio Mode", () => {
+  it("returns Gone at the public API for both retired quick-sell writes", async () => {
+    for (const suffix of ["", "/media"]) {
+      const response = await app.request("https://store254.co.ke/api/platform/single-items" + suffix, {
+        method: "POST",
+        headers: { Origin: "https://store254.co.ke", "Content-Type": "application/json", "CF-Connecting-IP": "test-single-retired-" + suffix },
+        body: "{}",
+      }, { ENVIRONMENT: "development" } as any);
+      expect(response.status).toBe(410);
+      expect(((await response.json()) as any).error.code).toBe("LEGACY_MARKETPLACE_RETIRED");
+    }
+  });
+
   const jwtSecret = "test-jwt-secret-key-12345678901234567890";
   let sqlite: DatabaseSync;
   let d1: D1Database;
@@ -333,7 +346,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
     expect(kilimani).toBeDefined();
 
     // 1. Unauthenticated upload/post must reject with 401
-    const unauthPost = await app.request(
+    const unauthPost = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/single-items",
       {
         method: "POST",
@@ -356,7 +369,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
     expect(unauthPost.status).toBe(401);
 
     // 2. Untrusted origin must reject with 403
-    const badOriginRes = await app.request(
+    const badOriginRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/single-items",
       {
         method: "POST",
@@ -386,7 +399,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
       new Blob([makeWebpBytes()], { type: "image/webp" }),
       "sofa.webp"
     );
-    const mediaRes = await app.request(
+    const mediaRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/single-items/media",
       {
         method: "POST",
@@ -408,7 +421,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
     expect(r2Mock.objects.size).toBe(1);
 
     // 4. Create single item without any user/store row for Alice
-    const createRes = await app.request(
+    const createRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/single-items",
       {
         method: "POST",
@@ -623,7 +636,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
     const nairobi = getStaticLocationById("loc-gn-184745")!;
 
     // 1. Register store with businessType = PORTFOLIO
-    const regPortfolioRes = await app.request(
+    const regPortfolioRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",
@@ -680,7 +693,7 @@ describe("Single-Item Quick Sell & Portfolio Mode", () => {
     expect(storePublicBody.data.settings.productCardStyle).toBe("service-card");
 
     // 2. Register store with businessType = SERVICES and explicit portfolioMode: true
-    const regFlagRes = await app.request(
+    const regFlagRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",

@@ -2241,7 +2241,7 @@ function renderLegalDocumentShell(options: {
       <nav aria-label="Legal navigation" style="display:flex;gap:16px;font-size:13px;font-weight:600;flex-wrap:wrap;">
         <a href="/terms" style="color:#334155;text-decoration:none;">Terms</a>
         <a href="/privacy" style="color:#334155;text-decoration:none;">Privacy</a>
-        <a href="/?report=copyright" style="color:#b91c1c;text-decoration:none;">Report Copyright</a>
+        <a href="/#report" style="color:#b91c1c;text-decoration:none;">Report Copyright</a>
         <a href="/stores" style="color:#059669;text-decoration:none;">Browse Stores &rarr;</a>
       </nav>
     </div>
@@ -2283,7 +2283,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
     : "index, follow, max-image-preview:large, max-snippet:-1";
   const title = "Terms & Conditions & Copyright Policy | Store254";
   const description =
-    "Store254 Terms & Conditions: copyright and image takedown (Kenya Copyright Act), M-Pesa payment terms, merchant responsibilities and liability limits.";
+    "Store254 Terms & Conditions: copyright and image takedown, seller responsibilities, direct purchase information and liability limits.";
 
   const cardStyle = "background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;";
   const h2Style = "margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;";
@@ -2307,7 +2307,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
     <article style="${cardStyle}">
       <h2 style="${h2Style}">2. Platform Role &amp; Independent Merchants</h2>
       <p style="${pStyle}">
-        Store254 (<a href="https://store254.co.ke/" style="color:#059669;text-decoration:none;">store254.co.ke</a>), operated by <strong>Kayzen Labs Software Company Limited</strong>, provides e-commerce software, hosting, and storefront infrastructure (<code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;">*.store254.co.ke</code>).
+        Store254 (<a href="https://store254.co.ke/" style="color:#059669;text-decoration:none;">store254.co.ke</a>), operated by <strong>Kayzen Labs Software Company Limited</strong>, provides a product catalogue and seller-offer comparison service. Sellers handle purchases directly. The previous storefront and checkout service is retired for new transactions.
       </p>
       <ul style="${ulStyle}">
         <li><strong>Not the Seller of Record:</strong> Store254 is not the manufacturer, seller, owner, custodian, or delivery agent of any products or services listed by independent merchants.</li>
@@ -2319,7 +2319,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
     <article id="payments" style="${cardStyle}">
       <h2 style="${h2Style}">3. Payments, M-Pesa, Cash on Delivery &amp; Money Disputes</h2>
       <p style="${pStyle}">
-        Customer purchases on Store254 settle directly with the merchant via the merchant's own configured Safaricom M-Pesa Till/Paybill (Daraja STK Push or manual Paybill/Till instructions) or Cash on Delivery.
+        Store254 does not accept new checkout orders or collect payments. Customers contact their chosen seller, confirm the current price and availability, and arrange payment and delivery directly. The following payment terms also govern historical transactions through the retired storefront service.
       </p>
       <ul style="${ulStyle}">
         <li><strong>No Escrow or Banking Role:</strong> Store254 is a technology provider, not a bank, payment service provider, or escrow holder. Order funds do not pass through Store254 accounts when customers pay a merchant's Till or Paybill directly.</li>
@@ -2381,7 +2381,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
     badge: "Legal & Compliance",
     heading: "Terms & Conditions",
     intro:
-      "By accessing Store254, creating a storefront, uploading images, or placing an order, you agree to these Terms & Conditions, including our strict prohibition on copyrighted images and our payment/liability protections.",
+      "By accessing Store254 or submitting seller offers and product details, you agree to these Terms & Conditions, including the image rights and accurate listing requirements.",
     updatedDate: "November 16, 2026",
     sectionsHtml,
   });
@@ -2420,8 +2420,8 @@ export function buildPlatformPrivacyHtml(isPreview = false): {
       <h2 style="${h2Style}">2. Information We Collect</h2>
       <ul style="${ulStyle}">
         <li><strong>Account &amp; Authentication Data:</strong> Name, email address, and Google account identifier when signing in with Google OAuth, plus hashed store admin/staff passwords (PBKDF2-HMAC-SHA512).</li>
-        <li><strong>Merchant Storefront Data:</strong> Business name, subdomain, county/town location, contact phone/email, uploaded logos/banners/product photos, and encrypted M-Pesa Daraja/Paybill/Till settings.</li>
-        <li><strong>Order &amp; Checkout Data:</strong> Customer name, phone number, delivery address, order items, and M-Pesa transaction references (we never store your M-Pesa PIN).</li>
+        <li><strong>Seller Offer Data:</strong> Seller name, listed prices, model and product details, location, product links and seller contact information. Contact email submitted for review is not displayed in public product offers. Historical storefront configuration may be retained.</li>
+        <li><strong>Historical Orders:</strong> The previous checkout service collected customer name, phone, delivery address, order items and M-Pesa transaction references (never an M-Pesa PIN). New checkout orders are disabled.</li>
         <li><strong>Copyright &amp; Abuse Reports:</strong> Reporter name, email, claimed original work URL, reported image URL, and audit logs.</li>
         <li><strong>Technical &amp; Local Storage Data:</strong> Essential session cookies (HttpOnly), cart/wishlist preferences in browser storage, and IP/geo headers used strictly for rate limiting, fraud prevention, and location search.</li>
       </ul>
@@ -2430,7 +2430,7 @@ export function buildPlatformPrivacyHtml(isPreview = false): {
     <article style="${cardStyle}">
       <h2 style="${h2Style}">3. How &amp; Why We Process Data</h2>
       <ul style="${ulStyle}">
-        <li>To operate storefronts, authenticate users, display local Kenyan stores/products, and route customer orders and M-Pesa payment requests.</li>
+        <li>To operate the shared product catalog, review seller offers, maintain the authenticity of product details, and preserve historical records where required.</li>
         <li>To enforce our <a href="/terms" style="color:#059669;font-weight:700;text-decoration:none;">Terms &amp; Conditions</a>, investigate copyright takedown requests, prevent fraud/spam, and comply with Kenyan legal obligations.</li>
         <li><strong>Infrastructure &amp; Sub-processors:</strong> Data is processed using trusted infrastructure providers including Cloudflare (edge hosting, D1 database, R2 media storage), Google (OAuth sign-in &amp; optional Maps location lookup), Safaricom Daraja (M-Pesa STK Push), and Resend (transactional OTP and notification emails).</li>
       </ul>
@@ -2455,7 +2455,7 @@ export function buildPlatformPrivacyHtml(isPreview = false): {
     badge: "Data Protection (Kenya DPA 2019)",
     heading: "Privacy & Data Protection Policy",
     intro:
-      "How Store254 and Kayzen Labs Software Company Limited collect, use, secure, and protect personal data across store254.co.ke and independent merchant storefronts.",
+      "How Store254 and Kayzen Labs Software Company Limited process product and seller offer submissions and historical marketplace records.",
     updatedDate: "November 16, 2026",
     sectionsHtml,
   });

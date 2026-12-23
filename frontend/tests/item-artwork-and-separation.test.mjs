@@ -48,9 +48,8 @@ test("item artwork classifier exposes a large catalog and matches everyday, Swah
 test("no generic Unsplash product/service default photo fallbacks remain in storefront or SSR modules", async () => {
   const files = [
     "../scripts/storefront/catalog.js",
-    "../scripts/storefront/item-modal.js",
-    "../scripts/storefront/marketplace-search.js",
-    "../scripts/storefront/marketplace-cart.js",
+    "../scripts/price-marketplace.js",
+    "../src/comparison-page.ts",
     "../src/seo.ts",
   ];
   for (const file of files) {
@@ -59,14 +58,12 @@ test("no generic Unsplash product/service default photo fallbacks remain in stor
   }
 });
 
-test("admin, storefront, and backend separate SERVICE booking logic from PHYSICAL stock & delivery logic", async () => {
-  const [adminHtml, editorJs, catalogJs, adminCatalogJs, cartJs, checkoutJs, itemsRoutes, checkoutSvc] = await Promise.all([
+test("legacy private admin and backend retain historical SERVICE vs PHYSICAL logic", async () => {
+  const [adminHtml, editorJs, catalogJs, adminCatalogJs, itemsRoutes, checkoutSvc] = await Promise.all([
     read("../admin.html"),
     read("../scripts/admin/product-editor.js"),
     read("../scripts/storefront/catalog.js"),
     read("../scripts/admin/catalog.js"),
-    read("../scripts/storefront/cart.js"),
-    read("../scripts/storefront/checkout.js"),
     read("../../backend/src/modules/catalog/items.routes.ts"),
     read("../../backend/src/modules/orders/checkout.service.ts"),
   ]);
@@ -77,8 +74,6 @@ test("admin, storefront, and backend separate SERVICE booking logic from PHYSICA
   assert.match(editorJs, /function syncItemEditorTypeUI/);
   assert.match(adminCatalogJs, /trackInventory:\s*!isService && !isDigital/);
   assert.match(catalogJs, /Book Session/);
-  assert.match(cartJs, /function syncCheckoutDeliveryAndBookingUI/);
-  assert.match(checkoutJs, /isServiceOnly && bookingMode === "ON_SITE_CLIENT"/);
   assert.match(itemsRoutes, /const resolvedTrackInventory = isServiceItem \? false : body\.trackInventory/);
   assert.match(checkoutSvc, /if \(isPhysical && dbItem\.trackInventory/);
   assert.match(checkoutSvc, /if \(hasPhysical && body\.paymentMethod === "CASH_ON_DELIVERY" && !body\.deliveryAddress\)/);

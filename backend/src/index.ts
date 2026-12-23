@@ -66,6 +66,19 @@ app.use("*", multiTenantCors());
 // 4. Global Anti-Abuse Rate Limiter
 app.use("*", rateLimiter());
 
+// Retire new checkout/store creation, but retain historical order reads and payment callbacks.
+const retiredMarketplaceWrites = new Set([
+  "/api/platform/register-store", "/api/platform/marketplace/checkout", "/api/orders/checkout",
+  "/api/platform/single-items", "/api/platform/single-items/media",
+]);
+app.use("*", async (c, next) => {
+  if (c.req.method === "POST" && retiredMarketplaceWrites.has(c.req.path.replace(/\/+$/, ""))) {
+    c.header("Cache-Control", "no-store");
+    return c.json({ success: false, error: { code: "LEGACY_MARKETPLACE_RETIRED", message: "Store254 now compares seller offers. Contact a seller or add an offer on Store254.co.ke." } }, 410);
+  }
+  return next();
+});
+
 // 5. Global Request Body Size Limit (1 MB default; media upload route enforces 6 MB)
 app.use("*", async (c, next) => {
   if (c.req.path === "/api/store/settings/media") {

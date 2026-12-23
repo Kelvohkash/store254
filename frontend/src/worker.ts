@@ -4,27 +4,17 @@ import {
   buildBingSiteAuthXml,
   buildIndexNowKeyFile,
   buildOpenSearchXml,
-  buildPlatformAboutHtml,
-  buildPlatformDirectoryHtml,
   buildPlatformPrivacyHtml,
-  buildPlatformSeoData,
   buildPlatformSitemapIndexXml,
-  buildPlatformSitemapXml,
   buildPlatformTermsHtml,
   buildRobotsTxt,
-  buildStorefrontSeoData,
-  buildStorefrontSitemapXml,
   classifyHost,
   escapeHtml,
   extractTenantSubdomain,
-  getDirectoryHubForBusinessType,
   parseStorefrontRoute,
   resolveTenantCanonicalOrigin,
-  sanitizeCssUrl,
   sanitizeSlug,
   toAbsoluteUrl,
-  type PlatformStoreSeo,
-  type SeoItemDetailPayload,
   type SeoStorefrontPayload,
 } from "./seo";
 import {
@@ -165,20 +155,6 @@ function withRobotsHeader(response: Response, value: string, status?: number): R
     statusText: response.statusText,
     headers,
   });
-}
-
-function removeHiddenClass(el: Element): void {
-  const cls = el.getAttribute("class") || "";
-  if (!cls) return;
-  const next = cls
-    .split(/\s+/)
-    .filter((token) => token && token !== "hidden")
-    .join(" ");
-  if (next) {
-    el.setAttribute("class", next);
-  } else {
-    el.removeAttribute("class");
-  }
 }
 
 function parseTenantSettings(rawSettings: unknown): Record<string, unknown> {
@@ -323,80 +299,11 @@ export default {
       }
 
       if (hostInfo.isPlatformRoot) {
-        const { data: stores } = await fetchCachedSeoJson<PlatformStoreSeo[]>(
-          env.API,
-          "/api/platform/seo-stores",
-          "platform-stores",
-          { "X-Forwarded-Host": url.host },
-          clientIp,
-          ctx,
-          120
-        );
-        return withSecurityHeaders(
-          new Response(
-            buildRobotsTxt({
-              isPreview: false,
-              canonicalOrigin: `https://${PRIMARY_DOMAIN}`,
-              stores: stores || [],
-              includePlatformIndex: true,
-            }),
-            {
-              headers: {
-                "Content-Type": "text/plain; charset=utf-8",
-                "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-              },
-            }
-          ),
-          { isLocalHost: hostInfo.isLocalHost }
-        );
+        const robots = buildRobotsTxt({ isPreview: false, canonicalOrigin: "https://" + PRIMARY_DOMAIN, stores: [], includePlatformIndex: true })
+          .replace("Allow: /api/media/", "Allow: /api/media/\nAllow: /api/platform/comparisons/\nAllow: /api/platform/comparisons");
+        return withSecurityHeaders(new Response(robots, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" } }),{isLocalHost:hostInfo.isLocalHost});
       }
-
-      const tenantHeaders = buildTenantHeaders(url.host);
-      const { status, data: storefrontPayload } = await fetchCachedSeoJson<SeoStorefrontPayload>(
-        env.API,
-        "/api/seo/storefront",
-        hostInfo.hostname,
-        tenantHeaders,
-        clientIp,
-        ctx,
-        120
-      );
-
-      if (!storefrontPayload?.tenant) {
-        if (status !== 404 && status !== 200) {
-          return withSecurityHeaders(
-            new Response("User-agent: *\nDisallow:\n", {
-              status: 503,
-              headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30" },
-            }),
-            { isLocalHost: hostInfo.isLocalHost }
-          );
-        }
-        return withSecurityHeaders(
-          new Response("User-agent: *\nDisallow: /\n", {
-            status: 404,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          }),
-          { isLocalHost: hostInfo.isLocalHost }
-        );
-      }
-
-      const canonicalOrigin = resolveTenantCanonicalOrigin(url, storefrontPayload.tenant);
-      return withSecurityHeaders(
-        new Response(
-          buildRobotsTxt({
-            isPreview: false,
-            canonicalOrigin,
-          }),
-          {
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8",
-              "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-            },
-          }
-        ),
-        { isLocalHost: hostInfo.isLocalHost }
-      );
+      return withSecurityHeaders(new Response("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n",{headers:{"Content-Type":"text/plain; charset=utf-8"}}),{isLocalHost:hostInfo.isLocalHost});
     }
 
     // Dynamic XML sitemaps for root marketplace and independent subdomains.
@@ -406,17 +313,8 @@ export default {
           isLocalHost: hostInfo.isLocalHost,
         });
       }
-      const { data: stores } = await fetchCachedSeoJson<PlatformStoreSeo[]>(
-        env.API,
-        "/api/platform/seo-stores",
-        "platform-stores",
-        { "X-Forwarded-Host": url.host },
-        clientIp,
-        ctx,
-        120
-      );
       return withSecurityHeaders(
-        new Response(buildPlatformSitemapIndexXml(stores || []), {
+        new Response(buildPlatformSitemapIndexXml([]), {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
@@ -434,15 +332,6 @@ export default {
       }
 
       if (hostInfo.isPlatformRoot) {
-        const { data: stores } = await fetchCachedSeoJson<PlatformStoreSeo[]>(
-          env.API,
-          "/api/platform/seo-stores",
-          "platform-stores",
-          { "X-Forwarded-Host": url.host },
-          clientIp,
-          ctx,
-          120
-        );
         const { data: products } = await fetchCachedSeoJson<Array<{ slug: string; updatedAt?: string | number }>>(
           env.API,
           "/api/platform/comparisons/sitemap",
@@ -452,7 +341,7 @@ export default {
           ctx,
           120
         );
-        const baseSitemap = buildPlatformSitemapXml(stores || []);
+        const baseSitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ["/", "/terms", "/privacy"].map(path => '<url><loc>https://' + PRIMARY_DOMAIN + path + '</loc></url>').join("\n") + "\n</urlset>";
         const productUrls = (products || []).map((product) => [
           "  <url>",
           `    <loc>https://${PRIMARY_DOMAIN}/compare/${escapeHtml(product.slug)}</loc>`,
@@ -473,40 +362,7 @@ export default {
         );
       }
 
-      const tenantHeaders = buildTenantHeaders(url.host);
-      const { status, data: storefrontPayload } = await fetchCachedSeoJson<SeoStorefrontPayload>(
-        env.API,
-        "/api/seo/storefront",
-        hostInfo.hostname,
-        tenantHeaders,
-        clientIp,
-        ctx,
-        60
-      );
-
-      if (!storefrontPayload?.tenant) {
-        return withSecurityHeaders(
-          new Response("Storefront sitemap not found", {
-            status: status === 404 ? 404 : 503,
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8",
-              ...(status === 404 ? { "X-Robots-Tag": "noindex, nofollow" } : { "Retry-After": "30" }),
-            },
-          }),
-          { isLocalHost: hostInfo.isLocalHost }
-        );
-      }
-
-      const canonicalOrigin = resolveTenantCanonicalOrigin(url, storefrontPayload.tenant);
-      return withSecurityHeaders(
-        new Response(buildStorefrontSitemapXml(canonicalOrigin, storefrontPayload), {
-          headers: {
-            "Content-Type": "application/xml; charset=utf-8",
-            "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
-          },
-        }),
-        { isLocalHost: hostInfo.isLocalHost }
-      );
+      return withSecurityHeaders(new Response("Legacy storefront sitemap retired.", { status: 410, headers: {"Cache-Control":"no-store"} }),{isLocalHost:hostInfo.isLocalHost});
     }
 
     // Bing Webmaster Tools ownership verification (store254.co.ke & *.store254.co.ke).
@@ -566,7 +422,7 @@ export default {
         const xml = buildOpenSearchXml({
           origin,
           shortName: "Store254",
-          description: "Search Kenyan online stores, products, and services on Store254.",
+          description: "Compare product prices from Kenyan sellers on Store254.",
           iconUrl: `${origin}/assets/pwa-icon-192.png`,
         });
         return withSecurityHeaders(
@@ -634,6 +490,39 @@ export default {
     const route = parseStorefrontRoute(url.pathname);
     const explicitStoreSlug = sanitizeSlug(url.searchParams.get("store") || url.searchParams.get("subdomain"));
     const isTenantContext = !hostInfo.isPlatformRoot || Boolean(explicitStoreSlug);
+
+
+    // Product-first marketplace. The old seller storefront shell remains isolated from public discovery.
+    if ((request.method === "GET" || request.method === "HEAD") && !isTenantContext &&
+        (url.pathname === "/" || url.pathname === "/price-marketplace.html")) {
+      if (url.pathname !== "/") return Response.redirect(new URL("/", url.origin).toString(), 302);
+      const newHome = await env.ASSETS.fetch(new Request(new URL("/", url.origin), { headers: request.headers }));
+      if (!newHome.ok) return withSecurityHeaders(new Response("Marketplace temporarily unavailable.", { status: 503 }), { isLocalHost: hostInfo.isLocalHost });
+      let home = await newHome.text();
+      try {
+        const { data } = await fetchCachedSeoJson<Array<{ title: string; slug: string; offers?: Array<{ price: number }> }>>(
+          env.API, "/api/platform/comparisons?page=1&limit=50", "price-marketplace-links", { "X-Forwarded-Host": url.host }, clientIp, ctx, 60
+        );
+        const links = (data || []).filter(product => /^[a-z0-9-]+$/i.test(product.slug || "")).slice(0,24).map(product => {
+          const prices = (product.offers || []).map(offer => Number(offer.price)).filter(price => price > 0 && Number.isFinite(price));
+          const price = prices.length ? "From KES " + Math.min(...prices).toLocaleString("en-KE") : "Compare offers";
+          return '<article class="product-card"><div class="product-body"><h3><a href="/compare/' + escapeHtml(product.slug) + '">' + escapeHtml(product.title) + '</a></h3><p class="product-price">' + escapeHtml(price) + '</p><a class="button secondary" href="/compare/' + escapeHtml(product.slug) + '">Compare sellers</a></div></article>';
+        });
+        home = home.replace("<!-- CATALOG_LINKS -->", links.join(""));
+      } catch { /* the browser can still fetch its catalog independently */ }
+      const headers = new Headers(newHome.headers);
+      headers.set("Cache-Control", "no-cache"); headers.delete("Content-Length"); headers.delete("ETag"); headers.delete("Content-Encoding");
+      return withSecurityHeaders(withRobotsHeader(new Response(request.method === "HEAD" ? null : home,{headers}),hostInfo.isPreviewHost?"noindex, nofollow":"index, follow"),{isLocalHost:hostInfo.isLocalHost});
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && !isTenantContext &&
+        (/^\/stores\/?$/.test(url.pathname) || /^\/directory(?:\/|$)/.test(url.pathname) || /^\/about\/?$/.test(url.pathname))) {
+      const target = new URL(url.pathname.startsWith("/about") ? "/#how" : "/#catalog", url.origin);
+      return withSecurityHeaders(new Response(null,{status:302,headers:{Location:target.toString(),"Cache-Control":"no-store"}}),{isLocalHost:hostInfo.isLocalHost});
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && isTenantContext &&
+        (route.kind === "home" || route.kind === "item" || route.kind === "category")) {
+      return withSecurityHeaders(withRobotsHeader(new Response(request.method === "HEAD" ? null : "This legacy storefront has retired. Browse product offers on Store254 at https://store254.co.ke/.", {status:410,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}}),"noindex, follow"),{isLocalHost:hostInfo.isLocalHost});
+    }
 
     const comparisonPageMatch = !isTenantContext && url.pathname.match(/^\/compare\/([a-z0-9-]+)\/?$/i);
     if ((request.method === "GET" || request.method === "HEAD") && comparisonPageMatch) {
@@ -728,7 +617,7 @@ export default {
           id: `${rootOrigin}/`,
           name: "Store254 — Kenya Online Stores & Marketplace",
           short_name: "Store254",
-          description: "Browse independent Kenyan stores, products, and services across all 47 counties, or launch your own storefront.",
+          description: "Compare Kenyan seller offers, then contact the seller directly.",
           start_url: `${rootOrigin}/`,
           scope: `${rootOrigin}/`,
           display: "standalone",
@@ -795,64 +684,6 @@ export default {
       );
     }
 
-    // About Page (/about) on platform root domain (kept off top header nav; indexed via sitemap & subtle footer link)
-    if (
-      (request.method === "GET" || request.method === "HEAD") &&
-      !isTenantContext &&
-      (url.pathname === "/about" || url.pathname === "/about/")
-    ) {
-      const aboutPage = buildPlatformAboutHtml(hostInfo.isPreviewHost);
-      return withSecurityHeaders(
-        new Response(request.method === "HEAD" ? null : aboutPage.html, {
-          status: aboutPage.status,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "X-Robots-Tag": aboutPage.robots,
-            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-          },
-        }),
-        { isLocalHost: hostInfo.isLocalHost }
-      );
-    }
-
-    // Marketplace Directory Hub Pages (/directory and /directory/:category) on root domain
-    if (
-      (request.method === "GET" || request.method === "HEAD") &&
-      !isTenantContext &&
-      (url.pathname === "/directory" || url.pathname.startsWith("/directory/"))
-    ) {
-      const dirMatch = url.pathname.match(/^\/directory(?:\/([^/]+))?\/?$/);
-      if (dirMatch) {
-        const categorySlug = dirMatch[1] ? decodeURIComponent(dirMatch[1]) : "";
-        const page = Number(url.searchParams.get("page") || "1");
-        const { data: stores } = await fetchCachedSeoJson<PlatformStoreSeo[]>(
-          env.API,
-          "/api/platform/seo-stores",
-          "platform-stores",
-          { "X-Forwarded-Host": url.host },
-          clientIp,
-          ctx,
-          120
-        );
-        const dirPage = buildPlatformDirectoryHtml(stores || [], {
-          categorySlug,
-          page,
-          isPreview: hostInfo.isPreviewHost,
-        });
-        return withSecurityHeaders(
-          new Response(request.method === "HEAD" ? null : dirPage.html, {
-            status: dirPage.status,
-            headers: {
-              "Content-Type": "text/html; charset=utf-8",
-              "X-Robots-Tag": dirPage.robots,
-              "Cache-Control": "public, max-age=120, stale-while-revalidate=600",
-            },
-          }),
-          { isLocalHost: hostInfo.isLocalHost }
-        );
-      }
-    }
-
     // Admin routes get explicit noindex headers
     if (route.kind === "admin") {
       let adminRequest = request;
@@ -902,458 +733,23 @@ export default {
       });
     }
 
-    const isPlatformStoresPage = !isTenantContext && (url.pathname === "/stores" || url.pathname === "/stores/");
-
-    // Serve base index.html for home, /stores, or storefront SPA deep paths (/category/:slug, /item/:slug)
-    const shouldServeStorefrontShell =
-      route.kind === "home" ||
-      isPlatformStoresPage ||
-      (isTenantContext && (route.kind === "category" || route.kind === "item"));
-
-    const assetRequest =
-      shouldServeStorefrontShell && (route.kind !== "home" || isPlatformStoresPage)
-        ? new Request(new URL("/", url.origin), { method: request.method, headers: request.headers })
-        : request;
-
-    const assetResponse = await env.ASSETS.fetch(assetRequest);
-    const contentType = assetResponse.headers.get("content-type") || "";
-
-    if (
-      request.method !== "GET" ||
-      !shouldServeStorefrontShell ||
-      !contentType.includes("text/html") ||
-      typeof HTMLRewriter === "undefined"
-    ) {
-      let outResponse = assetResponse;
-      const isCacheableStatic =
-        (request.method === "GET" || request.method === "HEAD") &&
-        assetResponse.ok &&
-        (url.pathname.startsWith("/assets/") ||
-          ((url.pathname.startsWith("/styles/") || url.pathname.startsWith("/scripts/")) && url.searchParams.has("v")));
-      if (isCacheableStatic) {
-        const headers = new Headers(assetResponse.headers);
-        headers.set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
-        outResponse = new Response(request.method === "HEAD" ? null : assetResponse.body, {
-          status: assetResponse.status,
-          statusText: assetResponse.statusText,
-          headers,
-        });
-      }
-      const wrapped = hostInfo.isPreviewHost ? withRobotsHeader(outResponse, "noindex, nofollow") : outResponse;
-      return withSecurityHeaders(wrapped, { isLocalHost: hostInfo.isLocalHost });
+    // Direct URLs to obsolete public shop templates are retired, including extensionless asset redirects.
+    if (/^\/templates\/[^/]+(?:\/(?:index|storefront)(?:\.html)?)?\/?$/i.test(url.pathname)) {
+      return withSecurityHeaders(new Response("Legacy storefront retired.", {status:410,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex"}}),{isLocalHost:hostInfo.isLocalHost});
     }
 
-    // 1. Platform Marketplace Home & Stores Directory SSR & SEO (store254.co.ke, store254.co.ke/stores)
-    if (!isTenantContext && (route.kind === "home" || isPlatformStoresPage)) {
-      let stores: PlatformStoreSeo[] = [];
-      try {
-        const res = await fetchCachedSeoJson<PlatformStoreSeo[]>(
-          env.API,
-          "/api/platform/seo-stores",
-          "platform-stores",
-          { "X-Forwarded-Host": url.host },
-          clientIp,
-          ctx,
-          120
-        );
-        if (Array.isArray(res.data)) {
-          stores = res.data;
-        }
-      } catch {
-        stores = [];
-      }
-
-      const seo = buildPlatformSeoData(stores, hostInfo.isPreviewHost, {
-        view: isPlatformStoresPage ? "stores" : "home",
-      });
-      let rewriter = new HTMLRewriter()
-        .on("title", {
-          element(el) {
-            el.setInnerContent(seo.title);
-          },
-        })
-        .on('meta[name="description"]', {
-          element(el) {
-            el.setAttribute("content", seo.description);
-          },
-        })
-        .on('link[rel="search"]', {
-          element(el) {
-            el.setAttribute("title", "Store254");
-            el.setAttribute("href", `https://${PRIMARY_DOMAIN}/opensearch.xml`);
-          },
-        })
-        .on("head", {
-          element(el) {
-            el.append(seo.headTagsHtml, { html: true });
-          },
-        })
-        .on("#banner-store-name", {
-          element(el) {
-            el.tagName = "p";
-          },
-        })
-        .on("#platform-stores-grid", {
-          element(el) {
-            if (seo.ssrStoresHtml) {
-              el.setInnerContent(seo.ssrStoresHtml, { html: true });
-            }
-          },
-        });
-
-      if (isPlatformStoresPage) {
-        rewriter = rewriter
-          .on("html", {
-            element(el) {
-              el.setAttribute("data-platform-view", "stores");
-            },
-          })
-          .on(".coverage-mini-hero-title", {
-            element(el) {
-              el.tagName = "h2";
-            },
-          })
-          .on("#platform-seo-hubs", {
-            element(el) {
-              el.remove();
-            },
-          });
-      } else {
-        rewriter = rewriter
-          .on("#platform-stores-title", {
-            element(el) {
-              el.tagName = "h2";
-            },
-          })
-          .on("#platform-seo-hubs", {
-            element(el) {
-              if (seo.ssrHomeHubsHtml) {
-                removeHiddenClass(el);
-                el.setInnerContent(seo.ssrHomeHubsHtml, { html: true });
-              }
-            },
-          });
-      }
-
-      const transformed = rewriter.transform(assetResponse);
-      return withSecurityHeaders(
-        withRobotsHeader(transformed, hostInfo.isPreviewHost ? "noindex, nofollow" : seo.robots),
-        { isLocalHost: hostInfo.isLocalHost }
-      );
+    // Only static public assets remain outside the explicit product-first routes above.
+    const assetResponse = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetResponse.headers);
+    if (assetResponse.ok && (url.pathname.startsWith("/assets/") || ((url.pathname.startsWith("/styles/") || url.pathname.startsWith("/scripts/")) && url.searchParams.has("v")))) {
+      headers.set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
     }
-
-    // 2. Tenant Storefront / Category / Item Edge SSR & SEO (*.store254.co.ke or custom domain)
-    try {
-      const tenantHeaders = buildTenantHeaders(url.host, explicitStoreSlug);
-      const cacheScope = explicitStoreSlug || hostInfo.hostname;
-
-      const { status, data: storefrontPayload } = await fetchCachedSeoJson<SeoStorefrontPayload>(
-        env.API,
-        "/api/seo/storefront",
-        cacheScope,
-        tenantHeaders,
-        clientIp,
-        ctx,
-        hostInfo.isLocalHost ? 0 : 60
-      );
-
-      if (!storefrontPayload?.tenant) {
-        if (status !== 404 && status !== 200) {
-          // If the backend threw 500, 502, 503, or 429, do NOT tell Googlebot the store doesn't exist (404)!
-          // Return a 503 Service Unavailable with Retry-After so Google retries without deindexing the store.
-          return withSecurityHeaders(
-            new Response("Storefront temporarily unavailable. Please try again shortly.", {
-              status: 503,
-              headers: {
-                "Content-Type": "text/plain; charset=utf-8",
-                "Retry-After": "30",
-              },
-            }),
-            { isLocalHost: hostInfo.isLocalHost }
-          );
-        }
-        const transformed = new HTMLRewriter()
-          .on('#platform-hero, .platform-nav-links, #platform-mobile-menu, #footer-platform-links, link[rel="manifest"]', {
-            element(el) {
-              el.remove();
-            },
-          })
-          .on("head", {
-            element(el) {
-              el.append('<meta name="robots" content="noindex, nofollow">', { html: true });
-            },
-          })
-          .transform(assetResponse);
-        return withSecurityHeaders(withRobotsHeader(transformed, "noindex, nofollow", 404), {
-          isLocalHost: hostInfo.isLocalHost,
-        });
-      }
-
-      let itemDetail: SeoItemDetailPayload | null = null;
-      if (route.kind === "item") {
-        const detailRes = await fetchCachedSeoJson<SeoItemDetailPayload>(
-          env.API,
-          `/api/seo/item/${encodeURIComponent(route.slug)}`,
-          `${cacheScope}:item:${route.slug}`,
-          tenantHeaders,
-          clientIp,
-          ctx,
-          60
-        );
-        itemDetail = detailRes.data;
-      }
-
-      const canonicalOrigin = resolveTenantCanonicalOrigin(url, storefrontPayload.tenant);
-      const seo = buildStorefrontSeoData({
-        origin: canonicalOrigin,
-        route,
-        payload: storefrontPayload,
-        itemDetail,
-        isPreview: hostInfo.isPreviewHost,
-      });
-
-      const tenantSettings = parseTenantSettings(storefrontPayload.tenant.settings);
-      const ssrLogoUrl = toAbsoluteUrl(tenantSettings.logoUrl, canonicalOrigin);
-      const ssrBannerUrl = toAbsoluteUrl(
-        tenantSettings.bannerUrl || tenantSettings.heroBannerUrl || tenantSettings.logoUrl,
-        canonicalOrigin
-      );
-      const ssrShareIconUrl = ssrLogoUrl || ssrBannerUrl;
-
-      const directoryHub = getDirectoryHubForBusinessType(storefrontPayload.tenant.businessType);
-      const isRentalsTemplate =
-        storefrontPayload.tenant.businessType === "RENTALS" ||
-        tenantSettings.templateId === "rentals";
-      const isRealEstateTemplate =
-        !isRentalsTemplate &&
-        (storefrontPayload.tenant.businessType === "REAL_ESTATE" ||
-          tenantSettings.templateId === "real-estate");
-      const usesDedicatedPropertyTemplate = isRentalsTemplate || isRealEstateTemplate;
-
-      if (usesDedicatedPropertyTemplate) {
-        const templateShellPath = isRentalsTemplate
-          ? "/templates/rentals/storefront.html"
-          : "/templates/real-estate/storefront.html";
-        const templateAsset = await env.ASSETS.fetch(
-          new Request(new URL(templateShellPath, url.origin), {
-            method: "GET",
-            headers: request.headers,
-          })
-        );
-        const ssrInlineJson = JSON.stringify({
-          tenant: storefrontPayload.tenant,
-          categories: storefrontPayload.categories || [],
-          items: storefrontPayload.items || [],
-        })
-          .replace(/</g, "\\u003c")
-          .replace(/>/g, "\\u003e")
-          .replace(/&/g, "\\u0026");
-
-        const dedicatedRewriter = new HTMLRewriter()
-          .on('link[rel="icon"], link[rel="apple-touch-icon"]', {
-            element(el) {
-              if (ssrShareIconUrl) {
-                el.setAttribute("href", ssrShareIconUrl);
-                el.removeAttribute("type");
-                el.removeAttribute("sizes");
-              }
-            },
-          })
-          .on("title", {
-            element(el) {
-              el.setInnerContent(seo.title);
-            },
-          })
-          .on('meta[name="description"]', {
-            element(el) {
-              el.setAttribute("content", seo.description);
-            },
-          })
-          .on('link[rel="search"]', {
-            element(el) {
-              el.setAttribute("title", `Search ${storefrontPayload.tenant.name}`);
-              el.setAttribute("href", `${canonicalOrigin}/opensearch.xml`);
-            },
-          })
-          .on("head", {
-            element(el) {
-              el.append(seo.headTagsHtml, { html: true });
-              el.append(`<script>window.__STORE254_SSR__=${ssrInlineJson};</script>`, { html: true });
-            },
-          });
-
-        const transformedTemplate = dedicatedRewriter.transform(templateAsset);
-        const templateRobots =
-          hostInfo.isPreviewHost || seo.status >= 400 ? "noindex, nofollow" : seo.robots;
-        return withSecurityHeaders(
-          withRobotsHeader(transformedTemplate, templateRobots, seo.status),
-          { isLocalHost: hostInfo.isLocalHost }
-        );
-      }
-
-      let rewriter = new HTMLRewriter()
-        .on('#platform-hero, .platform-nav-links, #platform-mobile-menu, #footer-platform-links, link[rel="manifest"]', {
-          element(el) {
-            el.remove();
-          },
-        })
-        .on('link[rel="icon"], link[rel="apple-touch-icon"]', {
-          element(el) {
-            if (ssrShareIconUrl) {
-              el.setAttribute("href", ssrShareIconUrl);
-              el.removeAttribute("type");
-              el.removeAttribute("sizes");
-            }
-          },
-        })
-        .on("#header-platform-logo", {
-          element(el) {
-            if (ssrLogoUrl) {
-              el.setAttribute("src", ssrLogoUrl);
-              el.setAttribute("alt", storefrontPayload.tenant.name);
-            }
-          },
-        })
-        .on("#footer-powered-by", {
-          element(el) {
-            removeHiddenClass(el);
-          },
-        })
-        .on("#footer-directory-link", {
-          element(el) {
-            removeHiddenClass(el);
-            el.setAttribute("href", directoryHub.href);
-            el.setInnerContent(directoryHub.label);
-          },
-        })
-        .on("title", {
-          element(el) {
-            el.setInnerContent(seo.title);
-          },
-        })
-        .on('meta[name="description"]', {
-          element(el) {
-            el.setAttribute("content", seo.description);
-          },
-        })
-        .on('link[rel="search"]', {
-          element(el) {
-            el.setAttribute("title", `Search ${storefrontPayload.tenant.name}`);
-            el.setAttribute("href", `${canonicalOrigin}/opensearch.xml`);
-          },
-        })
-        .on("head", {
-          element(el) {
-            el.append(seo.headTagsHtml, { html: true });
-          },
-        });
-
-      if (!usesDedicatedPropertyTemplate) {
-        rewriter = rewriter
-        .on("#store-info-banner", {
-          element(el) {
-            removeHiddenClass(el);
-            const safeCssUrl = sanitizeCssUrl(ssrBannerUrl);
-            if (safeCssUrl) {
-              const cls = el.getAttribute("class") || "store-banner";
-              if (!cls.split(/\s+/).includes("has-banner-image")) {
-                el.setAttribute("class", `${cls} has-banner-image`.trim());
-              }
-              el.setAttribute("style", `--store-banner-image: url("${safeCssUrl}");`);
-            }
-          },
-        })
-        .on("#banner-store-avatar", {
-          element(el) {
-            if (ssrLogoUrl) {
-              const cls = el.getAttribute("class") || "store-hero-avatar";
-              if (!cls.split(/\s+/).includes("has-logo")) {
-                el.setAttribute("class", `${cls} has-logo`.trim());
-              }
-              el.setInnerContent(
-                `<img src="${escapeHtml(ssrLogoUrl)}" alt="${escapeHtml(storefrontPayload.tenant.name)}" class="store-hero-avatar-img" loading="eager" decoding="async">`,
-                { html: true }
-              );
-            } else {
-              const initial = (String(storefrontPayload.tenant.name || storefrontPayload.tenant.subdomain || "S").trim().slice(0, 1) || "S").toUpperCase();
-              el.setInnerContent(escapeHtml(initial));
-            }
-          },
-        })
-        .on("#storefront-view", {
-          element(el) {
-            removeHiddenClass(el);
-            if (seo.ssrItemDetailHtml) {
-              el.prepend(seo.ssrItemDetailHtml, { html: true });
-            }
-          },
-        })
-        .on("#banner-store-subdomain", {
-          element(el) {
-            el.setInnerContent(seo.ssrStoreAddress);
-          },
-        })
-        .on("#banner-store-name", {
-          element(el) {
-            if (seo.downgradeBannerHeading) {
-              el.tagName = "p";
-            }
-            el.setInnerContent(seo.ssrStoreName);
-          },
-        })
-        .on("#banner-store-tagline", {
-          element(el) {
-            if (seo.ssrStoreTagline) {
-              removeHiddenClass(el);
-              el.setInnerContent(seo.ssrStoreTagline);
-            }
-          },
-        })
-        .on("#banner-store-desc", {
-          element(el) {
-            el.setInnerContent(seo.ssrStoreDesc);
-          },
-        })
-        .on("#category-pills", {
-          element(el) {
-            if (seo.ssrCategoryHtml) {
-              el.setInnerContent(seo.ssrCategoryHtml, { html: true });
-            }
-          },
-        })
-        .on("#items-grid", {
-          element(el) {
-            if (seo.ssrItemsHtml) {
-              el.setInnerContent(seo.ssrItemsHtml, { html: true });
-            } else {
-              el.setInnerContent(
-                `<p class="col-span-full text-sm text-slate-500 py-8 text-center">Browse ${escapeHtml(storefrontPayload.tenant.name)} on Store254.</p>`,
-                { html: true }
-              );
-            }
-          },
-        });
-      }
-
-      const transformed = rewriter.transform(assetResponse);
-      const needsNoIndex = hostInfo.isPreviewHost || seo.status >= 400 || seo.robots.startsWith("noindex");
-      if (needsNoIndex) {
-        const robotsHeader = hostInfo.isPreviewHost || seo.status >= 400 ? "noindex, nofollow" : seo.robots;
-        return withSecurityHeaders(withRobotsHeader(transformed, robotsHeader, seo.status), {
-          isLocalHost: hostInfo.isLocalHost,
-        });
-      }
-      if (seo.status !== 200) {
-        return withSecurityHeaders(withRobotsHeader(transformed, seo.robots, seo.status), {
-          isLocalHost: hostInfo.isLocalHost,
-        });
-      }
-      return withSecurityHeaders(withRobotsHeader(transformed, seo.robots), {
-        isLocalHost: hostInfo.isLocalHost,
-      });
-    } catch {
-      const fallback = hostInfo.isPreviewHost ? withRobotsHeader(assetResponse, "noindex, nofollow") : assetResponse;
-      return withSecurityHeaders(fallback, { isLocalHost: hostInfo.isLocalHost });
+    const isHtml = (headers.get("content-type") || "").includes("text/html");
+    // Preserve authenticated/admin assets, legal documents and the offline page, but never expose old store templates as public shopping entry points.
+    if (isHtml && /^\/templates\/[^/]+\/(?:index|storefront)\.html$/i.test(url.pathname)) {
+      return withSecurityHeaders(new Response("Legacy storefront retired.", {status:410,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex"}}),{isLocalHost:hostInfo.isLocalHost});
     }
+    const out = new Response(request.method === "HEAD" ? null : assetResponse.body,{status:assetResponse.status,statusText:assetResponse.statusText,headers});
+    return withSecurityHeaders(hostInfo.isPreviewHost ? withRobotsHeader(out,"noindex, nofollow") : out,{isLocalHost:hostInfo.isLocalHost});
   },
 };

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import app from "../src/index";
+import { legacyPlatformHandlerFixture } from "./legacy-route-fixtures";
 import { createDb } from "../src/db";
 import { tenants } from "../src/db/schema/tenants";
 import { users } from "../src/db/schema/users";
@@ -230,7 +231,7 @@ describe("Real Estate Business Template & Backend Tuner", () => {
       3600
     );
 
-    const regRes = await app.request(
+    const regRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",

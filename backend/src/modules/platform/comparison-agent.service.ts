@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { and, asc, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, like, or, sql } from "drizzle-orm";
 import { createDb } from "../../db";
 import { comparisonOffers, comparisonProducts, comparisonSubmissions } from "../../db/schema/price-comparisons";
 import { generateUUID } from "../../security/crypto";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
+import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate, validateComparisonIdentity } from "./comparison-identity";
 import { getStaticCounties } from "./kenya-static-data";
 import { activeImageSources, draftImageSchema, storedImageUrls } from "./comparison-agent-media";
 
@@ -37,9 +38,10 @@ const agentOfferSchema = z.object({
 
 export const agentDraftSchema = z.object({
   title: z.string().trim().min(2).max(160),
+  ...comparisonIdentityShape,
   description: z.string().trim().min(1).max(3000),
   offers: z.array(agentOfferSchema).min(1).max(30),
-}).strict();
+}).strict().superRefine(validateComparisonIdentity);
 
 export const agentTools = [
   { name: "search_products", description: "Find existing comparison products before creating a draft.",
@@ -100,8 +102,9 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
     case "search_products": {
       const { query, limit } = agentTools[0].schema.parse(raw);
       const rows = await db.select({ id: comparisonProducts.id, title: comparisonProducts.title,
-        status: comparisonProducts.status, slug: comparisonProducts.slug }).from(comparisonProducts)
-        .where(like(comparisonProducts.title, "%" + query + "%"))
+        status: comparisonProducts.status, slug: comparisonProducts.slug, brand: comparisonProducts.brand,
+        model: comparisonProducts.model, variant: comparisonProducts.variant }).from(comparisonProducts)
+        .where(or(like(comparisonProducts.title, "%" + query + "%"), like(comparisonProducts.model, "%" + query + "%")))
         .orderBy(desc(comparisonProducts.updatedAt)).limit(limit);
       return { products: rows };
     }
@@ -111,7 +114,7 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
       if (!product) throw new Error("Product not found.");
       const offers = await db.select().from(comparisonOffers).where(eq(comparisonOffers.productId, productId))
         .orderBy(asc(comparisonOffers.sortOrder));
-      const { imageUrl, imageUrls, agentImageSources, ...details } = product;
+      const { imageUrl, imageUrls, agentImageSources, canonicalKey: _canonical, ...details } = product;
       const images = storedImageUrls(imageUrls, imageUrl);
       return { product: { ...details, imageCount: images.length,
         ...(canPublish ? { imageUrls: images, imageSources: activeImageSources(agentImageSources, images) } : {}), offers } };
@@ -120,21 +123,23 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
       const { products } = agentTools[2].schema.parse(raw);
       const results = [];
       for (const product of products) {
+        const identity = comparisonIdentityValues(product);
         try {
-        const [existing] = await db.select({ id: comparisonProducts.id, title: comparisonProducts.title, status: comparisonProducts.status })
-          .from(comparisonProducts).where(sql`lower(${comparisonProducts.title}) = ${product.title.toLowerCase()}`).limit(1);
+        const existing = await findComparisonDuplicate(db, product.title, identity.canonicalKey);
         if (existing) { results.push({ title: product.title, outcome: "EXISTS", product: existing }); continue; }
         const id = generateUUID();
         const slug = product.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) + "-" + id.slice(0, 8);
         const now = new Date();
         await db.batch([
-          db.insert(comparisonProducts).values({ id, title: product.title, description: product.description, slug,
+          db.insert(comparisonProducts).values({ id, title: product.title, description: product.description, slug, ...identity,
             status: "DRAFT", isFeatured: false, createdAt: now, updatedAt: now }),
           ...product.offers.map((offer, index) => db.insert(comparisonOffers).values(offerValues(id, offer, index))),
         ]);
         results.push({ title: product.title, outcome: "DRAFT_CREATED", productId: id });
         } catch {
-          results.push({ title: product.title, outcome: "FAILED", message: "Could not save this draft. Search for it before retrying." });
+          const raced = await findComparisonDuplicate(db, product.title, identity.canonicalKey).catch(() => undefined);
+          if (raced) results.push({ title: product.title, outcome: "EXISTS", product: raced });
+          else results.push({ title: product.title, outcome: "FAILED", message: "Could not save this draft. Search for it before retrying." });
         }
       }
       return { results };

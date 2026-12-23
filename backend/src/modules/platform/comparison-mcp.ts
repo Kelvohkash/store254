@@ -20,7 +20,11 @@ const offer = object({
   delivery: { type: "string", enum: ["YES", "NO", "UNSPECIFIED"] },
   condition: { type: "string", enum: ["NEW", "REFURBISHED", "USED", "UNSPECIFIED"] },
 }, ["sellerName", "price", "offerType", "coverage", "productUrl"]);
-const draft = object({ title: string(160, 2), description: string(3000), offers: array(offer, 30) },
+const draft = object({ title: string(160, 2), description: string(3000), offers: array(offer, 30),
+  brand: { ...string(80), description: "Verified manufacturer brand; provide with exact model." },
+  model: { ...string(100), description: "Verified full manufacturer model code, including its suffix; not a family name." },
+  variant: { ...string(120), description: "Verified distinguishing configuration such as storage, size, region, or revision. Do not guess." },
+},
   ["title", "description", "offers"]);
 const schemas: Record<string, unknown> = {
   search_products: object({ query: string(160), limit: { type: "integer", minimum: 1, maximum: 50 } }, ["query"]),
@@ -52,7 +56,7 @@ const requestSchema = z.object({
   jsonrpc: z.literal("2.0"), id: z.union([z.string(), z.number()]).optional(),
   method: z.string(), params: z.record(z.unknown()).optional(),
 });
-const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Record an original price and verification date only if that exact seller page displays a higher original price alongside the current sale price; never infer it from benchmarks or another seller. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. Submit new products as drafts with create_product_drafts. Append verified missing offers to existing drafts with add_draft_seller_offers. For existing published products, use submit_seller_prices only with an approved contact email. Ask before submitting if the user has not requested submission. No images or publishing as part of this research workflow.`;
+const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Record an original price and verification date only if that exact seller page displays a higher original price alongside the current sale price; never infer it from benchmarks or another seller. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. When verified, provide brand, full manufacturer model code, and exact variant; do not infer them from a retailer's generic title. If an existing product matches, add to that product rather than creating a new draft. Submit new products as drafts with create_product_drafts. Append verified missing offers to existing drafts with add_draft_seller_offers. For existing published products, use submit_seller_prices only with an approved contact email. Ask before submitting if the user has not requested submission. No images or publishing as part of this research workflow.`;
 
 function rpcError(id: string | number | undefined, code: number, message: string) {
   return { jsonrpc: "2.0", ...(id === undefined ? {} : { id }), error: { code, message } };

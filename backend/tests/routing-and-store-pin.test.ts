@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import app from "../src/index";
+import { legacyPlatformHandlerFixture } from "./legacy-route-fixtures";
 import { hashPassword } from "../src/security/crypto";
 import { createAccessToken, createCustomerSsoToken } from "../src/security/jwt";
 import { CUSTOMER_SESSION_COOKIE } from "../src/security/session-cookie";
@@ -512,7 +513,7 @@ describe("Store254 Road Routing, Exact Store Pinning & Subdomain Rides", () => {
       3600
     );
 
-    const regRes = await app.request(
+    const regRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",
@@ -561,7 +562,7 @@ describe("Store254 Road Routing, Exact Store Pinning & Subdomain Rides", () => {
       .get(row.id) as { phone: string | null } | undefined;
     expect(ownerRow?.phone).toBe("+254 712 345 678");
 
-    const missingPhoneRes = await app.request(
+    const missingPhoneRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",

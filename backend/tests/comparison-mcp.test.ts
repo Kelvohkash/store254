@@ -59,7 +59,7 @@ describe("Store254 comparison MCP", () => {
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
       "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
-      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql"]) {
+      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql", "0026_comparison_product_identity.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });
@@ -177,7 +177,7 @@ describe("Store254 remote MCP connection", () => {
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
       "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
-      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql"]) {
+      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql", "0026_comparison_product_identity.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });

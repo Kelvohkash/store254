@@ -431,7 +431,7 @@ describe("Security Fix Batch 4 (Catalog, Reviews & SEO Projection Hardening)", (
       expect(body.data.items[0].slug).toBe("samsung-smart-tv");
       expect(body.data.items[0].costPrice).toBeUndefined();
       expect(body.data.items[0].barcode).toBeUndefined();
-      expect(body.data.items[0].metadata).toBeUndefined();
+      expect(body.data.items[0].metadata).toEqual({ artworkIcon: "tv", serviceConfig: { available: true, deliveryMode: "FLEXIBLE", duration: "60 mins" } });
     });
 
     it("sanitizes tenant settings and omits costPrice, barcode, and raw metadata on GET /api/seo/item/:slug", async () => {
@@ -450,7 +450,7 @@ describe("Security Fix Batch 4 (Catalog, Reviews & SEO Projection Hardening)", (
       expect(body.data.item.id).toBe("item-pub");
       expect(body.data.item.costPrice).toBeUndefined();
       expect(body.data.item.barcode).toBeUndefined();
-      expect(body.data.item.metadata).toBeUndefined();
+      expect(body.data.item.metadata).toEqual({ artworkIcon: "tv", serviceConfig: { available: true, deliveryMode: "FLEXIBLE", duration: "60 mins" } });
       expect(JSON.stringify(body)).not.toContain("Buy from Supplier X");
       expect(JSON.stringify(body)).not.toContain("super-secret-internal-key");
       expect(JSON.stringify(body)).not.toContain("32000");

@@ -1,39 +1,12 @@
-const CACHE_VERSION = "store254-pwa-v50";
+const CACHE_VERSION = "store254-price-marketplace-v1";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   "/",
-  "/stores",
   "/offline.html",
-  "/manifest.webmanifest",
-  "/styles/tailwind.generated.css",
-  "/styles/tailwind.generated.css?v=20261116",
-  "/styles/base.css",
-  "/styles/base.css?v=20261116",
-  "/styles/base/tokens-reset.css",
-  "/styles/base/header-nav.css",
-  "/styles/base/hero-banner.css",
-  "/styles/base/cards-catalog.css",
-  "/styles/base/drawers-modals.css",
-  "/styles/base/live-map.css",
-  "/styles/storefront-components.css",
-  "/styles/storefront-components.css?v=20261116g",
-  "/styles/components/tokens-variants.css",
-  "/styles/components/archetypes-hero.css",
-  "/styles/components/cards-interactions.css?v=20261116g",
-  "/styles/storefront-default.css",
-  "/styles/storefront-default.css?v=20261116",
-  "/styles/storefront-quality.css",
-  "/styles/storefront-quality.css?v=20261116",
-  "/styles/platform-home.css",
-  "/styles/platform-home.css?v=20261219",
-  "/styles/ui-polish.css",
-  "/styles/ui-polish.css?v=20261116",
+  "/styles/price-marketplace.css?v=20261223-v1",
+  "/scripts/price-marketplace.js?v=20261223-v1",
   "/assets/store254Logo.webp",
-  "/assets/store254Icon.webp",
-  "/assets/pwa-icon-192.png",
-  "/assets/pwa-icon-512.png",
-  "/assets/apple-touch-icon.png",
-  "/scripts/shared/item-artwork-classifier.js?v=20261116g"
+  "/assets/store254Icon.webp"
 ];
 
 self.addEventListener("install", (event) => {

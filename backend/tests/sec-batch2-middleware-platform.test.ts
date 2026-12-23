@@ -817,7 +817,7 @@ describe("Security Fix Batch 2 (Edge Middleware, Admin Auth, Tenant Isolation, M
     expect(boundRow.customDomain).toBe("alicebabycare.com");
   });
 
-  it("SEC-18: rejects Sec-Fetch-Site same-site/none CSRF, missing Origin on platform mutations, and subdomain origins on platform checkout/logout", async () => {
+  it("SEC-18: rejects Sec-Fetch-Site same-site/none CSRF, missing Origin on platform mutations, and retired platform checkout", async () => {
     const db = createDb(d1);
     const pwHash = await hashPassword("OwnerPass123!");
     await db.insert(users).values({
@@ -905,7 +905,7 @@ describe("Security Fix Batch 2 (Edge Middleware, Admin Auth, Tenant Isolation, M
     );
     expect(adminSameOrigin.status).toBe(200);
 
-    // 3. Platform /logout & /marketplace/checkout fail closed without Origin/Referer/same-origin and reject tenant subdomains
+    // 3. Platform logout fails closed without a trusted origin; retired checkout never performs a write
     const noOriginLogout = await app.request(
       "https://store254.co.ke/api/platform/logout",
       {
@@ -942,7 +942,8 @@ describe("Security Fix Batch 2 (Edge Middleware, Admin Auth, Tenant Isolation, M
       },
       env as any
     );
-    expect(subdomainCheckout.status).toBe(403);
+    expect(subdomainCheckout.status).toBe(410);
+    expect(((await subdomainCheckout.json()) as any).error.code).toBe("LEGACY_MARKETPLACE_RETIRED");
 
     const wwwLogout = await app.request(
       "https://www.store254.co.ke/api/platform/logout",

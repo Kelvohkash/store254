@@ -10,17 +10,22 @@ import { generateUUID } from "../../security/crypto";
 import { getStaticCountyById } from "./kenya-static-data";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { AppError } from "../../security/error-handler";
+import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 
 export const comparisonsRouter = new Hono<AppEnv>();
+comparisonsRouter.route("/product-requests", comparisonProductRequestsRouter);
 
 async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: string[]) {
-  const rows = await db.select({ offer: comparisonOffers, constituencyName: kenyaConstituencies.name })
+  // D1 caps bound parameters at 100. Both paged and legacy reads stay below it.
+  const chunks: string[][] = [];
+  for (let offset = 0; offset < productIds.length; offset += 50) chunks.push(productIds.slice(offset, offset + 50));
+  const result = await Promise.all(chunks.map(ids => db.select({ offer: comparisonOffers, constituencyName: kenyaConstituencies.name })
     .from(comparisonOffers)
     .leftJoin(kenyaLocations, eq(comparisonOffers.locationId, kenyaLocations.id))
     .leftJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
-    .where(inArray(comparisonOffers.productId, productIds))
-    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
-  return rows.map(({ offer, constituencyName }) => ({ ...offer, constituencyName }));
+    .where(inArray(comparisonOffers.productId, ids))
+    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price))));
+  return result.flat().map(({ offer, constituencyName }) => ({ ...offer, constituencyName }));
 }
 
 async function readProduct(c: Context<AppEnv>, slug: string) {
@@ -30,7 +35,7 @@ async function readProduct(c: Context<AppEnv>, slug: string) {
     .where(and(eq(comparisonProducts.status, "PUBLISHED"), eq(comparisonProducts.slug, slug))).limit(1);
   if (!product) return null;
   const offers = await readLocatedOffers(db, [product.id]);
-  const { agentImageSources: _provenance, ...publicProduct } = product;
+  const { agentImageSources: _provenance, canonicalKey: _canonical, ...publicProduct } = product;
   return { ...publicProduct, offers };
 }
 
@@ -50,12 +55,29 @@ comparisonsRouter.get("/sitemap", async (c) => {
 comparisonsRouter.get("/", async (c) => {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
   const db = createDb(c.env.DB);
-  const products = await db.select().from(comparisonProducts)
+  const rawPage = c.req.query("page");
+  const rawLimit = c.req.query("limit");
+  const paged = rawPage !== undefined || rawLimit !== undefined;
+  const parsePositiveInt = (value: string | undefined, fallback: number, max: number) => {
+    if (value === undefined) return fallback;
+    if (!/^[1-9]\d*$/.test(value)) return null;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed <= max ? parsed : null;
+  };
+  const page = parsePositiveInt(rawPage, 1, 100_000);
+  const limit = parsePositiveInt(rawLimit, paged ? 50 : 100, 50);
+  if (page === null || limit === null) return c.json({
+    success: false, error: { message: "Use a positive page number and a limit of 1 to 50." },
+  }, 400);
+  const rows = await db.select().from(comparisonProducts)
     .where(eq(comparisonProducts.status, "PUBLISHED"))
-    .orderBy(desc(comparisonProducts.isFeatured), desc(comparisonProducts.updatedAt)).limit(100);
+    .orderBy(desc(comparisonProducts.isFeatured), desc(comparisonProducts.updatedAt), asc(comparisonProducts.id))
+    .limit(limit + (paged ? 1 : 0)).offset((page - 1) * limit);
+  const products = rows.slice(0, limit);
+  const pagination = paged ? { page, limit, hasMore: rows.length > limit } : undefined;
   const categories = await db.select().from(comparisonCategories)
     .orderBy(asc(comparisonCategories.sortOrder), asc(comparisonCategories.name));
-  if (!products.length) return c.json({ success: true, data: [], categories });
+  if (!products.length) return c.json({ success: true, data: [], categories, ...(pagination ? { pagination } : {}) });
   const offers = await readLocatedOffers(db, products.map((row) => row.id));
   const offersByProduct = new Map<string, typeof offers>();
   for (const offer of offers) {
@@ -65,10 +87,11 @@ comparisonsRouter.get("/", async (c) => {
   }
   return c.json({
     success: true,
-    data: products.map(({ agentImageSources: _provenance, ...product }) => ({
+    data: products.map(({ agentImageSources: _provenance, canonicalKey: _canonical, ...product }) => ({
       ...product, offers: offersByProduct.get(product.id) || [],
     })),
     categories,
+    ...(pagination ? { pagination } : {}),
   });
 });
 

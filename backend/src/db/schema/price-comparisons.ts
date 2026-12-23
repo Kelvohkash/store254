@@ -15,6 +15,10 @@ export const comparisonProducts = sqliteTable(
   {
     id: text("id").primaryKey(),
     title: text("title").notNull(),
+    brand: text("brand"),
+    model: text("model"),
+    variant: text("variant"),
+    canonicalKey: text("canonical_key"),
     description: text("description").notNull().default(""),
     slug: text("slug"),
     categoryId: text("category_id"),
@@ -80,3 +84,28 @@ export const comparisonSubmissions = sqliteTable("comparison_submissions", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   reviewedAt: integer("reviewed_at", { mode: "timestamp" }),
 }, (table) => ({ statusIdx: index("comparison_submissions_status_idx").on(table.status, table.createdAt) }));
+
+export const comparisonProductRequests = sqliteTable("comparison_product_requests", {
+  id: text("id").primaryKey(),
+  dedupeKey: text("dedupe_key").notNull(),
+  title: text("title").notNull(),
+  brand: text("brand").notNull(),
+  model: text("model").notNull(),
+  variant: text("variant"),
+  category: text("category").notNull(),
+  sellerName: text("seller_name").notNull(),
+  price: integer("price").notNull(),
+  condition: text("condition", { enum: ["NEW", "REFURBISHED", "USED", "UNSPECIFIED"] }).notNull().default("UNSPECIFIED"),
+  delivery: text("delivery", { enum: ["YES", "NO", "UNSPECIFIED"] }).notNull().default("UNSPECIFIED"),
+  productUrl: text("product_url"),
+  phone: text("phone"),
+  location: text("location"),
+  contactEmail: text("contact_email").notNull(),
+  status: text("status", { enum: ["PENDING", "APPROVED", "REJECTED"] }).notNull().default("PENDING"),
+  productId: text("product_id").references(() => comparisonProducts.id, { onDelete: "set null" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  reviewedAt: integer("reviewed_at", { mode: "timestamp" }),
+}, (table) => ({
+  dedupe: uniqueIndex("comparison_product_requests_dedupe_idx").on(table.dedupeKey),
+  review: index("comparison_product_requests_review_idx").on(table.status, table.createdAt),
+}));

@@ -286,6 +286,7 @@
           </nav>
 
           <div id="comparison-panel-submissions" class="comparison-panel" hidden>
+            <div class="comparison-section-card"><h3>New model requests</h3><p>Review the exact product before adding an offer. Requests are private until verified.</p><div id="comparison-product-requests-list" aria-live="polite">Open comparisons to load requests.</div></div>
             <div class="comparison-section-card"><h3>Store price submissions</h3><p>Check the seller, product page, condition and delivery details before approving a price.</p><div id="comparison-submissions-list" aria-live="polite">Open comparisons to load submissions.</div></div>
           </div>
           <div id="comparison-panel-tools" class="comparison-panel admin-comparison-tools" hidden>
@@ -394,6 +395,10 @@
                   </div>
 
                   <label><span>Product name</span><input id="comparison-name" type="text" required minlength="2" maxlength="160" placeholder="e.g. Samsung Galaxy A15 5G (128GB)"></label>
+                  <label><span>Brand</span><input id="comparison-brand" type="text" maxlength="80" placeholder="e.g. Samsung"></label>
+                  <label><span>Manufacturer model</span><input id="comparison-model" type="text" maxlength="100" placeholder="Exact manufacturer model number"></label>
+                  <label><span>Variant</span><input id="comparison-variant" type="text" maxlength="120" placeholder="e.g. 128GB / 6GB RAM"></label>
+                  <p class="muted">Use brand and exact model together to prevent duplicate catalog cards. Leave them blank for genuinely unique items without a manufacturer model.</p>
                   <label><span>Description</span><textarea id="comparison-description" rows="3" maxlength="3000" placeholder="Short details to help shoppers identify the exact model, specs, or warranty"></textarea></label>
 
                   <div class="comparison-field-grid-2">
@@ -697,7 +702,7 @@
   </main>
   <script src="./scripts/admin/super-admin-api.js" defer></script>
   <script src="./scripts/admin/media-optimizer.js" defer></script>
-  <script src="./scripts/admin/comparisons-admin.js" defer></script>
+  <script src="./scripts/admin/comparisons-admin.js?v=20261223-product-first" defer></script>
   <script src="./scripts/admin/comparison-import.js" defer></script>
   <script src="./scripts/admin/super-admin-table.js" defer></script>
   <script src="./scripts/admin/super-admin-takedowns.js" defer></script>

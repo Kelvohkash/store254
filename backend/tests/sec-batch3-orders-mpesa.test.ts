@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import app from "../src/index";
+import { legacyCheckoutHandlerFixture } from "./legacy-route-fixtures";
 import { createDb } from "../src/db";
 import { createAccessToken } from "../src/security/jwt";
 import { hashOtp } from "../src/security/crypto";
@@ -429,7 +430,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
       .run("cust-suspended", "tenant-alice", "suspended@example.com", "h", "Suspended", "CUSTOMER", "SUSPENDED", 1700000000);
 
     // Guest checkout with non-Kenyan phone (normalizeKenyanPhone returns null!) for victim@example.com
-    const checkoutRes = await app.request(
+    const checkoutRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",
@@ -638,7 +639,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
 
   it("SEC-06: prevents duplicate-line overselling, rolls back COD stock on 409, blocks status-cycling stock inflation, and tenant-scopes DELETE", async () => {
     // 1. Duplicate cart lines exceeding stock (item-shoe stock is 5; 3 + 3 = 6)
-    const dupRes = await app.request(
+    const dupRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",
@@ -663,7 +664,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
 
     // 2. Concurrent COD stock race: item-shoe has 5, two checkouts each want 3 -> one wins (stock 2), one fails (409 or 400)
     const makeCodReq = () =>
-      app.request(
+      legacyCheckoutHandlerFixture.request(
         "https://alice.store254.co.ke/api/orders/checkout",
         {
           method: "POST",
@@ -737,7 +738,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
     expect(rbOrders).toHaveLength(0);
 
     // 4. Status-cycling stock inflation: COD order -> CANCELLED restores once; CANCELLED -> PROCESSING forbidden; unpaid PAID order doesn't restore
-    const codRes = await app.request(
+    const codRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",
@@ -855,7 +856,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
     );
 
     // Quantity > 100 rejected
-    const maxQtyRes = await app.request(
+    const maxQtyRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",
@@ -878,7 +879,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
       itemId: `item-${idx}`,
       quantity: 1,
     }));
-    const maxCartRes = await app.request(
+    const maxCartRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",
@@ -899,7 +900,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
     // Rate limiting: 11th request from same IP within 60s returns 429
     const fixedIp = "203.0.113.77";
     for (let i = 0; i < 10; i++) {
-      const res = await app.request(
+      const res = await legacyCheckoutHandlerFixture.request(
         "https://alice.store254.co.ke/api/orders/checkout",
         {
           method: "POST",
@@ -910,7 +911,7 @@ describe("Security Fix Batch 3 (Orders, Checkout, Inventory, M-Pesa & Migration 
       );
       expect(res.status).toBe(400);
     }
-    const rateLimitedRes = await app.request(
+    const rateLimitedRes = await legacyCheckoutHandlerFixture.request(
       "https://alice.store254.co.ke/api/orders/checkout",
       {
         method: "POST",

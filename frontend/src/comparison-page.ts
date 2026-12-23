@@ -20,6 +20,9 @@ export interface ComparisonOfferPayload {
 export interface ComparisonProductPayload {
   id?: string;
   title?: string;
+  brand?: string | null;
+  model?: string | null;
+  variant?: string | null;
   description?: string;
   slug?: string;
   imageUrl?: string | null;
@@ -464,6 +467,8 @@ export function buildComparisonPageHtml(
     : `<meta name="twitter:card" content="summary">`;
 
   const { intro, specs } = parseDescriptionAndSpecs(product.description, product.attributes);
+  const identity = [["Brand",product.brand],["Model",product.model],["Variant",product.variant]] as const;
+  for (const [label,value] of identity) { if (!value) continue; const i=specs.findIndex(spec=>spec.label.toLowerCase()===label.toLowerCase()); if (i>=0) specs.splice(i,1); specs.unshift({label,value:String(value)}); }
   const overview = intro.split(/\n+|(?<=[.!?])\s+(?=[\p{Lu}\d])/u).map((line) => line.trim()).filter(Boolean);
 
   const rawOffers = Array.isArray(product.offers) ? product.offers : [];
@@ -673,8 +678,8 @@ export function buildComparisonPageHtml(
         <span class="cmp-brand-tag">Price Compare</span>
       </a>
       <nav class="cmp-header-nav" aria-label="Comparison page navigation">
-        <a class="cmp-nav-link is-hide-sm" href="/">Marketplace</a>
-        <a class="cmp-nav-link is-hide-sm" href="/stores">Stores</a>
+        <a class="cmp-nav-link is-hide-sm" href="/">Compare prices</a>
+        <a class="cmp-nav-link is-hide-sm" href="/#seller">Add an offer</a>
         <button type="button" id="cmp-share-btn" class="cmp-share-btn" aria-label="Share this price comparison">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
           <span>Share</span>
@@ -791,10 +796,10 @@ export function buildComparisonPageHtml(
       <span>&copy; ${new Date().getUTCFullYear()} Store254 &bull; Kenya Online Stores &amp; Price Comparison</span>
       <nav class="cmp-footer-links" aria-label="Footer links">
         <a href="/">Marketplace</a>
-        <a href="/stores">Stores</a>
+        <a href="/#seller">Add an offer</a>
         <a href="/about">About</a>
         <a href="/terms">Terms</a>
-        <a href="/privacy">Privacy</a>
+        <a href="/privacy">Privacy</a><a href="/#report">Report copyright</a>
       </nav>
     </div>
   </footer>

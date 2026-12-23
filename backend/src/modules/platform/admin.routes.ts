@@ -26,6 +26,9 @@ import { comparisonCategories, comparisonOffers, comparisonProducts, comparisonS
 import { handleComparisonMcp } from "./comparison-mcp";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { approveComparisonOffer } from "./comparison-approval";
+import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate,
+  hasComparisonIdentityInput, normalizedComparisonTitle, validateComparisonIdentity } from "./comparison-identity";
+import { adminComparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 import { activeImageSources } from "./comparison-agent-media";
 import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
 import { linkNeighborsForNewLocation } from "./locations.service";
@@ -76,6 +79,7 @@ const platformLocationSchema = z.object({
 
 const comparisonProductSchema = z.object({
   title: z.string().trim().min(2).max(160),
+  ...comparisonIdentityShape,
   description: z.string().trim().max(3000).default(""),
   categoryId: z.string().trim().max(64).nullable().optional(),
   attributes: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
@@ -86,6 +90,7 @@ const comparisonProductSchema = z.object({
   isFeatured: z.boolean().default(false),
   offers: z.array(comparisonOfferSchema).max(30).default([]),
 }).superRefine((product, ctx) => {
+  validateComparisonIdentity(product, ctx);
   const offers = Array.isArray(product.offers) ? product.offers : [];
   if (product.status === "PUBLISHED" && offers.length === 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offers"], message: "Add at least one shop offer before publishing." });
@@ -435,7 +440,8 @@ async function readComparisonProducts(db: ReturnType<typeof createDb>, productId
     try { imageUrls = JSON.parse(product.imageUrls || "[]"); } catch { imageUrls = []; }
     if (!Array.isArray(imageUrls)) imageUrls = [];
     if (!imageUrls.length && product.imageUrl) imageUrls = [product.imageUrl];
-    return { ...product, imageUrls, offers: offersByProduct.get(product.id) || [] };
+    const { canonicalKey: _canonical, ...publicFields } = product;
+    return { ...publicFields, imageUrls, offers: offersByProduct.get(product.id) || [] };
   });
 }
 
@@ -607,6 +613,8 @@ async function deleteComparisonMedia(c: Context<AppEnv>, imageUrl: string | null
 const comparisonMediaBodyLimit = bodyLimit({ maxSize: 6 * 1024 * 1024 });
 
 
+platformAdminRouter.route("/comparison-product-requests", adminComparisonProductRequestsRouter);
+
 platformAdminRouter.get("/comparison-submissions", async (c) => {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
   const rows = await createDb(c.env.DB).select({
@@ -716,9 +724,15 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
   const now = new Date();
   const imageUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
   const offersInput = Array.isArray(body.offers) ? body.offers : [];
-  await db.insert(comparisonProducts).values({
+  const identity = comparisonIdentityValues(body);
+  const duplicate = await findComparisonDuplicate(db, body.title, identity.canonicalKey);
+  if (duplicate) return comparisonDuplicateResponse(c, duplicate);
+  const offers = comparisonOfferValues(id, offersInput);
+  try {
+    await db.batch([db.insert(comparisonProducts).values({
     id,
     title: body.title,
+    ...identity,
     description: body.description,
     slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
     categoryId: body.categoryId || null,
@@ -730,25 +744,46 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
     isFeatured: body.isFeatured,
     createdAt: now,
     updatedAt: now,
-  });
-  const offers = comparisonOfferValues(id, offersInput);
-  if (offers.length) await db.insert(comparisonOffers).values(offers);
+    }), ...offers.map(offer => db.insert(comparisonOffers).values(offer))]);
+  } catch (error) {
+    const raced = await findComparisonDuplicate(db, body.title, identity.canonicalKey).catch(() => undefined);
+    if (raced) return comparisonDuplicateResponse(c, raced);
+    throw error;
+  }
   return c.json({ success: true, data: (await readComparisonProducts(db, id))[0] }, 201);
 });
+
+function comparisonDuplicateResponse(c: Context<AppEnv>, product: NonNullable<Awaited<ReturnType<typeof findComparisonDuplicate>>>) {
+  return c.json({ success: false, error: { code: "DUPLICATE_COMPARISON_PRODUCT",
+    message: "This product already exists. Open the existing comparison to add another seller." }, data: { product } }, 409);
+}
 
 platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProductSchema), async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   const db = createDb(c.env.DB);
   const id = c.req.param("id");
-  const [existing] = await db.select({ id: comparisonProducts.id, imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls, agentImageSources: comparisonProducts.agentImageSources }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  const [existing] = await db.select({ id: comparisonProducts.id, title: comparisonProducts.title,
+    canonicalKey: comparisonProducts.canonicalKey, imageUrl: comparisonProducts.imageUrl,
+    imageUrls: comparisonProducts.imageUrls, agentImageSources: comparisonProducts.agentImageSources,
+  }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
   if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
   const body = c.req.valid("json");
+  const identity = hasComparisonIdentityInput(body) ? comparisonIdentityValues(body) : undefined;
+  const canonicalKey = identity ? identity.canonicalKey : existing.canonicalKey;
+  const titleChanged = normalizedComparisonTitle(existing.title) !== normalizedComparisonTitle(body.title);
+  const identityChanged = canonicalKey !== existing.canonicalKey;
+  if (titleChanged || identityChanged) {
+    const duplicate = await findComparisonDuplicate(db, body.title, canonicalKey, id, titleChanged);
+    if (duplicate) return comparisonDuplicateResponse(c, duplicate);
+  }
   const now = new Date();
   const submittedImages = Array.isArray(body.imageUrls) ? body.imageUrls : [];
   const nextImageUrls = submittedImages.length ? submittedImages : (body.imageUrl ? [body.imageUrl] : []);
   const offers = comparisonOfferValues(id, Array.isArray(body.offers) ? body.offers : []);
-  await db.batch([db.update(comparisonProducts).set({
+  try {
+    await db.batch([db.update(comparisonProducts).set({
     title: body.title,
+    ...(identity ?? {}),
     description: body.description,
     slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
     categoryId: body.categoryId || null,
@@ -763,6 +798,13 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
   }).where(eq(comparisonProducts.id, id)),
   db.delete(comparisonOffers).where(eq(comparisonOffers.productId, id)),
   ...offers.map((offer) => db.insert(comparisonOffers).values(offer))]);
+  } catch (error) {
+    if (titleChanged || identityChanged) {
+      const raced = await findComparisonDuplicate(db, body.title, canonicalKey, id, titleChanged).catch(() => undefined);
+      if (raced) return comparisonDuplicateResponse(c, raced);
+    }
+    throw error;
+  }
   let previousImageUrls: string[] = [];
   try { previousImageUrls = JSON.parse(existing.imageUrls || "[]"); } catch { previousImageUrls = []; }
   if (!previousImageUrls.length && existing.imageUrl) previousImageUrls = [existing.imageUrl];

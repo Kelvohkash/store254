@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import app from "../src/index";
+import { legacyPlatformHandlerFixture } from "./legacy-route-fixtures";
 import { createAccessToken, verifyAccessToken } from "../src/security/jwt";
 import type { UserContext } from "../src/types/context";
 
@@ -257,7 +258,7 @@ describe("Store254 End-to-End Workflow & Security Tests", () => {
   });
 
   it("should require County, Constituency, and Town/Shopping Centre on store registration", async () => {
-    const res = await app.request(
+    const res = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",
@@ -340,7 +341,7 @@ describe("Store254 End-to-End Workflow & Security Tests", () => {
     };
 
     // Unauthenticated call without Google SSO cookie must fail with 401 GOOGLE_AUTH_REQUIRED
-    const unauthRes = await app.request(
+    const unauthRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",
@@ -370,7 +371,7 @@ describe("Store254 End-to-End Workflow & Security Tests", () => {
       3600
     );
 
-    const mismatchRes = await app.request(
+    const mismatchRes = await legacyPlatformHandlerFixture.request(
       "https://store254.co.ke/api/platform/register-store",
       {
         method: "POST",
@@ -406,7 +407,7 @@ describe("Store254 End-to-End Workflow & Security Tests", () => {
       if (phone !== undefined) {
         payload.ownerPhone = phone;
       }
-      const res = await app.request(
+      const res = await legacyPlatformHandlerFixture.request(
         "https://store254.co.ke/api/platform/register-store",
         {
           method: "POST",
