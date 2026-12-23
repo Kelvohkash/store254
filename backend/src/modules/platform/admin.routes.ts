@@ -418,7 +418,9 @@ async function readComparisonProducts(db: ReturnType<typeof createDb>, productId
   const offers = await db
     .select()
     .from(comparisonOffers)
-    .where(inArray(comparisonOffers.productId, products.map((product) => product.id)))
+    .where(productId
+      ? eq(comparisonOffers.productId, productId)
+      : inArray(comparisonOffers.productId, db.select({ id: comparisonProducts.id }).from(comparisonProducts)))
     .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
   const offersByProduct = new Map<string, typeof offers>();
   for (const offer of offers) {
