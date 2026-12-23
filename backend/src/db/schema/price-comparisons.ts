@@ -20,6 +20,7 @@ export const comparisonProducts = sqliteTable(
     categoryId: text("category_id"),
     attributes: text("attributes").notNull().default("{}"),
     imageUrl: text("image_url"),
+    imageUrls: text("image_urls").notNull().default("[]"),
     marketPrice: integer("market_price"),
     status: text("status", { enum: ["DRAFT", "PUBLISHED", "ARCHIVED"] })
       .notNull()
@@ -44,6 +45,13 @@ export const comparisonOffers = sqliteTable(
     sellerName: text("seller_name").notNull(),
     price: integer("price").notNull(),
     offerType: text("offer_type", { enum: ["ONLINE", "PHYSICAL", "BOTH"] }).notNull(),
+    coverage: text("coverage", { enum: ["GLOBAL", "LOCAL"] }).notNull().default("GLOBAL"),
+    countyId: text("county_id"),
+    countyName: text("county_name"),
+    locationId: text("location_id"),
+    locationName: text("location_name"),
+    delivery: text("delivery", { enum: ["YES", "NO", "UNSPECIFIED"] }).notNull().default("UNSPECIFIED"),
+    condition: text("condition", { enum: ["NEW", "REFURBISHED", "USED", "UNSPECIFIED"] }).notNull().default("UNSPECIFIED"),
     productUrl: text("product_url"),
     address: text("address"),
     contactPhone: text("contact_phone"),
@@ -53,8 +61,19 @@ export const comparisonOffers = sqliteTable(
   },
   (table) => ({
     productIdx: index("comparison_offers_product_idx").on(table.productId, table.sortOrder),
+    coverageCountyIdx: index("comparison_offers_coverage_county_idx").on(table.coverage, table.countyId),
   })
 );
 
 export type ComparisonProduct = typeof comparisonProducts.$inferSelect;
 export type ComparisonOffer = typeof comparisonOffers.$inferSelect;
+
+export const comparisonSubmissions = sqliteTable("comparison_submissions", {
+  id: text("id").primaryKey(),
+  productId: text("product_id").notNull().references(() => comparisonProducts.id, { onDelete: "cascade" }),
+  offerData: text("offer_data").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  status: text("status", { enum: ["PENDING", "APPROVED", "REJECTED"] }).notNull().default("PENDING"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  reviewedAt: integer("reviewed_at", { mode: "timestamp" }),
+}, (table) => ({ statusIdx: index("comparison_submissions_status_idx").on(table.status, table.createdAt) }));

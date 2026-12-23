@@ -692,7 +692,9 @@ test("Real Estate template lives in templates/ folder, offers all 9 Store254 col
   assert.match(mockDataJs, /DEMO_PROPERTY_LISTINGS/);
   assert.match(mockDataJs, /buildAgencyConfigFromTenant/);
   assert.match(templateJs, /class RealEstateStorefrontApp/);
-  assert.match(templateJs, /Payment Plan &amp; Installment Calculator/);
+  assert.doesNotMatch(templateJs, /re-calc-dep/);
+  assert.match(templateJs, /Deposit Amount/);
+  assert.match(templateJs, /Max Installments/);
   assert.match(templateJs, /How to Buy Land With Us/);
 
   assert.match(indexHtml, /id="onboard-real-estate-setup"/);
@@ -779,17 +781,21 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   assert.doesNotMatch(reTplJs, /Monthly Rent &amp; Move-In Terms/);
   assert.doesNotMatch(reTplJs, /id:\s*"rent"/);
   assert.doesNotMatch(reTplJs, /id="re-type-select"/);
+  assert.doesNotMatch(reTplJs, /id="re-lead-type"/);
   assert.match(reTplJs, /re-filter-house-type/);
-  assert.match(reTplJs, /re-filter-acres/);
+  assert.match(reTplJs, /re-filter-size/);
+  assert.match(reTplJs, /re-filter-location/);
   assert.match(reTplJs, /re-filter-amenity/);
+  assert.doesNotMatch(reTplJs, /re-filter-title/);
   assert.match(reTplJs, /Houses &amp; Apartments|Houses & Apartments/);
   assert.doesNotMatch(reTplJs, /id="re-mode-switcher"/);
   assert.doesNotMatch(reTplJs, /label:\s*"All Properties"/);
-  assert.match(reTplJs, /this\.agency\.heroBadge/);
+  assert.doesNotMatch(reTplJs, /re-hero-kicker/);
 
   const [
     reAdminStandaloneHtml,
     reAdminStandaloneJs,
+    reAdminCss,
     reStorefrontHtml,
     rentalsAdminStandaloneHtml,
     rentalsAdminStandaloneJs,
@@ -798,6 +804,7 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
   ] = await Promise.all([
     read("../templates/real-estate/admin.html"),
     read("../templates/real-estate/admin-standalone.js"),
+    read("../templates/real-estate/admin.css"),
     read("../templates/real-estate/storefront.html"),
     read("../templates/rentals/admin.html"),
     read("../templates/rentals/admin-standalone.js"),
@@ -805,13 +812,17 @@ test("Dedicated Rentals template separates Residential/Commercial rentals from S
     read("../src/worker.ts"),
   ]);
 
+  assert.doesNotMatch(reAdminCss, /#nav-settings|#page-settings/);
+
   assert.doesNotMatch(reAdminStandaloneHtml, /Rentals \(Res &amp; Comm\)/);
   assert.doesNotMatch(reAdminStandaloneHtml, /header-add-rental/);
   assert.doesNotMatch(reAdminStandaloneJs, /Store254RentalsAdmin/);
+  assert.doesNotMatch(reAdminStandaloneHtml, /<select[^>]*id="re-prop-category"/);
   assert.match(reAdminStandaloneHtml, /id="re-prop-house-type"/);
-  assert.match(reAdminStandaloneHtml, /id="re-prop-acres"/);
+  assert.match(reAdminStandaloneHtml, /id="re-prop-plot-size"/);
+  assert.doesNotMatch(reAdminStandaloneHtml, /id="re-prop-acres"/);
   assert.match(reAdminStandaloneHtml, /id="re-prop-custom-amenity"/);
-  assert.match(reAdminStandaloneHtml, /id="re-hero-badge-input"/);
+  assert.doesNotMatch(reAdminStandaloneHtml, /id="re-hero-badge-input"/);
   assert.match(reAdminStandaloneHtml, /id="re-hero-tagline-input"/);
   assert.match(reAdminStandaloneHtml, /id="re-hero-desc-input"/);
   assert.match(reAdminStandaloneHtml, /id="nav-settings"/);

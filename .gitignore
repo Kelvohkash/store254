@@ -11,3 +11,6 @@ dist/
 
 .scratch-pw/
 backend/scripts/.cache/
+
+# Private local tenant seed
+/scripts/seed_local_royal.sql

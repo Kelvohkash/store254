@@ -7,16 +7,20 @@
     "build": "node scripts/ci-setup.mjs",
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
-    "deploy:backend": "wrangler deploy --config backend/wrangler.toml --minify",
+    "dev:local": "node scripts/wrangler.mjs dev -e local -c frontend/wrangler.jsonc -c backend/wrangler.toml --port 8787 --persist-to backend/.wrangler/state",
+    "deploy:backend": "node scripts/wrangler.mjs deploy --config backend/wrangler.toml --minify",
     "deploy:frontend": "cd frontend && npm run deploy",
     "test": "cd backend && npm test",
     "typecheck": "cd backend && npm run typecheck",
-    "db:migrate:local": "cd backend && npm run db:migrate:local",
-    "db:migrate:prod": "cd backend && npm run db:migrate:prod",
-    "deploy": "wrangler deploy",
-    "preview": "wrangler dev"
+    "db:migrate:local": "node scripts/wrangler.mjs d1 migrations apply store254-db --local --config backend/wrangler.toml",
+    "db:migrate:prod": "node scripts/wrangler.mjs d1 migrations apply store254-db --remote --config backend/wrangler.toml",
+    "deploy": "node scripts/wrangler.mjs deploy",
+    "preview": "node scripts/wrangler.mjs dev",
+    "wrangler": "node scripts/wrangler.mjs",
+    "wrangler:login": "node scripts/wrangler.mjs login",
+    "wrangler:whoami": "node scripts/wrangler.mjs whoami"
   },
   "devDependencies": {
-    "wrangler": "^4.161.0"
+    "wrangler": "^4.176.0"
   }
 }

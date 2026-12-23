@@ -662,7 +662,9 @@
       let uploadFile = rawFile;
       if (global.StoreMediaOptimizer?.optimizeImageFileForUpload) {
         try {
-          uploadFile = await global.StoreMediaOptimizer.optimizeImageFileForUpload(rawFile, "product");
+          const opt = await global.StoreMediaOptimizer.optimizeImageFileForUpload(rawFile, "product");
+          const candidate = opt && opt.file ? opt.file : opt;
+          if (candidate instanceof Blob) uploadFile = candidate;
         } catch {
           uploadFile = rawFile;
         }

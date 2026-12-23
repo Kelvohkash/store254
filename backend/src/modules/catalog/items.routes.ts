@@ -210,15 +210,23 @@ export function sanitizePublicItemMetadata(raw: unknown): Record<string, unknown
     ) {
       const rawPlan = rawRe.installmentPlan as Record<string, unknown>;
       const depositPercent = Number(rawPlan.depositPercent);
+      const depositAmount = Number(rawPlan.depositAmount);
       const months = Number(rawPlan.months);
-      if (Number.isFinite(depositPercent) && Number.isFinite(months) && depositPercent > 0 && months > 0) {
-        reMeta.installmentPlan = {
-          depositPercent,
-          months,
-          ...(Number.isFinite(Number(rawPlan.totalInstallmentPrice))
-            ? { totalInstallmentPrice: Number(rawPlan.totalInstallmentPrice) }
-            : {}),
-        };
+      const plan: Record<string, number> = {};
+      if (Number.isFinite(depositPercent) && depositPercent > 0) {
+        plan.depositPercent = depositPercent;
+      }
+      if (Number.isFinite(depositAmount) && depositAmount > 0) {
+        plan.depositAmount = depositAmount;
+      }
+      if (Number.isFinite(months) && months > 0) {
+        plan.months = months;
+      }
+      if (Number.isFinite(Number(rawPlan.totalInstallmentPrice)) && Number(rawPlan.totalInstallmentPrice) > 0) {
+        plan.totalInstallmentPrice = Number(rawPlan.totalInstallmentPrice);
+      }
+      if (plan.depositAmount || plan.depositPercent || plan.months) {
+        reMeta.installmentPlan = plan;
       }
     }
     if (typeof rawRe.landmarkDistance === "string" && rawRe.landmarkDistance.trim()) {

@@ -1,0 +1,32 @@
+{
+  "products": [
+    {
+      "title": "Example model 32 inch",
+      "description": "Illustrative product description. Replace with verified specifications.",
+      "status": "DRAFT",
+      "attributes": {},
+      "offers": [
+        {
+          "sellerName": "Example retailer",
+          "price": 10000,
+          "offerType": "ONLINE",
+          "coverage": "GLOBAL",
+          "productUrl": "https://example.com/product",
+          "delivery": "UNSPECIFIED",
+          "condition": "NEW"
+        },
+        {
+          "sellerName": "Example local shop",
+          "price": 10500,
+          "offerType": "PHYSICAL",
+          "coverage": "LOCAL",
+          "countyName": "Nairobi",
+          "locationName": "Starehe, CBD",
+          "address": "Example shop address",
+          "delivery": "UNSPECIFIED",
+          "condition": "NEW"
+        }
+      ]
+    }
+  ]
+}

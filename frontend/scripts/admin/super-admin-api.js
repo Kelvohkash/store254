@@ -102,10 +102,12 @@ const resolveStorePhones = (store) => {
 
 async function platformApiFetch(path, options = {}) {
   try {
+    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    if (!(options.body instanceof FormData) && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
     const response = await fetch(`${superAdminApiBase}/api/platform/admin${path}`, {
       ...options,
       credentials: "include",
-      headers: { Accept: "application/json", "Content-Type": "application/json", ...(options.headers || {}) },
+      headers,
     });
     const data = await response.json().catch(() => ({}));
     return { ok: response.ok, status: response.status, data };

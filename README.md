@@ -48,7 +48,15 @@ npm run db:migrate:local
 
 # Apply migrations to remote Cloudflare D1 database (WEUR)
 npm run db:migrate:prod
+
+# Sign in with the Wrangler copy installed in this project folder
+npm run wrangler:login
+
+# Confirm the signed-in Cloudflare account
+npm run wrangler:whoami
 ```
+
+Wrangler is installed in the project’s `node_modules` on the mounted drive. Use the `npm run` commands above instead of a global `wrangler` command. Wrangler’s local config and logs are directed to the ignored `.wrangler/portable-config` folder on this drive. Its sign-in may still use Windows Credential Manager, so sign in again when moving the drive to another computer. GitHub Actions deploys use the separate repository secret `CLOUDFLARE_API_TOKEN`.
 
 ---
 

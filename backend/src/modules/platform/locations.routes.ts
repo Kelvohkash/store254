@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
+import { and, asc, eq, like } from "drizzle-orm";
 import type { AppEnv } from "../../types/context";
 import { createDb } from "../../db";
+import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
 import { AppError } from "../../security/error-handler";
 import { rateLimiter } from "../../security/rate-limiter";
 import {
@@ -140,7 +142,7 @@ locationsRouter.get("/constituencies", (c) => {
  * GET /api/platform/locations/towns?countyId=...&constituencyId=...&q=...&limit=...
  * Searches Kenyan towns, shopping centres, estates, and trading centres.
  */
-locationsRouter.get("/towns", (c) => {
+locationsRouter.get("/towns", async (c) => {
   const countyId = c.req.query("countyId")?.trim() || undefined;
   const constituencyId = c.req.query("constituencyId")?.trim() || undefined;
   const q = c.req.query("q")?.trim() || "";
@@ -161,6 +163,30 @@ locationsRouter.get("/towns", (c) => {
     locations = locations.filter((l) => l.kind === kindFilter).slice(0, limit);
   }
 
+  if (c.env?.DB) {
+    const conditions = [];
+    if (countyId) conditions.push(eq(kenyaLocations.countyId, countyId));
+    if (constituencyId) conditions.push(eq(kenyaLocations.constituencyId, constituencyId));
+    if (q) conditions.push(like(kenyaLocations.name, `%${q.replace(/[%_]/g, "")}%`));
+    if (kindFilter) conditions.push(eq(kenyaLocations.kind, kindFilter as "TOWN" | "ESTATE" | "SHOPPING_CENTRE" | "TRADING_CENTRE"));
+    const db = createDb(c.env.DB);
+    let savedLocations = await db.select({
+      id: kenyaLocations.id, name: kenyaLocations.name, slug: kenyaLocations.slug,
+      kind: kenyaLocations.kind, countyId: kenyaLocations.countyId, countyName: kenyaCounties.name,
+      constituencyId: kenyaLocations.constituencyId, constituencyName: kenyaConstituencies.name,
+      latitude: kenyaLocations.latitude, longitude: kenyaLocations.longitude, population: kenyaLocations.population,
+      source: kenyaLocations.source,
+    }).from(kenyaLocations)
+      .innerJoin(kenyaCounties, eq(kenyaLocations.countyId, kenyaCounties.id))
+      .innerJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(asc(kenyaLocations.name)).limit(limit);
+    locations = savedLocations.map((location) => ({
+      ...location,
+      source: location.source === "GEONAMES" ? "GEONAMES" : location.source === "GOOGLE_MAPS" ? "GOOGLE_PLACES" : "MERCHANT_CUSTOM",
+    }));
+  }
+
   return c.json({ locations });
 });
 
@@ -168,7 +194,7 @@ locationsRouter.get("/towns", (c) => {
  * GET /api/platform/locations/towns/:id/nearby
  * Returns a specific Kenyan location and its closest neighboring centres for ripple discovery.
  */
-locationsRouter.get("/towns/:id/nearby", (c) => {
+locationsRouter.get("/towns/:id/nearby", async (c) => {
   const locationId = c.req.param("id");
   const rawLimit = Number(c.req.query("limit") || 8);
   const limit = Number.isFinite(rawLimit)
@@ -177,6 +203,23 @@ locationsRouter.get("/towns/:id/nearby", (c) => {
 
   const location = getStaticLocationById(locationId);
   if (!location) {
+    if (c.env?.DB) {
+      const db = createDb(c.env.DB);
+      const [saved] = await db.select({
+        id: kenyaLocations.id, name: kenyaLocations.name, slug: kenyaLocations.slug,
+        kind: kenyaLocations.kind, countyId: kenyaLocations.countyId, countyName: kenyaCounties.name,
+        constituencyId: kenyaLocations.constituencyId, constituencyName: kenyaConstituencies.name,
+        latitude: kenyaLocations.latitude, longitude: kenyaLocations.longitude, population: kenyaLocations.population,
+        source: kenyaLocations.source,
+      }).from(kenyaLocations)
+        .innerJoin(kenyaCounties, eq(kenyaLocations.countyId, kenyaCounties.id))
+        .innerJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
+        .where(eq(kenyaLocations.id, locationId)).limit(1);
+      if (saved) {
+        const neighbors = await getNearestNeighborsForLocation(db, locationId, limit);
+        return c.json({ location: saved, neighbors });
+      }
+    }
     return c.json({ error: "Location not found" }, 404);
   }
 

@@ -1,11 +1,10 @@
 (function (global) {
   "use strict";
 
-  const isLocalDev =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1" ||
-    window.location.hostname.endsWith(".localhost");
-  const API = `${isLocalDev ? "http://localhost:8787" : ""}/api`;
+  const isStaticServe =
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+    window.location.port === "3000";
+  const API = `${isStaticServe ? "http://localhost:8787" : ""}/api`;
 
   let tenantSlug = null;
   const host = window.location.hostname.toLowerCase();
@@ -47,6 +46,7 @@
   ];
 
   const HOUSE_PRESET_AMENITIES = [
+    "Ready Title Deed",
     "Borehole Water",
     "Council Water",
     "Near Schools",
@@ -614,15 +614,19 @@
     const item = itemId ? (global.allProducts || []).find((p) => p.id === itemId) : null;
     document.getElementById("re-prop-id").value = item ? item.id : "";
     document.getElementById("re-prop-modal-title").textContent = item
-      ? "Edit Property / Plot"
+      ? classifyListing(item) === "LAND_PLOTS"
+        ? "Edit Land / Plot"
+        : "Edit House / Apartment"
       : presetCategory === "land"
-        ? "Add Land / Titled Plot"
-        : "Add For-Sale Property";
+        ? "Add Land / Plot"
+        : "Add House / Apartment";
 
     if (item) {
       const reMeta = item.metadata?.realEstate || {};
       const attrs = item.attributes || {};
-      document.getElementById("re-prop-category").value = reMeta.category || "house";
+      const inferredCat =
+        reMeta.category || (classifyListing(item) === "LAND_PLOTS" ? "land" : "house");
+      document.getElementById("re-prop-category").value = inferredCat;
       document.getElementById("re-prop-status").value = reMeta.status || "available";
       document.getElementById("re-prop-publish").value = item.status || "PUBLISHED";
       document.getElementById("re-prop-title").value = item.title || "";
@@ -635,12 +639,16 @@
       document.getElementById("re-prop-area-sqm").value = attrs.area_sqm != null ? String(attrs.area_sqm) : "";
       document.getElementById("re-prop-parking").value = attrs.parking != null ? String(attrs.parking) : "";
       document.getElementById("re-prop-compound-size").value = attrs.compound_size || "";
-      document.getElementById("re-prop-plot-size").value = attrs.plot_dimension || attrs.plot_size || attrs.plotSize || "";
-      document.getElementById("re-prop-acres").value = attrs.acres || attrs.acreage || "";
-      document.getElementById("re-prop-title-type").value = attrs.title_type || attrs.titleType || "Freehold";
-      document.getElementById("re-prop-zoning").value = attrs.zoning || "Residential";
-      document.getElementById("re-prop-dep-pct").value = reMeta.installmentPlan?.depositPercent != null ? String(reMeta.installmentPlan.depositPercent) : "";
-      document.getElementById("re-prop-months").value = reMeta.installmentPlan?.months != null ? String(reMeta.installmentPlan.months) : "";
+      document.getElementById("re-prop-plot-size").value = attrs.plot_dimension || attrs.plot_size || attrs.plotSize || attrs.acres || attrs.acreage || "";
+      const existingPlan = reMeta.installmentPlan || {};
+      const existingDepAmt =
+        existingPlan.depositAmount != null
+          ? Number(existingPlan.depositAmount)
+          : existingPlan.depositPercent != null && Number(item.basePrice) > 0
+            ? Math.round((Number(item.basePrice) * Number(existingPlan.depositPercent)) / 100)
+            : null;
+      document.getElementById("re-prop-dep-amount").value = existingDepAmt != null && existingDepAmt > 0 ? String(existingDepAmt) : "";
+      document.getElementById("re-prop-months").value = existingPlan.months != null ? String(existingPlan.months) : "";
       document.getElementById("re-prop-video").value = reMeta.videoUrl || "";
       document.getElementById("re-prop-description").value = item.description || "";
       const existingAm = Array.isArray(reMeta.amenities)
@@ -672,6 +680,17 @@
     openPropertyModal(null, mode === "land" ? "land" : "house");
   };
 
+  async function optimizeUploadFile(rawFile, preset) {
+    if (!global.StoreMediaOptimizer?.optimizeImageFileForUpload) return rawFile;
+    try {
+      const result = await global.StoreMediaOptimizer.optimizeImageFileForUpload(rawFile, preset);
+      const candidate = result && result.file ? result.file : result;
+      return candidate instanceof Blob ? candidate : rawFile;
+    } catch {
+      return rawFile;
+    }
+  }
+
   async function handlePropertyPhotoUpload(ev) {
     const files = Array.from(ev.target?.files || []);
     ev.target.value = "";
@@ -679,22 +698,25 @@
     const statusEl = document.getElementById("re-prop-upload-status");
     const batch = files.slice(0, Math.max(0, 5 - STATE.modalImages.length));
     if (statusEl) statusEl.textContent = "Uploading optimized photos...";
+    let failedCount = 0;
     for (const rawFile of batch) {
-      let uploadFile = rawFile;
-      if (global.StoreMediaOptimizer?.optimizeImageFileForUpload) {
-        try {
-          uploadFile = await global.StoreMediaOptimizer.optimizeImageFileForUpload(rawFile, "product");
-        } catch {
-          uploadFile = rawFile;
-        }
-      }
+      const uploadFile = await optimizeUploadFile(rawFile, "product");
       const fd = new FormData();
       fd.append("file", uploadFile);
       const res = await apiFetch("/store/settings/media", { method: "POST", body: fd });
       const url = res?.data?.data?.url || res?.data?.url;
-      if (res.ok && url) STATE.modalImages.push(url);
+      if (res.ok && url) {
+        STATE.modalImages.push(url);
+      } else {
+        failedCount += 1;
+        showToast(apiErrorMessage(res, "Photo upload failed."), true);
+      }
     }
-    if (statusEl) statusEl.textContent = `${STATE.modalImages.length}/5 photo(s) ready.`;
+    if (statusEl) {
+      statusEl.textContent = failedCount
+        ? `${STATE.modalImages.length}/5 photo(s) ready (${failedCount} failed).`
+        : `${STATE.modalImages.length}/5 photo(s) ready.`;
+    }
     renderModalPhotos();
   }
 
@@ -784,7 +806,7 @@
       const el = document.getElementById(id);
       if (el) el.value = v ?? "";
     };
-    setV("re-hero-badge-input", s.heroBadge || "");
+    const stats = s.templateConfig?.agencyStats || {};
     setV("re-hero-tagline-input", s.tagline || "");
     setV("re-hero-desc-input", s.description || "");
     setV("re-set-name", STATE.tenant.name || "");
@@ -793,6 +815,9 @@
     setV("re-set-whatsapp", s.socialLinks?.whatsapp || "");
     setV("re-set-email", s.contactEmail || "");
     setV("re-set-address", s.physicalAddress || "");
+    setV("re-set-happy-clients", stats.happyClients ?? 350);
+    setV("re-set-properties-sold", stats.propertiesSold ?? 120);
+    setV("re-set-years-exp", stats.yearsExperience ?? 5);
     STATE.settingBannerUrl = s.bannerUrl || "";
     STATE.settingLogoUrl = s.logoUrl || "";
     renderSettingMediaPreviews();
@@ -808,17 +833,7 @@
     const file = ev.target?.files?.[0];
     ev.target.value = "";
     if (!file) return;
-    let uploadFile = file;
-    if (global.StoreMediaOptimizer?.optimizeImageFileForUpload) {
-      try {
-        uploadFile = await global.StoreMediaOptimizer.optimizeImageFileForUpload(
-          file,
-          kind === "banner" ? "banner" : "logo"
-        );
-      } catch {
-        uploadFile = file;
-      }
-    }
+    const uploadFile = await optimizeUploadFile(file, kind === "banner" ? "banner" : "logo");
     const fd = new FormData();
     fd.append("file", uploadFile);
     const res = await apiFetch("/store/settings/media", { method: "POST", body: fd });
@@ -849,10 +864,21 @@
 
     const name = (document.getElementById("re-set-name")?.value || "").trim();
     const whatsapp = (document.getElementById("re-set-whatsapp")?.value || "").trim();
+    const existingCfg = STATE.tenant?.settings?.templateConfig || {};
+    const safePropTypes =
+      Array.isArray(existingCfg.propertyTypes) && existingCfg.propertyTypes.length
+        ? existingCfg.propertyTypes
+        : ["houses", "apartments", "land"];
+    const safeTxTypes = Array.isArray(existingCfg.transactionTypes)
+      ? existingCfg.transactionTypes.filter((t) => t === "sale" || t === "installment")
+      : [];
+    const readInt = (id, fallback, max) => {
+      const n = parseInt(document.getElementById(id)?.value ?? "", 10);
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : fallback;
+    };
     const payload = {
       ...(name.length >= 2 ? { name } : {}),
       settings: {
-        heroBadge: (document.getElementById("re-hero-badge-input")?.value || "").trim(),
         tagline: (document.getElementById("re-hero-tagline-input")?.value || "").trim(),
         description: (document.getElementById("re-hero-desc-input")?.value || "").trim(),
         bannerUrl: STATE.settingBannerUrl || "",
@@ -864,10 +890,20 @@
         socialLinks: {
           whatsapp,
         },
+        templateConfig: {
+          ...existingCfg,
+          propertyTypes: safePropTypes,
+          transactionTypes: safeTxTypes.length ? safeTxTypes : ["sale", "installment"],
+          agencyStats: {
+            happyClients: readInt("re-set-happy-clients", 350, 100000),
+            propertiesSold: readInt("re-set-properties-sold", 120, 100000),
+            yearsExperience: readInt("re-set-years-exp", 5, 150),
+          },
+        },
       },
     };
 
-    const res = await apiFetch("/store", {
+    const res = await apiFetch("/store/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
@@ -924,10 +960,17 @@
     errEl?.classList.add("hidden");
 
     const id = document.getElementById("re-prop-id")?.value || "";
-    const category = document.getElementById("re-prop-category")?.value || "house";
+    const rawCat = document.getElementById("re-prop-category")?.value || "house";
     const status = document.getElementById("re-prop-status")?.value || "available";
     const publishStatus = document.getElementById("re-prop-publish")?.value || "PUBLISHED";
     const title = (document.getElementById("re-prop-title")?.value || "").trim();
+    const houseTypeInput = (document.getElementById("re-prop-house-type")?.value || "").trim();
+    const category =
+      rawCat === "land"
+        ? "land"
+        : /apartment|penthouse|duplex|flat|studio|bedsitter/i.test(`${houseTypeInput} ${title}`)
+          ? "apartment"
+          : "house";
     const basePrice = parseInt(document.getElementById("re-prop-price")?.value || "0", 10);
     const location = (document.getElementById("re-prop-location")?.value || "").trim();
     const landmarkDistance = (document.getElementById("re-prop-landmark")?.value || "").trim();
@@ -945,17 +988,14 @@
       attributes.amenities = STATE.modalAmenities.slice();
     }
     if (category === "land") {
-      const plotSize = (document.getElementById("re-prop-plot-size")?.value || "").trim();
-      const acres = (document.getElementById("re-prop-acres")?.value || "").trim();
-      const titleType = document.getElementById("re-prop-title-type")?.value || "Freehold";
-      const zoning = document.getElementById("re-prop-zoning")?.value || "Residential";
-      if (plotSize) {
-        attributes.plot_size = plotSize;
-        attributes.plot_dimension = plotSize;
+      const landSize = (document.getElementById("re-prop-plot-size")?.value || "").trim();
+      if (landSize) {
+        attributes.plot_size = landSize;
+        attributes.plot_dimension = landSize;
+        if (/acre/i.test(landSize)) {
+          attributes.acres = landSize;
+        }
       }
-      if (acres) attributes.acres = acres;
-      attributes.title_type = titleType;
-      attributes.zoning = zoning;
     } else {
       const houseType = (document.getElementById("re-prop-house-type")?.value || "").trim();
       const beds = parseInt(document.getElementById("re-prop-bedrooms")?.value || "", 10);
@@ -971,9 +1011,12 @@
       if (compoundSize) attributes.plot_size = compoundSize;
     }
 
-    const depPct = parseInt(document.getElementById("re-prop-dep-pct")?.value || "", 10);
+    const depAmount = parseInt(document.getElementById("re-prop-dep-amount")?.value || "", 10);
     const months = parseInt(document.getElementById("re-prop-months")?.value || "", 10);
     const videoUrl = (document.getElementById("re-prop-video")?.value || "").trim();
+    const installmentPlan = {};
+    if (Number.isFinite(depAmount) && depAmount > 0) installmentPlan.depositAmount = depAmount;
+    if (Number.isFinite(months) && months > 0) installmentPlan.months = months;
 
     const payload = {
       title,
@@ -994,9 +1037,7 @@
           ...(STATE.modalAmenities.length ? { amenities: STATE.modalAmenities.slice() } : {}),
           ...(landmarkDistance ? { landmarkDistance } : {}),
           ...(videoUrl ? { videoUrl } : {}),
-          ...(Number.isFinite(depPct) && depPct > 0 && Number.isFinite(months) && months > 0
-            ? { installmentPlan: { depositPercent: depPct, months } }
-            : {}),
+          ...(Object.keys(installmentPlan).length ? { installmentPlan } : {}),
         },
       },
     };
@@ -1066,6 +1107,11 @@
   });
 
   window.addEventListener("DOMContentLoaded", async () => {
+    if (queryStore) {
+      document.querySelectorAll('a[href="/"]').forEach((link) => {
+        link.setAttribute("href", `/?store=${encodeURIComponent(queryStore.toLowerCase().trim())}`);
+      });
+    }
     if (tenantSlug) {
       const label = document.getElementById("login-store-name");
       if (label) label.textContent = `Sign in to manage ${tenantSlug}.store254.co.ke`;

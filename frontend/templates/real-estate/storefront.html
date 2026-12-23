@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/templates/real-estate/styles.css?v=20261203j" />
+  <link rel="stylesheet" href="/templates/real-estate/styles.css?v=20261203v" />
   <style>
     body { margin: 0; background: #fafafa; color: #0f172a; font-family: "DM Sans", system-ui, sans-serif; }
   </style>
@@ -20,9 +20,9 @@
 <body>
   <div id="real-estate-template-mount"></div>
 
-  <script src="/templates/real-estate/theme-palette.js?v=20261203j"></script>
-  <script src="/templates/real-estate/mock-data.js?v=20261203j"></script>
-  <script src="/templates/real-estate/template.js?v=20261203j"></script>
+  <script src="/templates/real-estate/theme-palette.js?v=20261203v"></script>
+  <script src="/templates/real-estate/mock-data.js?v=20261203v"></script>
+  <script src="/templates/real-estate/template.js?v=20261203v"></script>
   <script>
     (async () => {
       const mountEl = document.getElementById("real-estate-template-mount");
@@ -30,12 +30,15 @@
 
       const host = window.location.hostname.toLowerCase();
       const params = new URLSearchParams(window.location.search);
-      const isLocal =
-        host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
-      const apiBase = isLocal ? "http://localhost:8787" : "";
+      const isStaticServe =
+        (host === "localhost" || host === "127.0.0.1") && window.location.port === "3000";
+      const apiBase = isStaticServe ? "http://localhost:8787" : "";
       let storeSlug = (params.get("store") || params.get("subdomain") || "").trim().toLowerCase();
       if (!storeSlug && host.endsWith(".store254.co.ke")) {
         const sub = host.slice(0, -".store254.co.ke".length);
+        if (sub && sub !== "www" && sub !== "api") storeSlug = sub;
+      } else if (!storeSlug && host.endsWith(".localhost")) {
+        const sub = host.slice(0, -".localhost".length);
         if (sub && sub !== "www" && sub !== "api") storeSlug = sub;
       }
 

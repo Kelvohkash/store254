@@ -1,7 +1,8 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { eq, and, desc, inArray, ne, asc } from "drizzle-orm";
+import { eq, and, desc, inArray, ne, asc, like } from "drizzle-orm";
 import type { AppEnv } from "../../types/context";
 import { createDb } from "../../db";
 import { tenants } from "../../db/schema/tenants";
@@ -17,9 +18,15 @@ import { sign, verify } from "hono/jwt";
 import { rateLimiter } from "../../security/rate-limiter";
 import { requireSecret } from "../../security/secrets";
 import { encryptPaymentConfig } from "../../security/payment-credentials";
+import { detectImageMimeFromBytes } from "../../lib/media-validation";
 import { platformBillingSettings } from "../../db/schema/platform-billing";
 import { copyrightReports } from "../../db/schema/copyright-reports";
-import { comparisonCategories, comparisonOffers, comparisonProducts } from "../../db/schema/price-comparisons";
+import { comparisonCategories, comparisonOffers, comparisonProducts, comparisonSubmissions } from "../../db/schema/price-comparisons";
+import { handleComparisonMcp } from "./comparison-mcp";
+import { comparisonOfferSchema } from "./comparison-offer.schema";
+import { approveComparisonOffer } from "./comparison-approval";
+import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
+import { linkNeighborsForNewLocation } from "./locations.service";
 import {
   executeImageTakedown,
   extractMediaReference,
@@ -44,34 +51,6 @@ const amendSubdomainSchema = z.object({
   subdomain: z.string().trim().min(2).max(32),
 });
 
-const comparisonOfferSchema = z.object({
-  sellerName: z.string().trim().min(1).max(120),
-  price: z.number().int().min(1).max(100_000_000),
-  offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]),
-  productUrl: z.string().trim().max(2048).optional().nullable(),
-  address: z.string().trim().max(240).optional().nullable(),
-  contactPhone: z.string().trim().max(32).optional().nullable(),
-}).superRefine((offer, ctx) => {
-  const hasUrl = Boolean(offer.productUrl?.trim());
-  const hasPhysicalDetails = Boolean(offer.address?.trim() || offer.contactPhone?.trim());
-  if (offer.offerType === "ONLINE" && !hasUrl) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Online offers need a product URL." });
-  }
-  if (offer.offerType === "PHYSICAL" && !hasPhysicalDetails) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["address"], message: "Physical shops need an address or phone number." });
-  }
-  if (offer.offerType === "BOTH" && (!hasUrl || !hasPhysicalDetails)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Offers available online and in person need a URL and shop address or phone number." });
-  }
-  if (hasUrl) {
-    try {
-      const url = new URL(offer.productUrl!);
-      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
-    } catch {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Enter a valid http or https product URL." });
-    }
-  }
-});
 
 const comparisonFilterSchema = z.object({
   key: z.string().trim().min(1).max(40).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
@@ -84,6 +63,14 @@ const comparisonCategorySchema = z.object({
   filters: z.array(comparisonFilterSchema).max(12).default([]),
   sortOrder: z.number().int().min(0).max(1000).default(0),
 });
+const platformLocationSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  countyId: z.string().trim().min(1).max(64),
+  constituencyId: z.string().trim().min(1).max(64),
+  kind: z.enum(["TOWN", "ESTATE", "SHOPPING_CENTRE", "TRADING_CENTRE"]),
+  latitude: z.number().min(-5).max(6).optional(),
+  longitude: z.number().min(33).max(42).optional(),
+});
 
 const comparisonProductSchema = z.object({
   title: z.string().trim().min(2).max(160),
@@ -91,20 +78,27 @@ const comparisonProductSchema = z.object({
   categoryId: z.string().trim().max(64).nullable().optional(),
   attributes: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   imageUrl: z.string().trim().max(2048).optional().nullable(),
+  imageUrls: z.array(z.string().trim().min(1).max(2048)).max(5).default([]),
   marketPrice: z.number().int().min(1).max(100_000_000).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
   isFeatured: z.boolean().default(false),
   offers: z.array(comparisonOfferSchema).max(30).default([]),
 }).superRefine((product, ctx) => {
-  if (product.status === "PUBLISHED" && product.offers.length === 0) {
+  const offers = Array.isArray(product.offers) ? product.offers : [];
+  if (product.status === "PUBLISHED" && offers.length === 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offers"], message: "Add at least one shop offer before publishing." });
   }
-  if (product.imageUrl?.trim()) {
+  const submittedImages = Array.isArray(product.imageUrls) ? product.imageUrls : [];
+  const imageUrls = submittedImages.length ? submittedImages : (product.imageUrl ? [product.imageUrl] : []);
+  for (const imageUrl of imageUrls) {
+    const uploadedComparisonImage = comparisonMediaKey(imageUrl);
     try {
-      const url = new URL(product.imageUrl);
-      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
+      if (!uploadedComparisonImage) {
+        const url = new URL(imageUrl);
+        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
+      }
     } catch {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageUrl"], message: "Enter a valid http or https image URL." });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageUrls"], message: "Enter valid http or https image URLs." });
     }
   }
 });
@@ -419,13 +413,86 @@ async function readComparisonProducts(db: ReturnType<typeof createDb>, productId
     list.push(offer);
     offersByProduct.set(offer.productId, list);
   }
-  return products.map((product) => ({ ...product, offers: offersByProduct.get(product.id) || [] }));
+  return products.map((product) => {
+    let imageUrls: string[] = [];
+    try { imageUrls = JSON.parse(product.imageUrls || "[]"); } catch { imageUrls = []; }
+    if (!Array.isArray(imageUrls)) imageUrls = [];
+    if (!imageUrls.length && product.imageUrl) imageUrls = [product.imageUrl];
+    return { ...product, imageUrls, offers: offersByProduct.get(product.id) || [] };
+  });
 }
 
 function comparisonSlug(value: string): string {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "product";
 }
+
+function adminLocationSlug(value: string): string {
+  return value.toLowerCase().trim().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "location";
+}
+
+platformAdminRouter.get("/locations", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const query = c.req.query("q")?.trim() || "";
+  const countyId = c.req.query("countyId")?.trim();
+  const conditions = [];
+  if (countyId) conditions.push(eq(kenyaLocations.countyId, countyId));
+  if (query) conditions.push(like(kenyaLocations.name, `%${query.replace(/[%_]/g, "\\$&")}%`));
+  const db = createDb(c.env.DB);
+  const locations = await db.select({
+    id: kenyaLocations.id, name: kenyaLocations.name, slug: kenyaLocations.slug,
+    countyId: kenyaLocations.countyId, countyName: kenyaCounties.name,
+    constituencyId: kenyaLocations.constituencyId, constituencyName: kenyaConstituencies.name,
+    kind: kenyaLocations.kind, latitude: kenyaLocations.latitude, longitude: kenyaLocations.longitude,
+  }).from(kenyaLocations)
+    .innerJoin(kenyaCounties, eq(kenyaLocations.countyId, kenyaCounties.id))
+    .innerJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(asc(kenyaLocations.name)).limit(50);
+  return c.json({ success: true, data: locations });
+});
+
+platformAdminRouter.post("/locations", zValidator("json", platformLocationSchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const body = c.req.valid("json");
+  const [county] = await db.select().from(kenyaCounties).where(eq(kenyaCounties.id, body.countyId)).limit(1);
+  const [constituency] = await db.select().from(kenyaConstituencies).where(and(eq(kenyaConstituencies.id, body.constituencyId), eq(kenyaConstituencies.countyId, body.countyId))).limit(1);
+  if (!county || !constituency) throw new AppError("Choose a constituency inside the selected county.", 400);
+  const id = `loc-adm-${generateUUID().slice(0, 12)}`;
+  const [location] = await db.insert(kenyaLocations).values({
+    id, countyId: county.id, constituencyId: constituency.id, name: body.name,
+    slug: `${adminLocationSlug(body.name)}-${id.slice(-4)}`, kind: body.kind,
+    latitude: body.latitude ?? constituency.centroidLat, longitude: body.longitude ?? constituency.centroidLng,
+    source: "MERCHANT", population: 0,
+  }).returning();
+  await linkNeighborsForNewLocation(db, location);
+  return c.json({ success: true, data: { ...location, countyName: county.name, constituencyName: constituency.name } }, 201);
+});
+
+platformAdminRouter.patch("/locations/:id", zValidator("json", platformLocationSchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database not ready", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const body = c.req.valid("json");
+  const [existing] = await db.select().from(kenyaLocations).where(eq(kenyaLocations.id, id)).limit(1);
+  if (!existing) throw new AppError("Location not found.", 404);
+  const [county] = await db.select().from(kenyaCounties).where(eq(kenyaCounties.id, body.countyId)).limit(1);
+  const [constituency] = await db.select().from(kenyaConstituencies).where(and(eq(kenyaConstituencies.id, body.constituencyId), eq(kenyaConstituencies.countyId, body.countyId))).limit(1);
+  if (!county || !constituency) throw new AppError("Choose a constituency inside the selected county.", 400);
+  const [location] = await db.update(kenyaLocations).set({
+    name: body.name, slug: `${adminLocationSlug(body.name)}-${id.slice(-4)}`,
+    countyId: county.id, constituencyId: constituency.id, kind: body.kind,
+    latitude: body.latitude ?? (body.constituencyId === existing.constituencyId ? existing.latitude : constituency.centroidLat),
+    longitude: body.longitude ?? (body.constituencyId === existing.constituencyId ? existing.longitude : constituency.centroidLng),
+  }).where(eq(kenyaLocations.id, id)).returning();
+  await db.update(comparisonOffers).set({
+    countyId: county.id,
+    countyName: county.name,
+    locationName: location.name,
+  }).where(eq(comparisonOffers.locationId, id));
+  return c.json({ success: true, data: { ...location, countyName: county.name, constituencyName: constituency.name } });
+});
 
 function comparisonCategoryValues(body: z.infer<typeof comparisonCategorySchema>, id?: string) {
   const categoryId = id || generateUUID();
@@ -477,27 +544,120 @@ platformAdminRouter.delete("/comparison-categories/:id", async (c) => {
   return c.json({ success: true });
 });
 
+platformAdminRouter.post("/mcp", handleComparisonMcp);
+platformAdminRouter.get("/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
+
 function comparisonOfferValues(productId: string, offers: z.infer<typeof comparisonOfferSchema>[]) {
   const now = new Date();
-  return offers.map((offer, sortOrder) => ({
+  return offers.map((offer, sortOrder) => {
+    const coverage = offer.coverage || (offer.offerType === "PHYSICAL" ? "LOCAL" : "GLOBAL");
+    return {
     id: generateUUID(),
     productId,
     sellerName: offer.sellerName,
     price: offer.price,
     offerType: offer.offerType,
+    delivery: offer.delivery,
+    condition: offer.condition,
+    coverage,
+    countyId: coverage === "LOCAL" ? offer.countyId?.trim() || null : null,
+    countyName: coverage === "LOCAL" ? offer.countyName?.trim() || null : null,
+    locationId: coverage === "LOCAL" ? offer.locationId?.trim() || null : null,
+    locationName: coverage === "LOCAL" ? offer.locationName?.trim() || null : null,
     productUrl: offer.productUrl?.trim() || null,
     address: offer.address?.trim() || null,
     contactPhone: offer.contactPhone?.trim() || null,
     sortOrder,
     createdAt: now,
     updatedAt: now,
-  }));
+    };
+  });
 }
+
+function comparisonMediaKey(imageUrl: string | null | undefined): string | null {
+  const match = String(imageUrl || "").match(/^\/api\/media\/platform\/(comparison-[a-zA-Z0-9-]+\.(?:jpg|png|webp))$/);
+  return match ? `platform/${match[1]}` : null;
+}
+
+async function deleteComparisonMedia(c: Context<AppEnv>, imageUrl: string | null | undefined): Promise<void> {
+  const key = comparisonMediaKey(imageUrl);
+  if (!key || !c.env?.MEDIA_BUCKET) return;
+  try { await c.env.MEDIA_BUCKET.delete(key); } catch { /* Database writes should not fail if old media cleanup fails. */ }
+}
+
+const comparisonMediaBodyLimit = bodyLimit({ maxSize: 6 * 1024 * 1024 });
+
+
+platformAdminRouter.get("/comparison-submissions", async (c) => {
+  if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
+  const rows = await createDb(c.env.DB).select({
+    id: comparisonSubmissions.id, productId: comparisonSubmissions.productId,
+    productTitle: comparisonProducts.title, offerData: comparisonSubmissions.offerData,
+    contactEmail: comparisonSubmissions.contactEmail, status: comparisonSubmissions.status,
+    createdAt: comparisonSubmissions.createdAt,
+  }).from(comparisonSubmissions).innerJoin(comparisonProducts, eq(comparisonSubmissions.productId, comparisonProducts.id))
+    .where(eq(comparisonSubmissions.status, "PENDING")).orderBy(desc(comparisonSubmissions.createdAt));
+  return c.json({ success: true, data: rows });
+});
+
+platformAdminRouter.post("/comparison-submissions/:id/review",
+  zValidator("json", z.object({ decision: z.enum(["APPROVE", "REJECT"]) })), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const [submission] = await db.select().from(comparisonSubmissions).where(eq(comparisonSubmissions.id, id)).limit(1);
+  if (!submission) return c.json({ success: false, error: { message: "Submission not found." } }, 404);
+  if (submission.status !== "PENDING") return c.json({ success: false, error: { message: "Submission already reviewed." } }, 409);
+  const now = new Date();
+  if (c.req.valid("json").decision === "REJECT") {
+    const rejected = await db.update(comparisonSubmissions).set({ status: "REJECTED", reviewedAt: now })
+      .where(and(eq(comparisonSubmissions.id, id), eq(comparisonSubmissions.status, "PENDING"))).returning({ id: comparisonSubmissions.id });
+    if (!rejected.length) return c.json({ success: false, error: { message: "Submission already reviewed." } }, 409);
+  } else {
+    const [product] = await db.select({ status: comparisonProducts.status }).from(comparisonProducts)
+      .where(eq(comparisonProducts.id, submission.productId)).limit(1);
+    if (product?.status !== "PUBLISHED") return c.json({ success: false, error: { message: "Product must be published before approval." } }, 409);
+    const offer = comparisonOfferSchema.parse(JSON.parse(submission.offerData));
+    const approved = await approveComparisonOffer(c.env.DB, id, submission.productId, offer, now);
+    if (!approved) return c.json({ success: false, error: { message: "Submission or product changed. Refresh and try again." } }, 409);
+  }
+  return c.json({ success: true });
+});
 
 platformAdminRouter.get("/comparisons", async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB)) });
 });
+
+platformAdminRouter.post(
+  "/comparisons/media",
+  rateLimiter({ max: 20, windowMs: 60 * 1000, binding: "SENSITIVE_RATE_LIMITER" }),
+  comparisonMediaBodyLimit,
+  async (c) => {
+    if (!c.env?.MEDIA_BUCKET) throw new AppError("Media storage is not configured or unavailable.", 503, "STORAGE_UNAVAILABLE");
+    const formData = await c.req.formData().catch(() => null);
+    if (!formData) throw new AppError("Invalid multipart form data.", 400, "INVALID_FORM_DATA");
+    const file = formData.get("file");
+    if (!file || typeof file !== "object" || typeof (file as Blob).arrayBuffer !== "function") {
+      throw new AppError("Choose a product image to upload.", 400, "FILE_REQUIRED");
+    }
+    const image = file as Blob;
+    if (image.size <= 0) throw new AppError("Uploaded image is empty.", 400, "EMPTY_FILE");
+    if (image.size > 5 * 1024 * 1024) throw new AppError("Image exceeds the 5 MB maximum size.", 400, "FILE_TOO_LARGE");
+    const buffer = await image.arrayBuffer();
+    const detectedMime = detectImageMimeFromBytes(new Uint8Array(buffer));
+    const extension: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    if (!detectedMime || !extension[detectedMime]) {
+      throw new AppError("Upload a JPEG, PNG, or WebP image.", 400, "UNSUPPORTED_MEDIA_TYPE");
+    }
+    const fileName = `comparison-${generateUUID()}.${extension[detectedMime]}`;
+    const key = `platform/${fileName}`;
+    await c.env.MEDIA_BUCKET.put(key, buffer, {
+      httpMetadata: { contentType: detectedMime, cacheControl: "public, max-age=31536000, immutable" },
+    });
+    return c.json({ success: true, data: { url: `/api/media/${key}`, key, contentType: detectedMime, size: image.size } }, 201);
+  }
+);
 
 platformAdminRouter.get("/comparisons/sitemap", async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
@@ -512,6 +672,8 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
   const db = createDb(c.env.DB);
   const id = generateUUID();
   const now = new Date();
+  const imageUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
+  const offersInput = Array.isArray(body.offers) ? body.offers : [];
   await db.insert(comparisonProducts).values({
     id,
     title: body.title,
@@ -520,13 +682,14 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
     categoryId: body.categoryId || null,
     attributes: JSON.stringify(body.attributes),
     imageUrl: body.imageUrl?.trim() || null,
+    imageUrls: JSON.stringify(imageUrls.length ? imageUrls : (body.imageUrl ? [body.imageUrl] : [])),
     marketPrice: body.marketPrice ?? null,
     status: body.status,
     isFeatured: body.isFeatured,
     createdAt: now,
     updatedAt: now,
   });
-  const offers = comparisonOfferValues(id, body.offers);
+  const offers = comparisonOfferValues(id, offersInput);
   if (offers.length) await db.insert(comparisonOffers).values(offers);
   return c.json({ success: true, data: (await readComparisonProducts(db, id))[0] }, 201);
 });
@@ -535,25 +698,32 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   const db = createDb(c.env.DB);
   const id = c.req.param("id");
-  const [existing] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  const [existing] = await db.select({ id: comparisonProducts.id, imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
   if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
   const body = c.req.valid("json");
   const now = new Date();
+  const submittedImages = Array.isArray(body.imageUrls) ? body.imageUrls : [];
+  const nextImageUrls = submittedImages.length ? submittedImages : (body.imageUrl ? [body.imageUrl] : []);
   await db.update(comparisonProducts).set({
     title: body.title,
     description: body.description,
     slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
     categoryId: body.categoryId || null,
     attributes: JSON.stringify(body.attributes),
-    imageUrl: body.imageUrl?.trim() || null,
+    imageUrl: nextImageUrls[0] || null,
+    imageUrls: JSON.stringify(nextImageUrls),
     marketPrice: body.marketPrice ?? null,
     status: body.status,
     isFeatured: body.isFeatured,
     updatedAt: now,
   }).where(eq(comparisonProducts.id, id));
   await db.delete(comparisonOffers).where(eq(comparisonOffers.productId, id));
-  const offers = comparisonOfferValues(id, body.offers);
+  const offers = comparisonOfferValues(id, Array.isArray(body.offers) ? body.offers : []);
   if (offers.length) await db.insert(comparisonOffers).values(offers);
+  let previousImageUrls: string[] = [];
+  try { previousImageUrls = JSON.parse(existing.imageUrls || "[]"); } catch { previousImageUrls = []; }
+  if (!previousImageUrls.length && existing.imageUrl) previousImageUrls = [existing.imageUrl];
+  for (const imageUrl of previousImageUrls) if (!nextImageUrls.includes(imageUrl)) await deleteComparisonMedia(c, imageUrl);
   return c.json({ success: true, data: (await readComparisonProducts(db, id))[0] });
 });
 
@@ -561,9 +731,13 @@ platformAdminRouter.delete("/comparisons/:id", async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   const db = createDb(c.env.DB);
   const id = c.req.param("id");
-  const [existing] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  const [existing] = await db.select({ id: comparisonProducts.id, imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
   if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
   await db.delete(comparisonProducts).where(eq(comparisonProducts.id, id));
+  let imageUrls: string[] = [];
+  try { imageUrls = JSON.parse(existing.imageUrls || "[]"); } catch { imageUrls = []; }
+  if (!imageUrls.length && existing.imageUrl) imageUrls = [existing.imageUrl];
+  for (const imageUrl of imageUrls) await deleteComparisonMedia(c, imageUrl);
   return c.json({ success: true, message: "Comparison product deleted." });
 });
 

@@ -779,8 +779,17 @@ function appendComparisonOffer(parent, offer, isBest = false) {
   seller.textContent = offer.sellerName || "Seller";
   const meta = document.createElement("span");
   const location = [offer.address, offer.contactPhone].filter(Boolean).join(" · ");
-  meta.textContent = location || (offer.offerType === "PHYSICAL" ? "Visit shop" : "Online store");
-  details.append(seller, meta);
+  if (offer.coverage === "LOCAL") {
+    const area = [offer.countyName, offer.constituencyName, offer.locationName].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+    meta.textContent = area || location || "Local store";
+  } else {
+    meta.textContent = location || "Country wide";
+  }
+  const facts = document.createElement("span");
+  const condition = String(offer.condition || "UNSPECIFIED").toLowerCase();
+  const delivery = offer.delivery === "YES" ? "Available" : offer.delivery === "NO" ? "Not available" : "Unspecified";
+  facts.textContent = `Condition: ${condition.charAt(0).toUpperCase() + condition.slice(1)} · Delivery: ${delivery}`;
+  details.append(seller, meta, facts);
   const price = document.createElement("b");
   price.textContent = formatComparisonPrice(offer.price);
   row.append(details, price);
@@ -813,6 +822,33 @@ function appendComparisonOffer(parent, offer, isBest = false) {
 let comparisonProductsCache = [];
 let comparisonCategoriesCache = [];
 const comparisonFilterState = { category: "", values: {} };
+
+function getComparisonOffersForBuyer(offers) {
+  const buyerLocation = typeof window.getStore254BuyerLocation === "function" ? window.getStore254BuyerLocation() : null;
+  if (!buyerLocation?.countyId) return offers;
+  const normalize = (value) => String(value || "").trim().toLowerCase();
+  return offers.filter((offer) => {
+    if (offer.coverage !== "LOCAL" || !offer.countyId) return true;
+    if (offer.countyId !== buyerLocation.countyId) return false;
+    if (offer.locationId && buyerLocation.locationId && offer.locationId !== buyerLocation.locationId) return false;
+    if (!offer.locationId && offer.locationName && buyerLocation.locationName && normalize(offer.locationName) !== normalize(buyerLocation.locationName)) return false;
+    return true;
+  });
+}
+
+function renderComparisonLocationHint() {
+  const label = document.getElementById("comparison-location-label");
+  const button = document.querySelector("[data-comparison-location-picker]");
+  if (!label || !button) return;
+  const location = typeof window.getStore254BuyerLocation === "function" ? window.getStore254BuyerLocation() : null;
+  if (location?.countyId) {
+    label.textContent = `Showing global offers and local offers near ${[location.locationName, location.countyName].filter(Boolean).join(", ")}.`;
+    button.textContent = "Change location";
+  } else {
+    label.textContent = "Global offers are shown everywhere. Set a location to check nearby shops.";
+    button.textContent = "Set location";
+  }
+}
 
 function renderComparisonFilters() {
   const host = document.getElementById("comparison-catalog-filters");
@@ -850,6 +886,7 @@ function renderFeaturedComparisons(products) {
   const grid = document.getElementById("platform-comparisons-grid");
   if (!section || !grid) return;
   grid.replaceChildren();
+  renderComparisonLocationHint();
   const shownProducts = products.filter((product) => {
     if (comparisonFilterState.category && product.categoryId !== comparisonFilterState.category) return false;
     let attributes = {}; try { attributes = typeof product.attributes === "string" ? JSON.parse(product.attributes || "{}") : product.attributes || {}; } catch {}
@@ -857,18 +894,29 @@ function renderFeaturedComparisons(products) {
   });
   section.classList.toggle("hidden", !products.length);
   for (const product of shownProducts) {
-    const offers = Array.isArray(product.offers) ? [...product.offers].sort((a, b) => Number(a.price) - Number(b.price)) : [];
-    if (!offers.length) continue;
+    const allOffers = Array.isArray(product.offers) ? [...product.offers].sort((a, b) => Number(a.price) - Number(b.price)) : [];
+    if (!allOffers.length) continue;
+    const offers = getComparisonOffersForBuyer(allOffers);
     const card = document.createElement("article");
     card.className = "comparison-product-card";
-    const imageUrl = safeShowcaseImageUrl(product.imageUrl);
+    const productImages = (Array.isArray(product.imageUrls) ? product.imageUrls : []).map(safeShowcaseImageUrl).filter(Boolean);
+    const imageUrl = safeShowcaseImageUrl(product.imageUrl) || productImages[0] || "";
     if (imageUrl) {
       const image = document.createElement("img");
       image.className = "comparison-product-image";
       image.src = imageUrl;
       image.alt = product.title || "Product";
       image.loading = "lazy";
-      card.append(image);
+      const imageFrame = document.createElement("div");
+      imageFrame.className = "comparison-product-image-frame";
+      imageFrame.append(image);
+      if (productImages.length > 1) {
+        const photoCount = document.createElement("span");
+        photoCount.className = "comparison-product-photo-count";
+        photoCount.textContent = `${productImages.length} photos`;
+        imageFrame.append(photoCount);
+      }
+      card.append(imageFrame);
     } else card.classList.add("comparison-product-no-image");
     const body = document.createElement("div");
     body.className = "comparison-product-body";
@@ -886,25 +934,27 @@ function renderFeaturedComparisons(products) {
     const pricePanel = document.createElement("div");
     pricePanel.className = "comparison-price-panel";
     const best = offers[0];
-    const bestPrice = document.createElement("div");
-    bestPrice.innerHTML = `<span>Lowest listed price</span><strong>${formatComparisonPrice(best.price)}</strong>`;
-    pricePanel.append(bestPrice);
+    if (best) {
+      const bestPrice = document.createElement("div");
+      bestPrice.innerHTML = `<span>Lowest listed price</span><strong>${formatComparisonPrice(best.price)}</strong>`;
+      pricePanel.append(bestPrice);
+    } else {
+      const none = document.createElement("div"); none.className = "comparison-no-local-offers"; none.textContent = "No sellers listed in this area"; pricePanel.append(none);
+    }
     if (Number(product.marketPrice) > 0) {
       const benchmark = document.createElement("div");
       benchmark.innerHTML = `<span>Market price</span><strong>${formatComparisonPrice(product.marketPrice)}</strong>`;
       pricePanel.append(benchmark);
     }
     body.append(pricePanel);
-    appendComparisonOffer(body, best, true);
-    if (product.slug) { const details = document.createElement("a"); details.className = "comparison-product-details-link"; details.href = `/compare/${encodeURIComponent(product.slug)}`; details.textContent = `View all ${offers.length} seller${offers.length === 1 ? "" : "s"}`; body.append(details); }
-    if (offers.length > 1) {
-      const more = document.createElement("details");
-      more.className = "comparison-more-offers";
-      const summary = document.createElement("summary");
-      summary.textContent = `Compare ${offers.length} sellers`;
-      more.append(summary);
-      offers.slice(1).forEach((offer) => appendComparisonOffer(more, offer));
-      body.append(more);
+    if (best) appendComparisonOffer(body, best, true);
+    if (product.slug) { const details = document.createElement("a"); details.className = "comparison-product-details-link"; details.href = `/compare/${encodeURIComponent(product.slug)}`; details.textContent = `View all ${offers.length || allOffers.length} seller${(offers.length || allOffers.length) === 1 ? "" : "s"}`; body.append(details); }
+    if (product.slug) {
+      const submit = document.createElement("a");
+      submit.className = "comparison-product-details-link";
+      submit.href = "/compare/" + encodeURIComponent(product.slug) + "#submit-price";
+      submit.textContent = "Add your price";
+      body.append(submit);
     }
     card.append(body);
     grid.append(card);
@@ -914,6 +964,13 @@ function renderFeaturedComparisons(products) {
   }
   section.classList.toggle("hidden", grid.children.length === 0);
 }
+
+window.addEventListener("store254:buyer-location-changed", () => renderFeaturedComparisons(comparisonProductsCache));
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-comparison-location-picker]")) return;
+  if (typeof window.toggleMarketplaceLocationPanel === "function") void window.toggleMarketplaceLocationPanel(true);
+  else document.getElementById("marketplace-location-selector-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
+});
 
 async function loadFeaturedComparisons() {
   try {

@@ -19,6 +19,19 @@
     return formatted;
   }
 
+  function normalizeSizeForMatch(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[*×]/g, "x")
+      .replace(/\s*x\s*/g, "x")
+      .replace(/\bacres\b/g, "acre")
+      .replace(/\b0\.5\b/g, "1/2")
+      .replace(/\b0\.25\b/g, "1/4")
+      .replace(/\b0\.125\b/g, "1/8")
+      .replace(/\b0\.75\b/g, "3/4")
+      .replace(/\s+/g, "");
+  }
+
   function buildWhatsappUrl(rawPhoneOrUrl, messageText) {
     const raw = String(rawPhoneOrUrl || "").trim();
     if (!raw) return "";
@@ -132,9 +145,7 @@
         categoryFilter: "",
         houseTypeFilter: "",
         bedroomsFilter: "",
-        plotSizeFilter: "",
-        acresFilter: "",
-        titleStatusFilter: "",
+        sizeFilter: "",
         amenityFilter: "",
         minPrice: "",
         maxPrice: "",
@@ -142,9 +153,9 @@
         activeListingId: null,
         galleryIndex: 0,
         detailTab: "photos", // photos | video | map
-        calcMonths: 12,
-        calcDepositPct: 30,
+        pastHero: false,
       };
+      this._onWindowScroll = null;
     }
 
     getEnabledCapabilities() {
@@ -219,24 +230,22 @@
           if (!hType.includes(s.houseTypeFilter.toLowerCase())) return false;
         }
 
-        if (s.plotSizeFilter) {
-          const plot = String(item.specs?.plotSize || "").toLowerCase();
-          if (!plot.includes(s.plotSizeFilter.toLowerCase())) return false;
-        }
-
-        if (s.acresFilter) {
-          const ac = `${item.specs?.acres || ""} ${item.specs?.plotSize || ""} ${item.title || ""}`.toLowerCase();
-          if (!ac.includes(s.acresFilter.toLowerCase())) return false;
-        }
-
-        if (s.titleStatusFilter) {
-          const badge = `${item.verificationBadge || ""} ${item.specs?.titleType || ""}`.toLowerCase();
-          if (!badge.includes(s.titleStatusFilter.toLowerCase())) return false;
+        if (s.sizeFilter) {
+          const wantSize = normalizeSizeForMatch(s.sizeFilter);
+          const haveSize = normalizeSizeForMatch(
+            `${item.specs?.plotSize || ""} ${item.specs?.acres || ""} ${item.title || ""}`
+          );
+          if (wantSize && !haveSize.includes(wantSize)) return false;
         }
 
         if (s.amenityFilter) {
-          const amText = `${(item.amenities || []).join(" ")} ${item.description || ""} ${item.location?.landmarkDistance || ""}`.toLowerCase();
-          if (!amText.includes(s.amenityFilter.toLowerCase())) return false;
+          const wantAm = s.amenityFilter.toLowerCase().trim();
+          const amText = `${(item.amenities || []).join(" ")} ${item.verificationBadge || ""} ${item.specs?.titleType || ""} ${item.description || ""} ${item.location?.landmarkDistance || ""}`.toLowerCase();
+          if (wantAm === "close to school" || wantAm === "near schools") {
+            if (!amText.includes("school")) return false;
+          } else if (!amText.includes(wantAm)) {
+            return false;
+          }
         }
 
         if (minP > 0 && Number(item.price?.amount || 0) < minP) return false;
@@ -289,7 +298,7 @@
         ${this.renderTrustBannerHtml(caps)}
         ${this.renderListingsSectionHtml(filtered, caps)}
         ${caps.hasLand ? this.renderLandTimelineHtml() : ""}
-        ${this.renderAboutAndLeadSectionHtml(caps)}
+        ${this.renderAboutAndLeadSectionHtml()}
         ${this.renderFooterHtml(tabs, locations)}
         ${waGeneral ? `<a class="re-floating-wa" href="${escapeHtml(waGeneral)}" target="_blank" rel="noopener noreferrer">💬 Chat on WhatsApp</a>` : ""}
         ${this.renderMobileBottomBar(waGeneral, telHref)}
@@ -307,7 +316,7 @@
         : initial;
 
       return `
-        <header class="re-header">
+        <header class="re-header ${this.state.pastHero ? "is-past-hero" : ""}">
           <div class="re-container re-header-inner">
             <a href="#re-top" class="re-brand-link">
               <span class="re-brand-logo">${logoInner}</span>
@@ -317,14 +326,17 @@
               </span>
             </a>
 
-            <nav class="re-nav-links" aria-label="Switch property category">
-              ${tabs
-                .map(
-                  (t) =>
-                    `<button type="button" class="re-nav-btn ${this.state.tab === t.id ? "is-active" : ""}" data-re-tab="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`
-                )
-                .join("")}
-            </nav>
+            <div id="re-header-switcher" class="re-header-switcher ${this.state.pastHero ? "is-visible" : ""}">
+              <span class="re-switcher-prompt">Select to browse:</span>
+              <nav class="re-nav-links" aria-label="Switch property category">
+                ${tabs
+                  .map(
+                    (t) =>
+                      `<button type="button" class="re-nav-btn ${this.state.tab === t.id ? "is-active" : ""}" data-re-tab="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`
+                  )
+                  .join("")}
+              </nav>
+            </div>
 
             <div class="re-header-actions">
               ${
@@ -351,7 +363,6 @@
           <div class="re-hero-bg" ${bgStyle}></div>
           <div class="re-hero-overlay"></div>
           <div class="re-container re-hero-content">
-            <span class="re-hero-kicker">🇰🇪 ${escapeHtml(this.agency.heroBadge || "Verified Kenyan Real Estate • Ready Title Deeds")}</span>
             <h1 class="re-hero-title">${escapeHtml(this.agency.tagline)}</h1>
             <p class="re-hero-sub">${escapeHtml(this.agency.description || "")}</p>
 
@@ -385,24 +396,33 @@
     renderTrustBannerHtml(caps) {
       const trust = this.agency.templateConfig?.trustSignals || {};
       const stats = this.agency.stats || { yearsExperience: 5, propertiesSold: 120, happyClients: 300 };
+      const happyCount = Number(stats.happyClients ?? 300);
+      const icons = {
+        deed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>',
+        verified: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>',
+        visit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+        installments: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>',
+        clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      };
       const signals = [];
       if (trust.readyTitleDeeds !== false) {
-        signals.push({ icon: "📜", title: "Ready Title Deeds", sub: "Ardhisasa verifiable searches" });
+        signals.push({ icon: icons.deed, title: "Ready Title Deeds" });
       }
       if (trust.verifiedProperties !== false) {
-        signals.push({ icon: "✓", title: "Verified Properties", sub: "Due diligence completed" });
+        signals.push({ icon: icons.verified, title: "Verified Properties" });
       }
       if (trust.freeSiteVisits !== false) {
-        signals.push({ icon: "🚐", title: "Free Site Visits", sub: "Guided property tours" });
+        signals.push({ icon: icons.visit, title: "Free Site Visits" });
       }
       if (caps.hasInstallment && trust.flexibleInstallments !== false) {
-        signals.push({ icon: "💳", title: "Flexible Installments", sub: "Pay deposit + monthly plan" });
+        signals.push({ icon: icons.installments, title: "Flexible Installments" });
       }
-      signals.push({
-        icon: "🏠",
-        title: `${Number(stats.happyClients || 300).toLocaleString()}+ Happy Clients`,
-        sub: `${Number(stats.propertiesSold || 120).toLocaleString()}+ deals closed`,
-      });
+      if (Number.isFinite(happyCount) && happyCount > 0) {
+        signals.push({
+          icon: icons.clients,
+          title: `${happyCount.toLocaleString()}+ Happy Clients`,
+        });
+      }
 
       return `
         <section class="re-trust-strip" aria-label="Agency trust highlights">
@@ -416,7 +436,6 @@
                     <span class="re-trust-icon" aria-hidden="true">${sig.icon}</span>
                     <span class="re-trust-text">
                       <strong>${escapeHtml(sig.title)}</strong>
-                      <span>${escapeHtml(sig.sub)}</span>
                     </span>
                   </div>`
                 )
@@ -441,38 +460,40 @@
         ])
       );
 
-      const dynamicDimensions = Array.from(
-        new Set([
-          "50x100",
-          "100x100",
-          "40x80",
-          ...this.listings.filter((l) => l.category === "land").map((l) => l.specs?.plotSize).filter(Boolean),
-        ])
+      const landListings = this.listings.filter((l) => l.category === "land");
+      const registeredSizes = Array.from(
+        new Set(
+          landListings
+            .flatMap((l) => [l.specs?.plotSize, l.specs?.acres])
+            .map((v) => String(v || "").trim())
+            .filter(Boolean)
+        )
       );
 
-      const dynamicAcres = Array.from(
-        new Set([
-          "1/8 Acre",
-          "1/4 Acre",
-          "1/2 Acre",
-          "1 Acre",
-          "5 Acres",
-          ...this.listings.filter((l) => l.category === "land").map((l) => l.specs?.acres).filter(Boolean),
-        ])
-      );
-
-      const relevantAmenitiesSource = isLandTab
-        ? this.listings.filter((l) => l.category === "land")
+      const relevantListings = isLandTab
+        ? landListings
         : this.listings.filter((l) => l.category !== "land");
 
+      const registeredLocations = Array.from(
+        new Set(
+          relevantListings
+            .flatMap((l) => [l.location?.town, l.location?.county])
+            .map((v) => String(v || "").trim())
+            .filter(Boolean)
+        )
+      );
+
       const baseAmenities = isLandTab
-        ? ["Water", "School", "Hospital", "Electricity", "Access Road", "Beaconed"]
-        : ["Water", "School", "Hospital", "DSQ", "KPLC Token", "Parking"];
+        ? ["Ready Title Deed", "Close to School", "Water on Site", "Near Hospitals", "Electricity / KPLC", "Graded Access Roads", "Beaconed"]
+        : ["Ready Title Deed", "Close to School", "Water", "Near Hospitals", "Self-Contained DSQ", "KPLC Token Meter", "Parking"];
 
       const dynamicAmenities = Array.from(
         new Set([
+          ...relevantListings
+            .flatMap((l) => [...(l.amenities || []), l.verificationBadge])
+            .map((v) => String(v || "").trim())
+            .filter(Boolean),
           ...baseAmenities,
-          ...relevantAmenitiesSource.flatMap((l) => l.amenities || []).filter(Boolean),
         ])
       );
 
@@ -500,53 +521,67 @@
                 ${
                   isLandTab
                     ? `
-                      <select id="re-filter-plotsize" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by plot dimension">
-                        <option value="">Any Plot Dimension</option>
-                        ${dynamicDimensions
-                          .map((d) => `<option value="${escapeHtml(d)}" ${this.state.plotSizeFilter === d ? "selected" : ""}>${escapeHtml(d)}</option>`)
-                          .join("")}
-                      </select>
-                      <select id="re-filter-acres" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by acres">
-                        <option value="">Any Acreage</option>
-                        ${dynamicAcres
-                          .map((ac) => `<option value="${escapeHtml(ac)}" ${this.state.acresFilter === ac ? "selected" : ""}>${escapeHtml(ac)}</option>`)
-                          .join("")}
-                      </select>
-                      <select id="re-filter-title" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by title status">
-                        <option value="">Any Title Status</option>
-                        <option value="Ready Title" ${this.state.titleStatusFilter === "Ready Title" ? "selected" : ""}>Ready Title Deed</option>
-                        <option value="Freehold" ${this.state.titleStatusFilter === "Freehold" ? "selected" : ""}>Freehold</option>
-                        <option value="Leasehold" ${this.state.titleStatusFilter === "Leasehold" ? "selected" : ""}>Leasehold</option>
-                        <option value="Mother Title" ${this.state.titleStatusFilter === "Mother Title" ? "selected" : ""}>Mother Title</option>
-                      </select>
-                      <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by land amenities">
-                        <option value="">Any Land Amenity (Water, Schools...)</option>
-                        ${dynamicAmenities
-                          .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
-                          .join("")}
-                      </select>
+                      <div class="re-filter-field">
+                        <label for="re-filter-size">Size</label>
+                        <input id="re-filter-size" type="search" list="re-size-suggestions" class="re-input re-filter-control" placeholder="e.g. 50*100 or 0.5 acres" value="${escapeHtml(this.state.sizeFilter)}" aria-label="Filter by registered plot or acre size" />
+                        <datalist id="re-size-suggestions">
+                          ${registeredSizes.map((sz) => `<option value="${escapeHtml(sz)}"></option>`).join("")}
+                        </datalist>
+                      </div>
+                      <div class="re-filter-field">
+                        <label for="re-filter-location">Location</label>
+                        <input id="re-filter-location" type="search" list="re-filter-loc-suggestions" class="re-input re-filter-control" placeholder="e.g. Kenol, Kandara" value="${escapeHtml(this.state.locationQuery)}" aria-label="Filter by location" />
+                        <datalist id="re-filter-loc-suggestions">
+                          ${registeredLocations.map((loc) => `<option value="${escapeHtml(loc)}"></option>`).join("")}
+                        </datalist>
+                      </div>
+                      <div class="re-filter-field">
+                        <label for="re-filter-amenity">Amenities</label>
+                        <select id="re-filter-amenity" class="re-select re-filter-control" aria-label="Filter by land amenities">
+                          <option value="">All Amenities</option>
+                          ${dynamicAmenities
+                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                            .join("")}
+                        </select>
+                      </div>
                     `
                     : `
-                      <select id="re-filter-house-type" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house style">
-                        <option value="">All House Styles</option>
-                        ${dynamicHouseTypes
-                          .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
-                          .join("")}
-                      </select>
-                      <select id="re-filter-bedrooms" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by bedrooms">
-                        <option value="">Any Bedrooms</option>
-                        <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
-                        <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
-                        <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
-                        <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
-                        <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
-                      </select>
-                      <select id="re-filter-amenity" class="re-select" style="width:auto;padding:0.42rem 0.7rem;font-size:0.8rem" aria-label="Filter by house amenities">
-                        <option value="">Any Amenity (Water, Schools...)</option>
-                        ${dynamicAmenities
-                          .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
-                          .join("")}
-                      </select>
+                      <div class="re-filter-field">
+                        <label for="re-filter-house-type">House Style</label>
+                        <select id="re-filter-house-type" class="re-select re-filter-control" aria-label="Filter by house style">
+                          <option value="">All Styles</option>
+                          ${dynamicHouseTypes
+                            .map((ht) => `<option value="${escapeHtml(ht)}" ${this.state.houseTypeFilter === ht ? "selected" : ""}>${escapeHtml(ht)}</option>`)
+                            .join("")}
+                        </select>
+                      </div>
+                      <div class="re-filter-field">
+                        <label for="re-filter-bedrooms">Bedrooms</label>
+                        <select id="re-filter-bedrooms" class="re-select re-filter-control" aria-label="Filter by bedrooms">
+                          <option value="">Any Bedrooms</option>
+                          <option value="1" ${this.state.bedroomsFilter === "1" ? "selected" : ""}>1 Bedroom</option>
+                          <option value="2" ${this.state.bedroomsFilter === "2" ? "selected" : ""}>2 Bedrooms</option>
+                          <option value="3" ${this.state.bedroomsFilter === "3" ? "selected" : ""}>3 Bedrooms</option>
+                          <option value="4" ${this.state.bedroomsFilter === "4" ? "selected" : ""}>4 Bedrooms</option>
+                          <option value="5+" ${this.state.bedroomsFilter === "5+" ? "selected" : ""}>5+ Bedrooms</option>
+                        </select>
+                      </div>
+                      <div class="re-filter-field">
+                        <label for="re-filter-location">Location</label>
+                        <input id="re-filter-location" type="search" list="re-filter-loc-suggestions" class="re-input re-filter-control" placeholder="e.g. Kenol, Kiambu" value="${escapeHtml(this.state.locationQuery)}" aria-label="Filter by location" />
+                        <datalist id="re-filter-loc-suggestions">
+                          ${registeredLocations.map((loc) => `<option value="${escapeHtml(loc)}"></option>`).join("")}
+                        </datalist>
+                      </div>
+                      <div class="re-filter-field">
+                        <label for="re-filter-amenity">Amenities</label>
+                        <select id="re-filter-amenity" class="re-select re-filter-control" aria-label="Filter by house amenities">
+                          <option value="">All Amenities</option>
+                          ${dynamicAmenities
+                            .map((am) => `<option value="${escapeHtml(am)}" ${this.state.amenityFilter === am ? "selected" : ""}>${escapeHtml(am)}</option>`)
+                            .join("")}
+                        </select>
+                      </div>
                     `
                 }
               </div>
@@ -594,9 +629,7 @@
       const specs = [];
       if (item.category === "land") {
         if (item.specs?.plotSize) specs.push(item.specs.plotSize);
-        if (item.specs?.acres) specs.push(item.specs.acres);
-        if (item.specs?.titleType) specs.push(item.specs.titleType);
-        if (item.specs?.zoning) specs.push(item.specs.zoning);
+        if (item.specs?.acres && item.specs.acres !== item.specs?.plotSize) specs.push(item.specs.acres);
       } else {
         if (item.specs?.houseType) specs.push(item.specs.houseType);
         if (item.specs?.bedrooms !== undefined) {
@@ -633,11 +666,17 @@
           <div class="re-card-body">
             <div class="re-card-price-row">
               <span class="re-card-price re-tabular">${escapeHtml(formatKes(item.price?.amount, item.price?.period))}</span>
-              ${
-                item.price?.installmentPlan?.depositPercent
-                  ? `<span class="re-card-deposit-tag">Deposit ${item.price.installmentPlan.depositPercent}%</span>`
-                  : ""
-              }
+              ${(() => {
+                const plan = item.price?.installmentPlan;
+                const priceNum = Number(item.price?.amount || 0);
+                const depAmt = Number(plan?.depositAmount || 0) ||
+                  (plan?.depositPercent && priceNum > 0
+                    ? Math.round((priceNum * Number(plan.depositPercent)) / 100)
+                    : 0);
+                return depAmt > 0
+                  ? `<span class="re-card-deposit-tag">Deposit ${escapeHtml(formatKes(depAmt))}</span>`
+                  : "";
+              })()}
             </div>
             <h3 class="re-card-title" data-re-open-detail="${escapeHtml(item.id)}">${escapeHtml(item.title)}</h3>
             <p class="re-card-loc">📍 ${escapeHtml(locLine)}</p>
@@ -712,16 +751,9 @@
       `;
     }
 
-    renderAboutAndLeadSectionHtml(caps) {
+    renderAboutAndLeadSectionHtml() {
       const office = this.agency.contact?.offices?.[0];
       const testimonials = this.agency.testimonials || [];
-      const propOptions = [
-        ...(caps.hasHouses ? ["Maisonette / Bungalow / Villa"] : []),
-        ...(caps.hasApartments ? ["Apartment / Penthouse For Sale"] : []),
-        ...(caps.hasLand ? ["50x100 Plot / Acreage"] : []),
-        ...(caps.hasCommercial ? ["Commercial Office / Shop / Godown"] : []),
-        ...(caps.hasOffPlan ? ["Off-Plan Development"] : []),
-      ];
 
       return `
         <section class="re-section">
@@ -780,12 +812,6 @@
                       <label for="re-lead-budget">Budget (KES)</label>
                       <input id="re-lead-budget" type="number" min="0" class="re-input re-tabular" placeholder="e.g. 2,500,000" />
                     </div>
-                  </div>
-                  <div class="re-field">
-                    <label for="re-lead-type">Property Type</label>
-                    <select id="re-lead-type" class="re-select">
-                      ${propOptions.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
-                    </select>
                   </div>
                   <div id="re-lead-feedback" style="display:none;font-size:0.8rem;font-weight:700;padding:0.55rem 0.75rem;border-radius:0.6rem"></div>
                   <button type="submit" class="re-btn-primary">Send My Property Request</button>
@@ -956,11 +982,13 @@
       const hasCoords = Boolean(item.location?.coordinates?.lat && item.location?.coordinates?.lng);
 
       const cashPrice = Number(item.price?.amount || 0);
-      const instTotal = Number(item.price?.installmentPlan?.totalInstallmentPrice || cashPrice);
-      const depPct = Number(this.state.calcDepositPct || 30);
-      const months = Number(this.state.calcMonths || 12);
-      const depositAmt = Math.round((instTotal * depPct) / 100);
-      const monthlyAmt = months > 0 ? Math.round((instTotal - depositAmt) / months) : 0;
+      const plan = item.price?.installmentPlan || null;
+      const depositAmt =
+        Number(plan?.depositAmount || 0) ||
+        (plan?.depositPercent && cashPrice > 0
+          ? Math.round((cashPrice * Number(plan.depositPercent)) / 100)
+          : 0);
+      const maxMonths = Number(plan?.months || 0);
 
       panel.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.4rem;border-bottom:1px solid var(--brand-border)">
@@ -1026,32 +1054,14 @@
             }
 
             ${
-              cashPrice > 0
+              depositAmt > 0 || maxMonths > 0
                 ? `
                     <div class="re-calc-box">
-                      <h3 style="margin:0 0 0.45rem;font-size:0.95rem;font-weight:800">Payment Plan &amp; Installment Calculator</h3>
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-bottom:0.65rem">
-                        <div class="re-field">
-                          <label for="re-calc-dep">Deposit %</label>
-                          <select id="re-calc-dep" class="re-select">
-                            ${[20, 25, 30, 40, 50]
-                              .map((p) => `<option value="${p}" ${depPct === p ? "selected" : ""}>${p}% Deposit</option>`)
-                              .join("")}
-                          </select>
-                        </div>
-                        <div class="re-field">
-                          <label for="re-calc-months">Duration</label>
-                          <select id="re-calc-months" class="re-select">
-                            ${[3, 6, 12, 18, 24]
-                              .map((m) => `<option value="${m}" ${months === m ? "selected" : ""}>${m} Months</option>`)
-                              .join("")}
-                          </select>
-                        </div>
-                      </div>
-                      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.6rem;font-size:0.84rem" class="re-tabular">
-                        <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Cash Price</span><strong>${escapeHtml(formatKes(cashPrice))}</strong></div>
-                        <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Deposit (${depPct}%)</span><strong>${escapeHtml(formatKes(depositAmt))}</strong></div>
-                        <div><span style="display:block;color:var(--brand-muted);font-size:0.74rem">Monthly (${months}x)</span><strong>${escapeHtml(formatKes(monthlyAmt))}</strong></div>
+                      <h3 style="margin:0 0 0.55rem;font-size:0.95rem;font-weight:800">Payment Terms</h3>
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.75rem;font-size:0.86rem" class="re-tabular">
+                        ${cashPrice > 0 ? `<div><span style="display:block;color:var(--brand-muted);font-size:0.74rem;font-weight:700">Price</span><strong>${escapeHtml(formatKes(cashPrice))}</strong></div>` : ""}
+                        ${depositAmt > 0 ? `<div><span style="display:block;color:var(--brand-muted);font-size:0.74rem;font-weight:700">Deposit Amount</span><strong>${escapeHtml(formatKes(depositAmt))}</strong></div>` : ""}
+                        ${maxMonths > 0 ? `<div><span style="display:block;color:var(--brand-muted);font-size:0.74rem;font-weight:700">Max Installments</span><strong>Up to ${maxMonths} Month${maxMonths === 1 ? "" : "s"}</strong></div>` : ""}
                       </div>
                     </div>
                   `
@@ -1126,14 +1136,6 @@
           lbImg.src = activeImg;
           lb.classList.remove("hidden");
         }
-      });
-      panel.querySelector("#re-calc-dep")?.addEventListener("change", (ev) => {
-        this.state.calcDepositPct = Number(ev.target.value) || 30;
-        this.renderDetailModalContent(item);
-      });
-      panel.querySelector("#re-calc-months")?.addEventListener("change", (ev) => {
-        this.state.calcMonths = Number(ev.target.value) || 12;
-        this.renderDetailModalContent(item);
       });
       panel.querySelectorAll("[data-re-open-visit]").forEach((btn) => {
         btn.addEventListener("click", () => this.openSiteVisitModal(btn.dataset.reOpenVisit));
@@ -1240,9 +1242,7 @@
           this.state.houseTypeFilter = "";
           this.state.bedroomsFilter = "";
         } else if (nextTab !== "all") {
-          this.state.plotSizeFilter = "";
-          this.state.acresFilter = "";
-          this.state.titleStatusFilter = "";
+          this.state.sizeFilter = "";
         }
         this.render();
         if (shouldScroll) {
@@ -1282,19 +1282,37 @@
         this.render();
       });
 
-      this.mountEl.querySelector("#re-filter-plotsize")?.addEventListener("change", (ev) => {
-        this.state.plotSizeFilter = ev.target.value;
+      const reRenderPreservingInput = (inputEl, updateFn) => {
+        const id = inputEl?.id;
+        const start = typeof inputEl?.selectionStart === "number" ? inputEl.selectionStart : null;
+        const end = typeof inputEl?.selectionEnd === "number" ? inputEl.selectionEnd : null;
+        updateFn(inputEl?.value || "");
         this.render();
+        if (id) {
+          const restored = this.mountEl.querySelector(`#${id}`);
+          if (restored) {
+            restored.focus();
+            if (start !== null && end !== null && typeof restored.setSelectionRange === "function") {
+              try {
+                restored.setSelectionRange(start, end);
+              } catch {
+                // ignore non-selectable input types
+              }
+            }
+          }
+        }
+      };
+
+      this.mountEl.querySelector("#re-filter-size")?.addEventListener("input", (ev) => {
+        reRenderPreservingInput(ev.target, (v) => {
+          this.state.sizeFilter = v;
+        });
       });
 
-      this.mountEl.querySelector("#re-filter-acres")?.addEventListener("change", (ev) => {
-        this.state.acresFilter = ev.target.value;
-        this.render();
-      });
-
-      this.mountEl.querySelector("#re-filter-title")?.addEventListener("change", (ev) => {
-        this.state.titleStatusFilter = ev.target.value;
-        this.render();
+      this.mountEl.querySelector("#re-filter-location")?.addEventListener("input", (ev) => {
+        reRenderPreservingInput(ev.target, (v) => {
+          this.state.locationQuery = v;
+        });
       });
 
       this.mountEl.querySelector("#re-filter-amenity")?.addEventListener("change", (ev) => {
@@ -1307,9 +1325,7 @@
         this.state.categoryFilter = "";
         this.state.houseTypeFilter = "";
         this.state.bedroomsFilter = "";
-        this.state.plotSizeFilter = "";
-        this.state.acresFilter = "";
-        this.state.titleStatusFilter = "";
+        this.state.sizeFilter = "";
         this.state.amenityFilter = "";
         this.state.minPrice = "";
         this.state.maxPrice = "";
@@ -1353,7 +1369,6 @@
           customerPhone: form.querySelector("#re-lead-phone")?.value.trim(),
           preferredLocation: form.querySelector("#re-lead-location")?.value.trim(),
           budgetKes: Number(form.querySelector("#re-lead-budget")?.value) || undefined,
-          propertyType: form.querySelector("#re-lead-type")?.value,
         };
         const result = await this.submitInquiry(payload);
         if (fb) {
@@ -1380,6 +1395,31 @@
       this.mountEl.querySelector("#re-visit-modal")?.addEventListener("click", (ev) => {
         if (ev.target === ev.currentTarget) ev.currentTarget.classList.add("hidden");
       });
+
+      const syncHeroScrollVisibility = () => {
+        const heroEl = this.mountEl.querySelector("#re-top");
+        const headerEl = this.mountEl.querySelector(".re-header");
+        const switcherEl = this.mountEl.querySelector("#re-header-switcher");
+        if (!heroEl || !switcherEl) return;
+        const headerHeight = headerEl ? headerEl.offsetHeight : 64;
+        const past = heroEl.getBoundingClientRect().bottom <= headerHeight + 16;
+        if (past !== this.state.pastHero) {
+          this.state.pastHero = past;
+        }
+        switcherEl.classList.toggle("is-visible", past);
+        if (headerEl) headerEl.classList.toggle("is-past-hero", past);
+      };
+
+      if (typeof window !== "undefined") {
+        if (this._onWindowScroll) {
+          window.removeEventListener("scroll", this._onWindowScroll);
+          window.removeEventListener("resize", this._onWindowScroll);
+        }
+        this._onWindowScroll = syncHeroScrollVisibility;
+        window.addEventListener("scroll", this._onWindowScroll, { passive: true });
+        window.addEventListener("resize", this._onWindowScroll, { passive: true });
+      }
+      syncHeroScrollVisibility();
     }
   }
 

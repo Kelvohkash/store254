@@ -33,6 +33,7 @@
       else localStorage.removeItem(BUYER_LOC_KEY);
     } catch {}
     syncLocationPillUI();
+    window.dispatchEvent(new CustomEvent("store254:buyer-location-changed", { detail: loc }));
   }
 
   window.getStore254BuyerLocation = function getStore254BuyerLocation() {

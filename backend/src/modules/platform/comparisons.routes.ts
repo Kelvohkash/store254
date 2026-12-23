@@ -2,10 +2,26 @@ import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { AppEnv } from "../../types/context";
 import { createDb } from "../../db";
-import { comparisonCategories, comparisonOffers, comparisonProducts } from "../../db/schema/price-comparisons";
+import { comparisonCategories, comparisonOffers, comparisonProducts, comparisonSubmissions } from "../../db/schema/price-comparisons";
+import { kenyaLocations, kenyaConstituencies } from "../../db/schema/kenya-locations";
+import { z } from "zod";
+import { zValidator } from "@hono/zod-validator";
+import { generateUUID } from "../../security/crypto";
+import { getStaticCountyById } from "./kenya-static-data";
+import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { AppError } from "../../security/error-handler";
 
 export const comparisonsRouter = new Hono<AppEnv>();
+
+async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: string[]) {
+  const rows = await db.select({ offer: comparisonOffers, constituencyName: kenyaConstituencies.name })
+    .from(comparisonOffers)
+    .leftJoin(kenyaLocations, eq(comparisonOffers.locationId, kenyaLocations.id))
+    .leftJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
+    .where(inArray(comparisonOffers.productId, productIds))
+    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
+  return rows.map(({ offer, constituencyName }) => ({ ...offer, constituencyName }));
+}
 
 async function readProduct(c: Context<AppEnv>, slug: string) {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
@@ -13,8 +29,7 @@ async function readProduct(c: Context<AppEnv>, slug: string) {
   const [product] = await db.select().from(comparisonProducts)
     .where(and(eq(comparisonProducts.status, "PUBLISHED"), eq(comparisonProducts.slug, slug))).limit(1);
   if (!product) return null;
-  const offers = await db.select().from(comparisonOffers).where(eq(comparisonOffers.productId, product.id))
-    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
+  const offers = await readLocatedOffers(db, [product.id]);
   return { ...product, offers };
 }
 
@@ -40,9 +55,7 @@ comparisonsRouter.get("/", async (c) => {
   const categories = await db.select().from(comparisonCategories)
     .orderBy(asc(comparisonCategories.sortOrder), asc(comparisonCategories.name));
   if (!products.length) return c.json({ success: true, data: [], categories });
-  const offers = await db.select().from(comparisonOffers)
-    .where(inArray(comparisonOffers.productId, products.map((row) => row.id)))
-    .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price));
+  const offers = await readLocatedOffers(db, products.map((row) => row.id));
   const offersByProduct = new Map<string, typeof offers>();
   for (const offer of offers) {
     const list = offersByProduct.get(offer.productId) || [];
@@ -54,4 +67,36 @@ comparisonsRouter.get("/", async (c) => {
     data: products.map((product) => ({ ...product, offers: offersByProduct.get(product.id) || [] })),
     categories,
   });
+});
+
+const submissionSchema = z.object({
+  sellerName: z.string().trim().min(1).max(120),
+  price: z.number().int().min(1).max(100_000_000),
+  offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]).default("ONLINE"),
+  productUrl: z.string().trim().max(2048).optional(),
+  countyId: z.string().trim().max(64).optional(),
+  locationName: z.string().trim().max(100).optional(),
+  address: z.string().trim().max(240).optional(),
+  contactPhone: z.string().trim().max(32).optional(),
+  delivery: z.enum(["YES", "NO", "UNSPECIFIED"]).default("UNSPECIFIED"),
+  condition: z.enum(["NEW", "REFURBISHED", "USED", "UNSPECIFIED"]).default("UNSPECIFIED"),
+  contactEmail: z.string().trim().email().max(254),
+});
+
+comparisonsRouter.post("/:productId/submissions", zValidator("json", submissionSchema), async (c) => {
+  if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
+  const db = createDb(c.env.DB);
+  const [product] = await db.select({ id: comparisonProducts.id }).from(comparisonProducts)
+    .where(and(eq(comparisonProducts.id, c.req.param("productId")), eq(comparisonProducts.status, "PUBLISHED"))).limit(1);
+  if (!product) return c.json({ success: false, error: { message: "Comparison product not found." } }, 404);
+  const { contactEmail, ...fields } = c.req.valid("json");
+  const local = fields.offerType !== "ONLINE";
+  const county = local && fields.countyId ? getStaticCountyById(fields.countyId) : undefined;
+  if (local && !county) return c.json({ success: false, error: { message: "Choose a county for the shop." } }, 400);
+  const offer = comparisonOfferSchema.safeParse({ ...fields, coverage: local ? "LOCAL" : "GLOBAL", countyId: county?.id, countyName: county?.name });
+  if (!offer.success) return c.json({ success: false, error: { message: "Check the product URL and shop contact details." } }, 400);
+  await db.insert(comparisonSubmissions).values({
+    id: generateUUID(), productId: product.id, offerData: JSON.stringify(offer.data), contactEmail,
+  });
+  return c.json({ success: true, data: { status: "PENDING" } }, 201);
 });

@@ -429,6 +429,12 @@ tbody tr:last-child td { border-bottom: 0; }
   color: var(--text-main);
   background: #f8fbf9;
 }
+.takedown-direct-fields input:focus {
+  outline: none;
+  border-color: var(--brand-green);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(7, 131, 78, 0.12);
+}
 .takedown-direct-footer {
   display: flex;
   flex-wrap: wrap;

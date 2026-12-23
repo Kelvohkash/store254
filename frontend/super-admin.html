@@ -27,8 +27,11 @@
       <nav class="sidebar-nav" aria-label="Workspace navigation">
         <a class="sidebar-link is-current" href="#overview" data-nav-section="overview"><span class="nav-icon"><i data-lucide="layout-dashboard"></i></span> Overview</a>
         <a class="sidebar-link" href="#businesses" data-nav-section="businesses"><span class="nav-icon"><i data-lucide="store"></i></span> Businesses <span id="sidebar-store-count" class="sidebar-count">—</span></a>
-        <a class="sidebar-link" href="#product-comparisons" data-nav-section="product-comparisons"><span class="nav-icon"><i data-lucide="tags"></i></span> Product Comparisons</a>
-        <a class="sidebar-link" href="#copyright-takedowns" data-nav-section="copyright-takedowns"><span class="nav-icon"><i data-lucide="shield-alert"></i></span> Takedowns <span id="sidebar-copyright-count" class="sidebar-count">0</span></a>
+        <div class="sidebar-group-label">EDITORIAL &amp; DATA</div>
+        <a class="sidebar-link" href="#product-comparisons" data-nav-section="product-comparisons"><span class="nav-icon"><i data-lucide="scale"></i></span> Comparisons <span id="sidebar-comparison-count" class="sidebar-count is-soft">—</span></a>
+        <a class="sidebar-link" href="#location-management" data-nav-section="location-management"><span class="nav-icon"><i data-lucide="map-pin"></i></span> Locations</a>
+        <div class="sidebar-group-label">COMPLIANCE &amp; SYSTEM</div>
+        <a class="sidebar-link" href="#copyright-takedowns" data-nav-section="copyright-takedowns"><span class="nav-icon"><i data-lucide="shield-alert"></i></span> Takedowns <span id="sidebar-copyright-count" class="sidebar-count is-alert">0</span></a>
         <a class="sidebar-link" href="#billing-settings" data-nav-section="billing-settings"><span class="nav-icon"><i data-lucide="smartphone"></i></span> Billing &amp; Daraja</a>
         <a class="sidebar-link" href="./" target="_blank" rel="noopener"><span class="nav-icon"><i data-lucide="external-link"></i></span> Marketplace</a>
       </nav>
@@ -68,6 +71,7 @@
         <a class="mobile-nav-chip" href="#overview">Overview</a>
         <a class="mobile-nav-chip" href="#businesses">Businesses</a>
         <a class="mobile-nav-chip" href="#product-comparisons">Comparisons</a>
+        <a class="mobile-nav-chip" href="#location-management">Locations</a>
         <a class="mobile-nav-chip" href="#copyright-takedowns">Takedowns</a>
         <a class="mobile-nav-chip" href="#billing-settings">Billing &amp; Daraja</a>
         <button id="mobile-logout-button" class="mobile-nav-chip is-danger" type="button">Sign out</button>
@@ -147,6 +151,38 @@
           <div class="activity-value">
             <span id="metric-gmv">KES —</span>
             <small>ALL-TIME SETTLED</small>
+          </div>
+        </section>
+
+        <section class="comparison-overview-strip" aria-label="Comparison products posted summary">
+          <div class="comparison-overview-lead">
+            <span class="comparison-overview-icon"><i data-lucide="scale"></i></span>
+            <div>
+              <strong>Comparison Products Posted</strong>
+              <p>Track published benchmark cards, drafts, and seller offers across Kenya.</p>
+            </div>
+          </div>
+          <div class="comparison-overview-stats">
+            <div class="overview-mini-stat">
+              <span>Total</span>
+              <strong id="overview-comp-total">—</strong>
+            </div>
+            <div class="overview-mini-stat is-green">
+              <span>Published</span>
+              <strong id="overview-comp-published">—</strong>
+            </div>
+            <div class="overview-mini-stat is-amber">
+              <span>Drafts</span>
+              <strong id="overview-comp-drafts">—</strong>
+            </div>
+            <div class="overview-mini-stat">
+              <span>Offers</span>
+              <strong id="overview-comp-offers">—</strong>
+            </div>
+          </div>
+          <div class="comparison-overview-actions">
+            <a href="#product-comparisons" id="overview-view-comparisons-btn" class="modal-btn secondary btn-with-icon" style="text-decoration:none;"><i data-lucide="layout-grid"></i><span>View posted</span></a>
+            <button type="button" id="overview-new-comparison-btn" class="modal-btn primary btn-with-icon"><i data-lucide="plus"></i><span>Post product</span></button>
           </div>
         </section>
 
@@ -232,46 +268,277 @@
             <div>
               <p class="eyebrow">MARKETPLACE EDITORIAL</p>
               <h2>Product Comparisons</h2>
-              <p class="section-subtitle">Show shoppers the market benchmark and places they can buy each product. Store254 does not process these purchases.</p>
+              <p class="section-subtitle">Manage posted comparison products, benchmark prices, categories, and verified seller offers. Store254 does not process these purchases.</p>
             </div>
-            <button id="comparison-new-button" class="modal-btn primary" type="button">Add product</button>
+            <div class="section-heading-actions">
+              <button id="comparison-refresh-button" class="modal-btn secondary btn-with-icon" type="button"><i data-lucide="rotate-cw"></i><span>Refresh</span></button>
+              <button id="comparison-new-button" class="modal-btn primary btn-with-icon" type="button"><i data-lucide="plus"></i><span>Add product</span></button>
+            </div>
           </div>
-          <div class="comparison-list-card comparison-category-editor">
-            <div class="comparison-editor-heading"><div><span class="eyebrow">SHOP CATEGORIES &amp; FILTERS</span><h3>Manage comparison filters</h3><p>Create categories and define fields shoppers can filter by.</p></div></div>
-            <form id="comparison-category-form" class="comparison-category-form">
-              <input id="comparison-category-id" type="hidden">
-              <label><span>Category name</span><input id="comparison-category-name" required maxlength="80" placeholder="Phones"></label>
-              <label><span>Filters (JSON)</span><textarea id="comparison-category-filters" rows="2" placeholder='[{"key":"brand","label":"Brand","type":"select","options":["Samsung","Apple"]}]'></textarea></label>
-              <div><button class="modal-btn primary" type="submit">Save category</button><button id="comparison-category-reset" class="modal-btn secondary" type="button">New</button></div>
-            </form>
-            <div id="comparison-category-list" class="comparison-category-list"></div>
-          </div>
-          <div class="comparison-admin-layout">
-            <form id="comparison-product-form" class="comparison-editor-card">
-              <div class="comparison-editor-heading">
-                <div><span class="eyebrow">PRODUCT DETAILS</span><h3 id="comparison-editor-title">Create a product card</h3></div>
-                <button id="comparison-reset-button" class="modal-btn secondary" type="button">New</button>
+
+          <div class="comparison-kpi-grid" aria-label="Comparison product metrics">
+            <article class="comparison-kpi-card">
+              <span class="comparison-kpi-icon"><i data-lucide="package"></i></span>
+              <div class="comparison-kpi-meta">
+                <span>Total posted</span>
+                <strong id="comparison-stat-total">—</strong>
+                <small>All comparison cards</small>
               </div>
+            </article>
+            <article class="comparison-kpi-card">
+              <span class="comparison-kpi-icon is-green"><i data-lucide="globe"></i></span>
+              <div class="comparison-kpi-meta">
+                <span>Published live</span>
+                <strong id="comparison-stat-published">—</strong>
+                <small id="comparison-stat-featured">Visible to shoppers</small>
+              </div>
+            </article>
+            <article class="comparison-kpi-card">
+              <span class="comparison-kpi-icon is-amber"><i data-lucide="file-clock"></i></span>
+              <div class="comparison-kpi-meta">
+                <span>Drafts &amp; archived</span>
+                <strong id="comparison-stat-drafts">—</strong>
+                <small id="comparison-stat-draft-breakdown">Not yet public</small>
+              </div>
+            </article>
+            <article class="comparison-kpi-card">
+              <span class="comparison-kpi-icon is-blue"><i data-lucide="store"></i></span>
+              <div class="comparison-kpi-meta">
+                <span>Seller offers</span>
+                <strong id="comparison-stat-offers">—</strong>
+                <small id="comparison-stat-categories">Across posted products</small>
+              </div>
+            </article>
+          </div>
+
+          <div class="comparison-section-card"><h3>Store price submissions</h3><p>Check the seller, product page, condition and delivery details before approving a price.</p><div id="comparison-submissions-list" aria-live="polite">Open comparisons to load submissions.</div></div>
+
+          <div class="comparison-section-card"><h3>AI agent connection</h3><p>Connect an MCP client to research products and submit drafts or prices for review. Photos and publishing remain manual.</p><p>Endpoint: <code>/api/platform/admin/mcp</code></p><a class="modal-btn secondary" href="./assets/downloads/store254-mcp-connector.zip" download>Download MCP connector</a><p>Extract the connector and follow its README to connect your AI client.</p></div>
+
+          <div class="comparison-section-card"><h3>Import products from JSON</h3><p>Preview a research file and import products as drafts for review.</p><label><span>JSON file</span><input id="comparison-import-file" type="file" accept=".json,application/json"></label><button id="comparison-import-button" type="button" class="modal-btn primary" disabled>Import drafts</button><p id="comparison-import-status" role="status" aria-live="polite">Choose a JSON file to preview.</p></div>
+
+          <div class="comparison-subtabs" role="tablist" aria-label="Comparison workspace tabs">
+            <button type="button" class="comparison-subtab is-active" role="tab" aria-selected="true" aria-controls="comparison-panel-catalog" data-comparison-tab="catalog">
+              <i data-lucide="layout-grid"></i>
+              <span>Posted Products</span>
+              <span id="comparison-count" class="comparison-subtab-badge">—</span>
+            </button>
+            <button type="button" class="comparison-subtab" role="tab" aria-selected="false" aria-controls="comparison-panel-editor" data-comparison-tab="editor">
+              <i data-lucide="square-pen"></i>
+              <span id="comparison-editor-tab-label">Add Product</span>
+            </button>
+            <button type="button" class="comparison-subtab" role="tab" aria-selected="false" aria-controls="comparison-panel-categories" data-comparison-tab="categories">
+              <i data-lucide="sliders-horizontal"></i>
+              <span>Categories &amp; Filters</span>
+              <span id="comparison-category-count" class="comparison-subtab-badge">0</span>
+            </button>
+          </div>
+
+          <!-- Panel 1: Posted Products Catalog -->
+          <div id="comparison-panel-catalog" class="comparison-panel" role="tabpanel">
+            <div class="comparison-toolbar">
+              <label class="search-box">
+                <i data-lucide="search" class="search-icon"></i>
+                <input id="comparison-search" type="search" placeholder="Search posted products, sellers, category, or town…" autocomplete="off">
+              </label>
+              <div class="comparison-toolbar-right">
+                <select id="comparison-filter-category" class="category-select" aria-label="Filter comparison products by category">
+                  <option value="ALL">All categories</option>
+                </select>
+                <select id="comparison-sort" class="category-select" aria-label="Sort comparison products">
+                  <option value="UPDATED_DESC">Recently updated</option>
+                  <option value="OFFERS_DESC">Most offers</option>
+                  <option value="PRICE_ASC">Lowest best price</option>
+                  <option value="PRICE_DESC">Highest best price</option>
+                  <option value="TITLE_ASC">Title A–Z</option>
+                </select>
+                <div class="view-toggle-group" role="group" aria-label="Switch comparison catalog view">
+                  <button type="button" class="view-toggle-btn is-active" data-comparison-view="grid" aria-label="Card grid view" title="Grid view"><i data-lucide="layout-grid"></i></button>
+                  <button type="button" class="view-toggle-btn" data-comparison-view="list" aria-label="Compact list view" title="List view"><i data-lucide="list"></i></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar" style="margin-bottom:.85rem;">
+              <div class="filter-tabs" role="group" aria-label="Filter comparison products by status">
+                <button type="button" class="filter-tab is-selected" data-comparison-status="ALL">All <span id="comp-filter-count-all">0</span></button>
+                <button type="button" class="filter-tab" data-comparison-status="PUBLISHED">Published <span id="comp-filter-count-published">0</span></button>
+                <button type="button" class="filter-tab" data-comparison-status="DRAFT">Draft <span id="comp-filter-count-draft">0</span></button>
+                <button type="button" class="filter-tab" data-comparison-status="ARCHIVED">Archived <span id="comp-filter-count-archived">0</span></button>
+                <button type="button" class="filter-tab" data-comparison-status="FEATURED">Featured <span id="comp-filter-count-featured">0</span></button>
+              </div>
+              <span id="comparison-visible-count" class="result-count">Loading products…</span>
+            </div>
+
+            <div id="comparison-admin-list" class="comparison-admin-list">
+              <p class="table-message">Loading comparison products…</p>
+            </div>
+          </div>
+
+          <!-- Panel 2: Create / Edit Comparison Product -->
+          <div id="comparison-panel-editor" class="comparison-panel" role="tabpanel" hidden>
+            <div id="comparison-editing-banner" class="comparison-editor-banner" hidden>
+              <div><strong id="comparison-editing-banner-text">Editing product</strong> — update details below and save changes.</div>
+              <div class="section-heading-actions">
+                <a id="comparison-editing-live-link" class="modal-btn secondary btn-with-icon" href="#" target="_blank" rel="noopener" hidden style="text-decoration:none;"><i data-lucide="external-link"></i><span>View live</span></a>
+                <button id="comparison-cancel-edit-button" class="modal-btn secondary" type="button">Cancel editing</button>
+              </div>
+            </div>
+
+            <form id="comparison-product-form" class="comparison-editor-form-grid">
               <input id="comparison-id" type="hidden">
-              <label><span>Product name</span><input id="comparison-name" type="text" required minlength="2" maxlength="160" placeholder="e.g. Samsung Galaxy A15"></label>
-              <label><span>Description</span><textarea id="comparison-description" rows="3" maxlength="3000" placeholder="Short details to help shoppers identify the right product"></textarea></label>
-              <label><span>Product image URL (optional)</span><input id="comparison-image" type="url" maxlength="2048" placeholder="https://…"></label>
-              <label><span>Market price benchmark (KES, optional)</span><input id="comparison-market-price" type="number" min="1" step="1" inputmode="numeric" placeholder="Manually entered reference price"></label>
-              <label><span>Category</span><select id="comparison-category"><option value="">No category</option></select></label>
-              <div id="comparison-product-attributes" class="comparison-product-attributes"></div>
+              <input id="comparison-image" type="hidden">
+              <input id="comparison-image-urls" type="hidden">
 
-              <div class="comparison-offers-heading"><div><h4>Where to buy</h4><p>Add the seller price and online or shop details.</p></div><button id="comparison-add-offer" class="modal-btn secondary" type="button">Add seller</button></div>
-              <div id="comparison-offers-editor" class="comparison-offers-editor"></div>
+              <div class="comparison-editor-col">
+                <div class="comparison-section-card">
+                  <div class="comparison-card-head">
+                    <div>
+                      <span class="eyebrow">STEP 1 &bull; DETAILS</span>
+                      <h3 id="comparison-editor-title">Create a product card</h3>
+                      <p>Give shoppers a clear title, description, category, and comparable specs.</p>
+                    </div>
+                    <button id="comparison-reset-button" class="modal-btn secondary btn-with-icon" type="button"><i data-lucide="rotate-ccw"></i><span>Reset</span></button>
+                  </div>
 
-              <div class="comparison-publish-row">
-                <label><span>Publication status</span><select id="comparison-status"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
-                <label class="comparison-feature-toggle"><input id="comparison-featured" type="checkbox"><span>Show in homepage showcase</span></label>
+                  <label><span>Product name</span><input id="comparison-name" type="text" required minlength="2" maxlength="160" placeholder="e.g. Samsung Galaxy A15 5G (128GB)"></label>
+                  <label><span>Description</span><textarea id="comparison-description" rows="3" maxlength="3000" placeholder="Short details to help shoppers identify the exact model, specs, or warranty"></textarea></label>
+
+                  <div class="comparison-field-grid-2">
+                    <label><span>Category</span><select id="comparison-category"><option value="">No category</option></select></label>
+                    <label><span>Market price benchmark (KES, optional)</span><input id="comparison-market-price" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 24500"></label>
+                  </div>
+
+                  <div id="comparison-product-attributes" class="comparison-product-attributes"></div>
+                </div>
+
+                <div class="comparison-section-card">
+                  <div class="comparison-card-head">
+                    <div>
+                      <span class="eyebrow">STEP 2 &bull; SELLERS</span>
+                      <h3>Where to buy</h3>
+                      <p>List each shop or online store, their price, availability, and contact details.</p>
+                    </div>
+                    <span id="comparison-offer-editor-count" class="result-count">1 seller</span>
+                  </div>
+                  <div id="comparison-offers-editor" class="comparison-offers-editor"></div>
+                  <button id="comparison-add-offer" class="comparison-add-offer-bar" type="button">+ Add another seller offer</button>
+                  <datalist id="comparison-counties-options"></datalist>
+                </div>
               </div>
-              <div class="comparison-form-actions"><button id="comparison-save-button" class="modal-btn primary" type="submit">Save product</button><p id="comparison-form-error" class="comparison-form-error" role="alert" hidden></p></div>
+
+              <div class="comparison-editor-col is-sticky">
+                <div class="comparison-section-card">
+                  <div class="comparison-card-head">
+                    <div>
+                      <span class="eyebrow">MEDIA</span>
+                      <h3>Product photos</h3>
+                      <p>First photo is the cover image. Auto-optimized to WebP.</p>
+                    </div>
+                    <span id="comparison-photo-count" class="result-count">0 / 5</span>
+                  </div>
+                  <label class="comparison-upload-zone">
+                    <input id="comparison-image-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+                    <span class="comparison-upload-icon"><i data-lucide="image-plus"></i></span>
+                    <strong>Click to upload product photos</strong>
+                    <small>JPEG, PNG, or WebP &bull; Up to 5 photos</small>
+                  </label>
+                  <div id="comparison-image-preview-wrap" class="comparison-image-preview-wrap" hidden></div>
+                </div>
+
+                <div class="comparison-section-card">
+                  <div class="comparison-card-head">
+                    <div>
+                      <span class="eyebrow">PUBLISHING</span>
+                      <h3>Visibility &amp; save</h3>
+                    </div>
+                  </div>
+                  <div id="comparison-editor-price-preview" class="comparison-editor-price-preview" hidden></div>
+                  <label><span>Publication status</span>
+                    <select id="comparison-status">
+                      <option value="DRAFT">Draft (hidden from shoppers)</option>
+                      <option value="PUBLISHED">Published (live on marketplace)</option>
+                      <option value="ARCHIVED">Archived (retired listing)</option>
+                    </select>
+                  </label>
+                  <label class="comparison-switch-row">
+                    <span>
+                      <strong>Homepage showcase</strong>
+                      <small>Feature this product prominently on Store254</small>
+                    </span>
+                    <input id="comparison-featured" type="checkbox">
+                  </label>
+                  <div class="comparison-form-actions-stack">
+                    <button id="comparison-save-button" class="modal-btn primary btn-with-icon" type="submit"><i data-lucide="check"></i><span>Save product</span></button>
+                    <button id="comparison-back-to-list-btn" class="modal-btn secondary" type="button">Back to posted products</button>
+                    <p id="comparison-form-error" class="comparison-form-error" role="alert" hidden></p>
+                  </div>
+                </div>
+              </div>
             </form>
-            <div class="comparison-list-card">
-              <div class="comparison-editor-heading"><div><span class="eyebrow">CATALOG</span><h3>Comparison products</h3></div><span id="comparison-count" class="result-count">Loading…</span></div>
-              <div id="comparison-admin-list" class="comparison-admin-list"><p class="table-message">Loading comparison products…</p></div>
+          </div>
+
+          <!-- Panel 3: Categories & Filters -->
+          <div id="comparison-panel-categories" class="comparison-panel" role="tabpanel" hidden>
+            <div class="comparison-categories-layout">
+              <form id="comparison-category-form" class="comparison-section-card">
+                <div class="comparison-card-head">
+                  <div>
+                    <span class="eyebrow">CATEGORY EDITOR</span>
+                    <h3 id="comparison-category-editor-title">Create comparison category</h3>
+                    <p>Define reusable filter fields so shoppers can compare products by specs.</p>
+                  </div>
+                  <button id="comparison-category-reset" class="modal-btn secondary" type="button">New</button>
+                </div>
+                <input id="comparison-category-id" type="hidden">
+                <label><span>Category name</span><input id="comparison-category-name" type="text" required maxlength="80" placeholder="e.g. Smartphones, Laptops, TVs"></label>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;">
+                  <span style="font-size:.72rem;font-weight:700;color:var(--text-main);">Category filters</span>
+                  <button id="comparison-add-filter-row" class="modal-btn secondary btn-with-icon" type="button" style="padding:.35rem .65rem;font-size:.68rem;"><i data-lucide="plus"></i><span>Add filter</span></button>
+                </div>
+                <div id="comparison-filter-builder" class="filter-builder-list"></div>
+
+                <details class="filter-json-toggle">
+                  <summary>Advanced: edit raw filters JSON</summary>
+                  <textarea id="comparison-category-filters" rows="4" placeholder='[{"key":"brand","label":"Brand","type":"select","options":["Samsung","Apple"]}]'></textarea>
+                </details>
+
+                <button class="modal-btn primary btn-with-icon" type="submit"><i data-lucide="check"></i><span>Save category</span></button>
+              </form>
+
+              <div class="comparison-section-card">
+                <div class="comparison-card-head">
+                  <div>
+                    <span class="eyebrow">SAVED CATEGORIES</span>
+                    <h3>Manage comparison filters</h3>
+                    <p>See how many posted products use each category.</p>
+                  </div>
+                </div>
+                <div id="comparison-category-list" class="comparison-category-list">
+                  <p class="table-message">No categories yet.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="location-management" class="business-section comparison-admin-section comparison-location-manager">
+          <div class="section-heading">
+            <div><p class="eyebrow">SHOPPER LOCATION DIRECTORY</p><h2>Manage locations</h2><p class="section-subtitle">Edit a saved town or shopping area, or add one for comparison offers and shopper location filters.</p></div>
+            <button id="comparison-location-new" class="modal-btn primary btn-with-icon" type="button"><i data-lucide="plus"></i><span>New location</span></button>
+          </div>
+          <div class="comparison-list-card">
+            <div class="comparison-location-manager-layout">
+              <form id="comparison-location-form" class="comparison-location-form">
+                <input id="comparison-location-id" type="hidden">
+                <label><span>Location name</span><input id="comparison-location-name" required minlength="2" maxlength="100" placeholder="e.g. Two Rivers Mall"></label>
+                <label><span>County</span><input id="comparison-location-county" type="search" list="comparison-counties-options" autocomplete="off" required placeholder="Type to search counties"><input id="comparison-location-county-id" type="hidden"></label>
+                <label><span>Constituency</span><input id="comparison-location-constituency" type="search" list="comparison-constituency-options" autocomplete="off" required placeholder="Type to search constituencies"><datalist id="comparison-constituency-options"></datalist><input id="comparison-location-constituency-id" type="hidden"></label>
+                <label><span>Location type</span><select id="comparison-location-kind"><option value="TOWN">Town</option><option value="ESTATE">Estate</option><option value="SHOPPING_CENTRE">Shopping centre</option><option value="TRADING_CENTRE">Trading centre</option></select></label>
+                <div><button id="comparison-location-save" class="modal-btn primary btn-with-icon" type="submit"><i data-lucide="check"></i><span>Save location</span></button><button id="comparison-location-reset" class="modal-btn secondary" type="button">Clear</button></div>
+              </form>
+              <div class="comparison-location-list-panel"><label><span>Find saved locations</span><input id="comparison-location-search" type="search" maxlength="100" placeholder="Search by town, estate or shopping centre"></label><div id="comparison-location-list" class="comparison-location-list"><p class="table-message">Search for a location to edit it.</p></div></div>
             </div>
           </div>
         </section>
@@ -437,7 +704,9 @@
     <div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
   </main>
   <script src="./scripts/admin/super-admin-api.js" defer></script>
+  <script src="./scripts/admin/media-optimizer.js" defer></script>
   <script src="./scripts/admin/comparisons-admin.js" defer></script>
+  <script src="./scripts/admin/comparison-import.js" defer></script>
   <script src="./scripts/admin/super-admin-table.js" defer></script>
   <script src="./scripts/admin/super-admin-takedowns.js" defer></script>
   <script src="./scripts/admin/super-admin.js" defer></script>

@@ -19,5 +19,19 @@
   "routes": [
     { "pattern": "store254.co.ke/*", "zone_name": "store254.co.ke" },
     { "pattern": "*.store254.co.ke/*", "zone_name": "store254.co.ke" }
-  ]
+  ],
+  "env": {
+    "local": {
+      "name": "store254-frontend",
+      "routes": [],
+      "assets": {
+        "directory": ".",
+        "binding": "ASSETS",
+        "run_worker_first": true
+      },
+      "services": [
+        { "binding": "API", "service": "store254-backend" }
+      ]
+    }
+  }
 }

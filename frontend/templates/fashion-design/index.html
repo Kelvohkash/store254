@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store254 Fashion &amp; Footwear Template Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/templates/fashion-design/styles.css" />
+  <style>
+    body { margin: 0; font-family: "DM Sans", system-ui, sans-serif; background: #faf8f5; }
+    .fa-preview-bar {
+      background: #14110f;
+      color: #f5f0e8;
+      padding: 0.65rem 1rem;
+      font-size: 0.78rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .fa-preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .fa-preview-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: rgba(255,255,255,0.1);
+      padding: 0.25rem 0.58rem;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="fa-preview-bar">
+    <div>
+      <strong>Store254 Fashion &amp; Design Template</strong> — Interactive Lookbook, Sizes, Colors &amp; Footwear Preview
+    </div>
+    <div class="fa-preview-controls">
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="womenswear" checked /> Womenswear</label>
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="menswear" checked /> Menswear</label>
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="footwear" checked /> Footwear</label>
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="streetwear" checked /> Streetwear</label>
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="accessories" checked /> Accessories</label>
+      <label class="fa-preview-chip"><input type="checkbox" data-fa-focus="custom-tailoring" checked /> Bespoke</label>
+      <select id="fa-preview-color" style="border-radius:0.4rem;padding:0.26rem 0.5rem;color:#171412;font-size:0.78rem">
+        <option value="#2563eb">Ocean blue</option>
+        <option value="#0284c7">Light blue</option>
+        <option value="#16805a">Green</option>
+        <option value="#0d9488">Turquoise</option>
+        <option value="#8b3fa5">Purple</option>
+        <option value="#4f46e5">Deep blue</option>
+        <option value="#9a3412" selected>Brown</option>
+        <option value="#d97706">Orange</option>
+        <option value="#0f172a">Navy blue</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="fashion-preview-mount"></div>
+
+  <script src="/templates/registry.js"></script>
+  <script src="/templates/real-estate/theme-palette.js"></script>
+  <script src="/templates/fashion-design/mock-data.js"></script>
+  <script src="/templates/fashion-design/template.js"></script>
+  <script>
+    (function () {
+      const data = window.Store254FashionData;
+      const store = JSON.parse(JSON.stringify(data.DEMO_STORE_CONFIG));
+      const allItems = data.DEMO_FASHION_ITEMS.slice();
+      const app = new window.Store254FashionApp({
+        mountEl: document.getElementById("fashion-preview-mount"),
+        store,
+        products: allItems,
+        isPreview: true,
+        onColorChange: (hex) => {
+          const sel = document.getElementById("fa-preview-color");
+          if (sel) sel.value = hex;
+        },
+      });
+      app.render();
+
+      document.getElementById("fa-preview-color")?.addEventListener("change", (ev) => {
+        store.theme.primary = ev.target.value;
+        app.render();
+      });
+
+      document.querySelectorAll("[data-fa-focus]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const selected = [...document.querySelectorAll("[data-fa-focus]:checked")].map(
+            (el) => el.dataset.faFocus
+          );
+          if (!selected.length) {
+            cb.checked = true;
+            return;
+          }
+          store.templateConfig.categories = selected;
+          app.products = allItems.filter((p) => selected.includes(p.category));
+          app.state.category = "all";
+          app.render();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -86,3 +86,55 @@ migrations_pattern = "drizzle/00*.sql"
 binding = "MEDIA_BUCKET"
 bucket_name = "store254"
 
+# ─── Local Multi-Worker Dev Environment (preserves localhost / *.localhost Host) ──
+[env.local]
+name = "store254-backend"
+routes = []
+
+[env.local.vars]
+ENVIRONMENT = "development"
+PRIMARY_DOMAIN = "store254.co.ke"
+FRONTEND_ORIGINS = "https://store254.co.ke,https://www.store254.co.ke,http://localhost:8787,http://127.0.0.1:8787,http://royal.localhost:8787"
+GOOGLE_REDIRECT_URI = "https://store254.co.ke/auth/google/callback"
+GOOGLE_CLIENT_ID = "999633376431-0kb2a6s3tjd2992ngpbsutbj707pk95a.apps.googleusercontent.com"
+MPESA_IS_SANDBOX = "true"
+
+[[env.local.ratelimits]]
+name = "API_RATE_LIMITER"
+namespace_id = "920261108"
+  [env.local.ratelimits.simple]
+  limit = 120
+  period = 60
+
+[[env.local.ratelimits]]
+name = "AUTH_RATE_LIMITER"
+namespace_id = "920261109"
+  [env.local.ratelimits.simple]
+  limit = 10
+  period = 60
+
+[[env.local.ratelimits]]
+name = "AUTH_STRICT_RATE_LIMITER"
+namespace_id = "920261110"
+  [env.local.ratelimits.simple]
+  limit = 5
+  period = 60
+
+[[env.local.ratelimits]]
+name = "SENSITIVE_RATE_LIMITER"
+namespace_id = "920261111"
+  [env.local.ratelimits.simple]
+  limit = 20
+  period = 60
+
+[[env.local.d1_databases]]
+binding = "DB"
+database_name = "store254-db"
+database_id = "02484baf-0725-47fc-83c2-cf4f1a54db47"
+migrations_dir = "drizzle"
+migrations_pattern = "drizzle/00*.sql"
+
+[[env.local.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "store254"
+

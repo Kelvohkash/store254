@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store254 Salon &amp; Barber Template Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/templates/salon-barber/styles.css" />
+  <style>
+    body { margin: 0; font-family: "DM Sans", system-ui, sans-serif; background: #fafafa; }
+    .sb-preview-bar {
+      background: #1d1128;
+      color: #f8fafc;
+      padding: 0.65rem 1rem;
+      font-size: 0.78rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .sb-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+    .sb-preview-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: rgba(255,255,255,0.1);
+      padding: 0.28rem 0.6rem;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="sb-preview-bar">
+    <div><strong>Store254 Salon &amp; Barber Template</strong> — Interactive Preview &amp; Pre-Start Focus Simulator</div>
+    <div class="sb-preview-controls">
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="kinyozi-barber" checked /> Kinyozi &amp; Barber</label>
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="hair-styling" checked /> Hair &amp; Styling</label>
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="braiding-locs" checked /> Braiding &amp; Locs</label>
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="hair-coloring" checked /> Coloring</label>
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="nails-pedicure" checked /> Nails</label>
+      <label class="sb-preview-chip"><input type="checkbox" data-sb-focus="salon-treatments" checked /> Treatments</label>
+      <select id="sb-preview-color" style="border-radius:0.5rem;padding:0.28rem 0.55rem;font-size:0.78rem;color:#1d1128">
+        <option value="#2563eb">Ocean blue</option>
+        <option value="#0284c7">Light blue</option>
+        <option value="#16805a">Green</option>
+        <option value="#0d9488">Turquoise</option>
+        <option value="#8b3fa5" selected>Purple</option>
+        <option value="#4f46e5">Deep blue</option>
+        <option value="#9a3412">Brown</option>
+        <option value="#d97706">Orange</option>
+        <option value="#0f172a">Navy blue</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="salon-preview-mount"></div>
+
+  <script src="/templates/registry.js"></script>
+  <script src="/templates/real-estate/theme-palette.js"></script>
+  <script src="/templates/salon-barber/mock-data.js"></script>
+  <script src="/templates/salon-barber/template.js"></script>
+  <script>
+    (function () {
+      const data = window.Store254SalonData;
+      const store = JSON.parse(JSON.stringify(data.DEMO_STORE_CONFIG));
+      const allServices = data.DEMO_SALON_SERVICES.slice();
+      const app = new window.Store254SalonApp({
+        mountEl: document.getElementById("salon-preview-mount"),
+        store,
+        services: allServices,
+        isPreview: true,
+        onColorChange: (hex) => {
+          const sel = document.getElementById("sb-preview-color");
+          if (sel) sel.value = hex;
+        },
+      });
+      app.render();
+
+      document.getElementById("sb-preview-color")?.addEventListener("change", (ev) => {
+        store.theme.primary = ev.target.value;
+        app.render();
+      });
+
+      document.querySelectorAll("[data-sb-focus]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const selected = [...document.querySelectorAll("[data-sb-focus]:checked")].map((el) => el.dataset.sbFocus);
+          if (!selected.length) {
+            cb.checked = true;
+            return;
+          }
+          store.templateConfig.serviceCategories = selected;
+          app.services = allServices.filter((s) => selected.includes(s.category));
+          app.state.category = "all";
+          app.render();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

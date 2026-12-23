@@ -27,6 +27,10 @@ import {
   type SeoItemDetailPayload,
   type SeoStorefrontPayload,
 } from "./seo";
+import {
+  buildComparisonNotFoundHtml,
+  buildComparisonPageHtml,
+} from "./comparison-page";
 
 interface Env {
   ASSETS: Fetcher;
@@ -61,7 +65,10 @@ async function fetchCachedSeoJson<T>(
 ): Promise<{ status: number; data: T | null }> {
   const cacheUrl = `https://seo-cache.internal${apiPath}?key=${encodeURIComponent(cacheKeySuffix)}`;
   const cacheRequest = new Request(cacheUrl, { method: "GET" });
-  const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : null;
+  const cache =
+    ttlSeconds > 0 && typeof caches !== "undefined"
+      ? (caches as unknown as { default: Cache }).default
+      : null;
 
   if (cache) {
     try {
@@ -631,18 +638,17 @@ export default {
       );
       if (!product) {
         const notFound = status === 404 ? 404 : 503;
-        return withSecurityHeaders(new Response(notFound === 404 ? "Product comparison not found." : "Product information is temporarily unavailable.", {
+        const html = buildComparisonNotFoundHtml(notFound !== 404);
+        return withSecurityHeaders(new Response(request.method === "HEAD" ? null : html, {
           status: notFound,
-          headers: { "Content-Type": "text/plain; charset=utf-8", ...(notFound === 503 ? { "Retry-After": "30" } : { "X-Robots-Tag": "noindex, nofollow" }) },
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            ...(notFound === 503 ? { "Retry-After": "30" } : {}),
+            "X-Robots-Tag": "noindex, nofollow",
+          },
         }), { isLocalHost: hostInfo.isLocalHost });
       }
-      const title = escapeHtml(product.title || "Product price comparison");
-      const description = escapeHtml(String(product.description || `Compare prices for ${product.title} from Kenyan shops and websites.`).slice(0, 300));
-      const image = product.imageUrl ? `<meta property="og:image" content="${escapeHtml(product.imageUrl)}">` : "";
-      const offers = Array.isArray(product.offers) ? product.offers : [];
-      const offerHtml = offers.map((offer: any) => `<tr><th scope="row">${escapeHtml(offer.sellerName)}</th><td>KES ${Number(offer.price || 0).toLocaleString("en-KE")}</td><td>${escapeHtml(offer.address || (offer.offerType === "PHYSICAL" ? "Visit shop" : "Online"))}</td><td>${offer.productUrl ? `<a href="${escapeHtml(offer.productUrl)}" rel="nofollow sponsored">Visit seller</a>` : escapeHtml(offer.contactPhone || "Contact seller")}</td></tr>`).join("");
-      const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: product.title, description: product.description, image: product.imageUrl || undefined, offers: offers.map((offer: any) => ({ "@type": "Offer", priceCurrency: "KES", price: offer.price, availability: "https://schema.org/InStock", url: offer.productUrl || undefined, seller: { "@type": "Organization", name: offer.sellerName } })) }).replace(/</g, "\\u003c");
-      const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} price comparison | Store254</title><meta name="description" content="${description}"><link rel="canonical" href="https://${PRIMARY_DOMAIN}/compare/${escapeHtml(slug)}"><meta property="og:type" content="product"><meta property="og:title" content="${title} price comparison"><meta property="og:description" content="${description}">${image}<script type="application/ld+json">${jsonLd}</script><style>body{margin:0;background:#f5f8f5;color:#20352a;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:4rem auto;padding:1.5rem;background:white;border:1px solid #dfe9e1;border-radius:1rem}a{color:#087b4d}h1{line-height:1.2}img{display:block;max-width:100%;max-height:400px;object-fit:contain;margin:1rem 0}table{width:100%;border-collapse:collapse;margin-top:1.5rem}th,td{text-align:left;padding:.8rem;border-bottom:1px solid #e3ebe5}</style></head><body><main><a href="/">Store254</a><h1>${title}</h1><p>${description}</p>${image ? `<img src="${escapeHtml(product.imageUrl)}" alt="${title}">` : ""}${Number(product.marketPrice) > 0 ? `<p>Market price reference: <strong>KES ${Number(product.marketPrice).toLocaleString("en-KE")}</strong></p>` : ""}<h2>Compare shops and websites</h2><table><thead><tr><th>Seller</th><th>Price</th><th>Location</th><th>Buy</th></tr></thead><tbody>${offerHtml}</tbody></table></main></body></html>`;
+      const page = buildComparisonPageHtml(product, slug);
       return withSecurityHeaders(new Response(request.method === "HEAD" ? null : page, {
         status: 200,
         headers: {
@@ -654,7 +660,34 @@ export default {
     }
 
     // Service worker and offline fallback bypass SEO HTMLRewriter transformations.
+    // Tenant subdomains never install an offline PWA shell; if one was previously registered,
+    // immediately clear its caches, unregister it, and reload any open tabs cleanly.
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/sw.js") {
+      if (!hostInfo.isPlatformRoot) {
+        const cleanupSw = [
+          'self.addEventListener("install", () => self.skipWaiting());',
+          'self.addEventListener("activate", (event) => {',
+          "  event.waitUntil(",
+          "    caches.keys()",
+          "      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))",
+          "      .then(() => self.registration.unregister())",
+          '      .then(() => self.clients.matchAll({ type: "window" }))',
+          "      .then((clients) => Promise.all(clients.map((client) => client.navigate(client.url))))",
+          "  );",
+          "});",
+        ].join("\n");
+        return withSecurityHeaders(
+          new Response(request.method === "HEAD" ? null : cleanupSw, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "no-cache, no-store, must-revalidate",
+              "Service-Worker-Allowed": "/",
+            },
+          }),
+          { isLocalHost: hostInfo.isLocalHost }
+        );
+      }
       const swAsset = await env.ASSETS.fetch(request);
       const headers = new Headers(swAsset.headers);
       headers.set("Content-Type", "application/javascript; charset=utf-8");
@@ -825,7 +858,7 @@ export default {
             tenantHeaders,
             clientIp,
             ctx,
-            60
+            hostInfo.isLocalHost ? 0 : 60
           );
           if (adminStorePayload?.tenant) {
             const adminTenantSettings = parseTenantSettings(adminStorePayload.tenant.settings);
@@ -1010,7 +1043,7 @@ export default {
         tenantHeaders,
         clientIp,
         ctx,
-        60
+        hostInfo.isLocalHost ? 0 : 60
       );
 
       if (!storefrontPayload?.tenant) {

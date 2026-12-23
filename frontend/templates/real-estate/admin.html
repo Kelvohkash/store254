@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203i" />
-  <link rel="stylesheet" href="/styles/admin.css?v=20261203i" />
-  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203i" />
+  <link rel="stylesheet" href="/styles/tailwind.generated.css?v=20261203v" />
+  <link rel="stylesheet" href="/styles/admin.css?v=20261203v" />
+  <link rel="stylesheet" href="/templates/real-estate/admin.css?v=20261203v" />
 </head>
 <body class="bg-slate-50 min-h-screen">
 
@@ -198,15 +198,9 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label class="label" for="re-hero-badge-input">Hero Top Badge</label>
-                  <input id="re-hero-badge-input" type="text" maxlength="120" class="input" placeholder="e.g. Verified Kenyan Real Estate • Ready Title Deeds" />
-                </div>
-                <div>
-                  <label class="label" for="re-hero-tagline-input">Hero Main Headline</label>
-                  <input id="re-hero-tagline-input" type="text" maxlength="160" class="input" placeholder="e.g. Verified Properties, Ready Title Deeds &amp; Guided Site Visits Across Kenya" />
-                </div>
+              <div>
+                <label class="label" for="re-hero-tagline-input">Hero Main Headline</label>
+                <input id="re-hero-tagline-input" type="text" maxlength="160" class="input" placeholder="e.g. Verified Properties, Ready Title Deeds &amp; Guided Site Visits Across Kenya" />
               </div>
 
               <div>
@@ -255,6 +249,24 @@
                 <div>
                   <label class="label" for="re-set-address">Office Location / Address</label>
                   <input id="re-set-address" type="text" maxlength="255" class="input" placeholder="e.g. Kenol, Kandara, Murang'a" />
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-100">
+                <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-3">Agency Trust Highlights &amp; Track Record</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="label" for="re-set-happy-clients">Happy Clients</label>
+                    <input id="re-set-happy-clients" type="number" min="0" max="100000" class="input" placeholder="e.g. 350" />
+                  </div>
+                  <div>
+                    <label class="label" for="re-set-properties-sold">Properties Sold</label>
+                    <input id="re-set-properties-sold" type="number" min="0" max="100000" class="input" placeholder="e.g. 120" />
+                  </div>
+                  <div>
+                    <label class="label" for="re-set-years-exp">Years Experience</label>
+                    <input id="re-set-years-exp" type="number" min="0" max="150" class="input" placeholder="e.g. 5" />
+                  </div>
                 </div>
               </div>
 
@@ -338,18 +350,9 @@
 
       <form id="re-property-form" class="p-5 space-y-4">
         <input type="hidden" id="re-prop-id" value="" />
+        <input type="hidden" id="re-prop-category" value="house" />
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="label" for="re-prop-category">Category *</label>
-            <select id="re-prop-category" class="input">
-              <option value="house">House / Maisonette / Villa</option>
-              <option value="apartment">Apartment / Penthouse</option>
-              <option value="land">Land / 50x100 Plot / Acreage</option>
-              <option value="commercial">Commercial Building</option>
-              <option value="off-plan">Off-Plan Development</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="label" for="re-prop-status">Market Status</label>
             <select id="re-prop-status" class="input">
@@ -434,49 +437,23 @@
 
         <!-- Land & Plots Specs -->
         <div id="re-prop-land-specs" class="rental-section-box space-y-3">
-          <div class="text-xs font-black uppercase tracking-wider text-slate-700">Land Features &amp; Dimensions</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="label" for="re-prop-plot-size">Plot Dimension</label>
-              <input id="re-prop-plot-size" type="text" list="re-plot-dim-list" class="input" placeholder="e.g. 50x100 ft" />
-              <datalist id="re-plot-dim-list">
-                <option value="50x100 ft"></option>
-                <option value="100x100 ft"></option>
-                <option value="40x80 ft"></option>
-                <option value="50x50 ft"></option>
-              </datalist>
-            </div>
-            <div>
-              <label class="label" for="re-prop-acres">Number of Acres</label>
-              <input id="re-prop-acres" type="text" list="re-acres-list" class="input" placeholder="e.g. 1/8 Acre or 5 Acres" />
-              <datalist id="re-acres-list">
-                <option value="1/8 Acre"></option>
-                <option value="1/4 Acre"></option>
-                <option value="1/2 Acre"></option>
-                <option value="1 Acre"></option>
-                <option value="2 Acres"></option>
-                <option value="5 Acres"></option>
-                <option value="10 Acres"></option>
-              </datalist>
-            </div>
-            <div>
-              <label class="label" for="re-prop-title-type">Title Type</label>
-              <select id="re-prop-title-type" class="input">
-                <option value="Freehold">Ready Freehold Title</option>
-                <option value="Leasehold">Leasehold Title</option>
-                <option value="Mother Title">Mother Title (Subdivision In Progress)</option>
-                <option value="Share Certificate">Share Certificate</option>
-              </select>
-            </div>
-            <div>
-              <label class="label" for="re-prop-zoning">Zoning</label>
-              <select id="re-prop-zoning" class="input">
-                <option value="Residential">Residential</option>
-                <option value="Commercial">Commercial</option>
-                <option value="Mixed-Use">Mixed-Use</option>
-                <option value="Agricultural">Agricultural</option>
-              </select>
-            </div>
+          <div class="text-xs font-black uppercase tracking-wider text-slate-700">Land Size</div>
+          <div>
+            <label class="label" for="re-prop-plot-size">Size (Plot Dimension or Acres)</label>
+            <input id="re-prop-plot-size" type="text" list="re-plot-dim-list" class="input" placeholder="e.g. 50x100 ft or 0.5 Acres" />
+            <datalist id="re-plot-dim-list">
+              <option value="50x100 ft"></option>
+              <option value="100x100 ft"></option>
+              <option value="40x80 ft"></option>
+              <option value="50x50 ft"></option>
+              <option value="1/8 Acre"></option>
+              <option value="1/4 Acre"></option>
+              <option value="1/2 Acre (0.5 Acres)"></option>
+              <option value="1 Acre"></option>
+              <option value="2 Acres"></option>
+              <option value="5 Acres"></option>
+              <option value="10 Acres"></option>
+            </datalist>
           </div>
         </div>
 
@@ -491,14 +468,14 @@
           <div id="re-prop-selected-amenities" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- Installment Plan -->
+        <!-- Deposit & Installment Terms -->
         <div class="rental-section-box grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="label" for="re-prop-dep-pct">Installment Deposit %</label>
-            <input id="re-prop-dep-pct" type="number" min="0" max="95" class="input" placeholder="e.g. 30 (optional)" />
+            <label class="label" for="re-prop-dep-amount">Deposit Amount (KES)</label>
+            <input id="re-prop-dep-amount" type="number" min="0" class="input" placeholder="e.g. 300000 (optional)" />
           </div>
           <div>
-            <label class="label" for="re-prop-months">Installment Months</label>
+            <label class="label" for="re-prop-months">Max Installments (Months)</label>
             <input id="re-prop-months" type="number" min="1" max="120" class="input" placeholder="e.g. 12 (optional)" />
           </div>
           <div>
@@ -544,7 +521,7 @@
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="/scripts/admin/media-optimizer.js?v=20261203i"></script>
-  <script src="/templates/real-estate/admin-standalone.js?v=20261203i"></script>
+  <script src="/scripts/admin/media-optimizer.js?v=20261203v"></script>
+  <script src="/templates/real-estate/admin-standalone.js?v=20261203v"></script>
 </body>
 </html>

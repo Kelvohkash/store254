@@ -62,6 +62,7 @@ const PUBLIC_TENANT_SETTINGS_KEYS = new Set([
   "logoUrl",
   "bannerUrl",
   "heroBannerUrl",
+  "heroBadge",
   "tagline",
   "description",
   "contactEmail",

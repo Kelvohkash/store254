@@ -130,9 +130,12 @@ section[id] {
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: .18rem;
+  gap: .16rem;
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
 .sidebar-link {

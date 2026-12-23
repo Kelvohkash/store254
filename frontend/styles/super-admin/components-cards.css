@@ -247,6 +247,10 @@
 }
 .metric-active .metric-icon { background: #dcfce7; color: #15803d; }
 .metric-active strong { color: #15803d; }
+.metric-total { border-top: 3px solid #07834e; }
+.metric-active { border-top: 3px solid #16a34a; }
+.metric-pending { border-top: 3px solid #f59e0b; }
+.metric-suspended { border-top: 3px solid #f43f5e; }
 .pill-green { background: #dcfce7; color: #15803d; }
 .metric-pending .metric-icon { background: #fef3c7; color: #b45309; }
 .pill-amber { background: #fef3c7; color: #b45309; }

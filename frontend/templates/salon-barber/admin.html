@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-admin-workspace="salon-barber">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salon &amp; Barber Admin — Store254</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#8b3fa5" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/templates/salon-barber/admin.css" />
+</head>
+<body>
+  <div class="sb-admin-shell">
+    <aside class="sb-admin-sidebar">
+      <div class="sb-admin-brand">
+        <span class="sb-admin-logo">Z</span>
+        <div><strong>Zuri Crown</strong><small>Salon &amp; Barber</small></div>
+      </div>
+      <nav>
+        <button type="button" class="is-active" data-admin-view="services">Services</button>
+        <button type="button" data-admin-view="bookings">Booking Requests</button>
+        <button type="button" data-admin-view="settings">Settings</button>
+      </nav>
+      <div class="sb-admin-sidebar-foot">
+        <a href="/templates/salon-barber/index.html" target="_blank" rel="noopener">View preview ↗</a>
+        <span class="sb-admin-note">Store254 template admin</span>
+      </div>
+    </aside>
+
+    <main class="sb-admin-main">
+      <header class="sb-admin-topbar">
+        <div>
+          <h1 id="admin-view-title">Services</h1>
+          <p id="admin-view-sub">Manage what your customers see and book.</p>
+        </div>
+        <div class="sb-admin-actions">
+          <button type="button" class="sb-admin-btn" id="admin-export">Export JSON</button>
+          <button type="button" class="sb-admin-btn primary" id="admin-add">Add Service</button>
+        </div>
+      </header>
+
+      <section id="admin-view-services" class="sb-admin-view">
+        <div class="sb-admin-panel">
+          <div class="sb-admin-table-head">
+            <h2>Service Catalogue</h2>
+            <span class="sb-admin-hint">Changes save to this browser's localStorage and can be exported.</span>
+          </div>
+          <div class="sb-admin-table" id="admin-service-list"></div>
+        </div>
+      </section>
+
+      <section id="admin-view-bookings" class="sb-admin-view hidden">
+        <div class="sb-admin-panel">
+          <h2>Booking Requests</h2>
+          <p class="sb-admin-hint">Requests submitted through the live storefront will appear here once your Store254 store is linked.</p>
+          <div class="sb-admin-table" id="admin-booking-list">
+            <div class="sb-admin-empty">No booking requests yet. Connect your Store254 backend to collect live appointments.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="admin-view-settings" class="sb-admin-view hidden">
+        <div class="sb-admin-panel">
+          <h2>Store Settings</h2>
+          <div class="sb-admin-form-grid">
+            <label>Store name<input id="settings-name" /></label>
+            <label>Primary colour<input id="settings-color" type="color" /></label>
+            <label>WhatsApp<input id="settings-wa" /></label>
+            <label>Phone<input id="settings-phone" /></label>
+          </div>
+          <button type="button" class="sb-admin-btn primary" id="settings-save">Save Settings</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="admin-editor" class="sb-admin-modal hidden">
+    <div class="sb-admin-modal-panel">
+      <div class="sb-admin-modal-head"><h2 id="admin-editor-title">Add Service</h2><button type="button" id="admin-editor-close">✕</button></div>
+      <form id="admin-editor-form" class="sb-admin-form">
+        <input type="hidden" id="admin-editor-id" />
+        <label>Service title<input required id="f-title" placeholder="Kinyozi — Haircut" /></label>
+        <label>Category<select id="f-category"></select></label>
+        <label>Price (KES)<input required id="f-price" type="number" min="0" /></label>
+        <label>Duration (minutes)<input id="f-duration" type="number" min="15" step="5" value="45" /></label>
+        <label>Specialist / staff<input id="f-staff" placeholder="e.g. Wanjiru" /></label>
+        <label>Badge<input id="f-badge" placeholder="Bestseller / New" /></label>
+        <label class="span-2">Description<textarea id="f-description" rows="3"></textarea></label>
+        <label class="span-2">Image URL<input id="f-image" placeholder="https://... or leave blank for an illustration" /></label>
+        <label class="sb-admin-check"><input type="checkbox" id="f-available" checked /> Available for booking</label>
+        <div class="span-2 sb-admin-form-actions">
+          <button type="button" class="sb-admin-btn" id="admin-editor-cancel">Cancel</button>
+          <button type="submit" class="sb-admin-btn primary">Save Service</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/templates/salon-barber/mock-data.js"></script>
+  <script src="/templates/salon-barber/admin.js"></script>
+</body>
+</html>

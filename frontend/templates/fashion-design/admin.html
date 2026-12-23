@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" data-admin-workspace="fashion-design">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fashion &amp; Footwear Atelier Admin — Store254</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#9a3412" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/pwa-icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="/styles/tailwind.generated.css" />
+  <link rel="stylesheet" href="/styles/admin.css" />
+  <link rel="stylesheet" href="/templates/fashion-design/admin.css" />
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <div class="w-14 h-14 bg-amber-800 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+          <i data-lucide="shirt" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900">Fashion Atelier Admin</h1>
+        <p id="login-store-name" class="text-sm text-slate-500 mt-1">Sign in to manage garments, footwear, sizes, orders &amp; bespoke fittings</p>
+        <a href="/templates/fashion-design/index.html" class="text-xs text-amber-800 hover:underline mt-1 inline-block">← Back to atelier storefront preview</a>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-xl border border-slate-200 p-7">
+        <div id="login-error" class="hidden mb-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm font-semibold"></div>
+        <form id="fa-login-form">
+          <div class="mb-4">
+            <label class="label" for="login-email">Email or Username</label>
+            <input id="login-email" type="text" required class="input" placeholder="concierge@mavaziatelier.co.ke" />
+          </div>
+          <div class="mb-5">
+            <label class="label" for="login-password">Password</label>
+            <input id="login-password" type="password" required class="input" placeholder="••••••••" />
+          </div>
+          <button type="submit" id="login-btn" class="w-full py-3 bg-amber-800 hover:bg-amber-900 text-white font-black rounded-xl transition-all flex items-center justify-center gap-2">
+            <span>Sign In to Atelier Admin</span>
+          </button>
+        </form>
+        <div class="mt-4 pt-4 border-t border-slate-100 text-center">
+          <button type="button" id="fa-demo-login-btn" onclick="enterDemoMode()" class="text-xs font-bold text-amber-800 hover:underline">
+            Preview Standalone Admin (Mock Data) →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE FASHION ADMIN SHELL -->
+  <div id="app-shell" class="admin-shell hidden flex overflow-hidden">
+    <aside id="mobile-sidebar" class="admin-sidebar flex flex-col shrink-0 overflow-y-auto">
+      <div class="p-5 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-amber-800 rounded-xl flex items-center justify-center shrink-0">
+            <i data-lucide="shirt" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="sidebar-store-name" class="font-black text-slate-900 text-sm truncate">Mavazi Atelier</p>
+            <p class="text-[10px] text-amber-800 font-semibold">Fashion Workspace</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-2 pb-1">Overview</div>
+        <a class="sidebar-link active" id="nav-dashboard" onclick="showPage('dashboard')">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Atelier Overview
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Lookbook &amp; Stock</div>
+        <a class="sidebar-link" id="nav-products" onclick="showPage('products')">
+          <i data-lucide="shirt" class="w-4 h-4"></i> Garments &amp; Shoes
+        </a>
+        <a class="sidebar-link" id="nav-categories" onclick="showPage('categories')">
+          <i data-lucide="ruler" class="w-4 h-4"></i> Collections &amp; Sizing
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Orders &amp; Fittings</div>
+        <a class="sidebar-link" id="nav-orders" onclick="showPage('orders')">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i> Orders &amp; Fittings
+          <span id="sidebar-pending-badge" class="hidden ml-auto bg-amber-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full"></span>
+        </a>
+
+        <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 pt-4 pb-1">Storefront</div>
+        <a class="sidebar-link" id="nav-settings" onclick="showPage('settings')">
+          <i data-lucide="settings" class="w-4 h-4"></i> Atelier Settings
+        </a>
+      </nav>
+
+      <div class="p-3 border-t border-slate-100">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 mb-2">
+          <div class="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center">
+            <i data-lucide="user" class="w-3.5 h-3.5 text-amber-800"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="text-xs font-bold text-slate-700 truncate">Owner</p>
+            <p id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">OWNER</p>
+          </div>
+        </div>
+        <a id="sidebar-view-site" href="/templates/fashion-design/index.html" target="_blank" class="sidebar-link text-xs text-slate-500 mb-1">
+          <i data-lucide="external-link" class="w-4 h-4"></i> View Lookbook Site
+        </a>
+        <button type="button" onclick="handleLogout()" class="sidebar-link text-xs text-red-500 hover:bg-red-50 hover:text-red-600 w-full text-left">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="admin-sidebar-backdrop" onclick="toggleAdminSidebar(false)"></div>
+
+    <main class="admin-main flex-1 overflow-y-auto">
+      <header class="admin-topbar bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleAdminSidebar(true)" class="admin-hamburger w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center text-slate-700 shrink-0" aria-label="Open menu">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-xl font-black text-slate-900 truncate">Atelier Overview</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Manage garments, Kenyan leather footwear, sizing, orders &amp; bespoke fittings</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="header-add-footwear" type="button" onclick="openCreator('footwear')" class="btn-secondary text-xs">+ Add Footwear</button>
+          <button id="header-add-product" type="button" onclick="openCreator('womenswear')" class="btn-primary text-xs">+ Add Garment</button>
+        </div>
+      </header>
+
+      <div class="p-6 max-w-7xl mx-auto space-y-6">
+        <!-- DASHBOARD -->
+        <section id="page-dashboard">
+          <div id="fa-admin-focus-banner" class="fa-admin-focus-banner"></div>
+
+          <div id="dashboard-metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active Pieces</p>
+              <p id="stat-products" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Orders &amp; Fittings</p>
+              <p id="stat-orders" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pending Fulfillment</p>
+              <p id="stat-pending" class="text-2xl font-black text-amber-700 mt-1">0</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Apparel · Shoes · Stock</p>
+              <p id="stat-revenue" class="text-lg font-black text-slate-900 mt-1">0 · 0 · 0</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="font-black text-slate-900 text-sm">Recent Orders &amp; Bespoke Fitting Requests</h3>
+              <button type="button" onclick="showPage('orders')" class="text-xs font-bold text-amber-800 hover:underline">Manage all →</button>
+            </div>
+            <div id="dashboard-recent-orders" class="space-y-2.5 text-sm text-slate-500">Loading...</div>
+          </div>
+        </section>
+
+        <!-- GARMENTS & FOOTWEAR INVENTORY -->
+        <section id="page-products" class="hidden">
+          <div class="fa-admin-quickbar">
+            <div>
+              <div class="text-xs font-black text-slate-900">Publish Garment, Shoe or Accessory</div>
+              <div class="text-[11px] text-slate-500">Add sizes (XS–XXL or EU 36–45), color swatches, fabric, and KES pricing.</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openCreator('womenswear')" class="btn-primary text-xs">+ Add Garment</button>
+              <button type="button" onclick="openCreator('footwear')" class="btn-secondary text-xs">+ Add Footwear</button>
+              <button type="button" onclick="openCreator('custom-tailoring')" class="btn-secondary text-xs">+ Add Bespoke</button>
+            </div>
+          </div>
+
+          <div class="admin-products-toolbar flex flex-col gap-3 mb-5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="admin-search-wrap relative flex-1">
+                <i data-lucide="search" class="admin-search-icon w-4 h-4 text-slate-400"></i>
+                <input id="product-search" type="search" placeholder="Search dresses, shirts, sneakers, SKU, fabric or size..." class="input w-full" oninput="filterProducts()" />
+              </div>
+              <span id="products-count-badge" class="admin-count-badge text-xs font-bold text-slate-500 shrink-0"></span>
+            </div>
+            <div id="product-filter-chips" class="admin-filter-chips flex gap-2 flex-wrap">
+              <button type="button" data-fa-filter="ALL" class="btn-primary text-xs">All Pieces</button>
+              <button type="button" data-fa-filter="womenswear" class="btn-secondary text-xs">Womenswear</button>
+              <button type="button" data-fa-filter="menswear" class="btn-secondary text-xs">Menswear</button>
+              <button type="button" data-fa-filter="footwear" class="btn-secondary text-xs">Footwear</button>
+              <button type="button" data-fa-filter="streetwear" class="btn-secondary text-xs">Streetwear</button>
+              <button type="button" data-fa-filter="accessories" class="btn-secondary text-xs">Accessories</button>
+              <button type="button" data-fa-filter="custom-tailoring" class="btn-secondary text-xs">Bespoke</button>
+              <button type="button" data-fa-filter="LOW_STOCK" class="btn-secondary text-xs">Low Stock</button>
+              <button type="button" data-fa-filter="DRAFT" class="btn-secondary text-xs">Drafts</button>
+            </div>
+          </div>
+
+          <div id="fa-table-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                <tr>
+                  <th class="px-5 py-3 text-left">Piece</th>
+                  <th class="px-5 py-3 text-left">Collection</th>
+                  <th class="px-5 py-3 text-left">Price (KES)</th>
+                  <th class="px-5 py-3 text-left">Sizes &amp; Colors</th>
+                  <th class="px-5 py-3 text-left">Stock &amp; Status</th>
+                  <th class="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="products-table-body" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">Loading catalog...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- COLLECTIONS & SIZING -->
+        <section id="page-categories" class="hidden">
+          <div id="fa-auto-categories-panel" class="fa-auto-cat-panel"></div>
+        </section>
+
+        <!-- ORDERS & FITTINGS -->
+        <section id="page-orders" class="hidden"></section>
+
+        <!-- SETTINGS -->
+        <section id="page-settings" class="hidden">
+          <form id="fa-settings-form" class="space-y-5 max-w-4xl">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-black text-slate-900 text-base">Lookbook Hero &amp; Brand Identity</h3>
+                  <p class="text-xs text-slate-500">Customize your editorial headline, store description, hero image, and monogram logo.</p>
+                </div>
+                <button type="submit" id="fa-save-settings-btn" class="btn-primary text-xs">Save Settings</button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                  <label class="label mb-0">Lookbook Hero Banner</label>
+                  <div id="fa-set-banner-preview" class="h-28 rounded-lg bg-slate-200 overflow-hidden flex items-center justify-center text-xs text-slate-500">No banner uploaded</div>
+                  <div class="flex items-center gap-2">
+                    <label class="btn-secondary text-xs cursor-pointer">
+                      <span>Upload Banner</span>
+                      <input id="fa-set-banner-upload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" onclick="clearSettingMedia('banner')" class="text-xs text-red-600 font-semibold hover:underline">Remove</button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                  <label class="label mb-0">Atelier Logo</label>
+                  <div id="fa-set-logo-preview" class="h-28 rounded-lg bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs text-slate-500">No logo uploaded</div>
+                  <div class="flex items-center gap-2">
+                    <label class="btn-secondary text-xs cursor-pointer">
+                      <span>Upload Logo</span>
+                      <input id="fa-set-logo-upload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" onclick="clearSettingMedia('logo')" class="text-xs text-red-600 font-semibold hover:underline">Remove</button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="label" for="fa-hero-tagline-input">Hero Headline</label>
+                <input id="fa-hero-tagline-input" type="text" maxlength="160" class="input" placeholder="e.g. Editorial Kenyan Fashion, Handcrafted Shoes &amp; Timeless Silhouettes" />
+              </div>
+
+              <div>
+                <label class="label" for="fa-hero-desc-input">Atelier Description</label>
+                <textarea id="fa-hero-desc-input" rows="2" maxlength="1000" class="input" placeholder="Describe your collections, Kenyan leather craft, and delivery promise..."></textarea>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div>
+                <h3 class="font-black text-slate-900 text-base">Contact, Showroom &amp; Brand Colour</h3>
+                <p class="text-xs text-slate-500">Shown in header WhatsApp button, footer, and mobile quick action bar.</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="label" for="fa-set-name">Boutique / Atelier Name *</label>
+                  <input id="fa-set-name" type="text" required minlength="2" maxlength="100" class="input" placeholder="e.g. Mavazi Atelier Nairobi" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-color">Brand Colour</label>
+                  <select id="fa-set-color" class="input">
+                    <option value="#2563eb">Ocean blue</option>
+                    <option value="#0284c7">Light blue</option>
+                    <option value="#16805a">Green</option>
+                    <option value="#0d9488">Turquoise</option>
+                    <option value="#8b3fa5">Purple</option>
+                    <option value="#4f46e5">Deep blue</option>
+                    <option value="#9a3412">Brown</option>
+                    <option value="#d97706">Orange</option>
+                    <option value="#0f172a">Navy blue</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="fa-set-phone">Phone Number</label>
+                  <input id="fa-set-phone" type="tel" maxlength="20" class="input" placeholder="+254712345678" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-whatsapp">WhatsApp Number</label>
+                  <input id="fa-set-whatsapp" type="tel" maxlength="25" class="input" placeholder="254712345678" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-email">Atelier Email</label>
+                  <input id="fa-set-email" type="email" class="input" placeholder="concierge@mavaziatelier.co.ke" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-address">Showroom Address</label>
+                  <input id="fa-set-address" type="text" maxlength="255" class="input" placeholder="1st Floor, Kilimani Mall, Nairobi" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-hours">Opening Hours</label>
+                  <input id="fa-set-hours" type="text" maxlength="120" class="input" placeholder="Mon–Sat 9:00 AM – 7:30 PM" />
+                </div>
+                <div>
+                  <label class="label" for="fa-set-exchange">Size Exchange Window (Hours)</label>
+                  <input id="fa-set-exchange" type="number" min="0" max="720" class="input" placeholder="48" />
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer pt-1">
+                <input id="fa-set-bespoke" type="checkbox" checked class="rounded border-slate-300 text-amber-800" />
+                <span>Show Custom Tailoring / Fitting Appointment Section on Storefront</span>
+              </label>
+
+              <div class="flex justify-end pt-2">
+                <button type="submit" id="fa-save-settings-btn-bottom" class="btn-primary text-xs">Save Settings</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- GARMENT / FOOTWEAR CRUD MODAL -->
+  <div id="fa-product-modal" class="fa-modal-backdrop hidden">
+    <div class="fa-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="fa-prod-modal-title">
+      <div class="fa-modal-header">
+        <div>
+          <h3 id="fa-prod-modal-title" class="text-base font-black text-slate-900">Add Fashion Piece</h3>
+          <p class="text-xs text-slate-500">Configure collection, KES price, sizes, color swatches, fabric &amp; photos.</p>
+        </div>
+        <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="fa-product-form" class="p-5 space-y-4">
+        <input type="hidden" id="fa-prod-id" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="fa-prod-category">Collection *</label>
+            <select id="fa-prod-category" class="input" required>
+              <option value="womenswear">Womenswear</option>
+              <option value="menswear">Menswear</option>
+              <option value="footwear">Footwear &amp; Shoes</option>
+              <option value="streetwear">Streetwear &amp; Denim</option>
+              <option value="accessories">Bags &amp; Accessories</option>
+              <option value="custom-tailoring">Bespoke Atelier</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="fa-prod-badge">Editorial Badge</label>
+            <input id="fa-prod-badge" type="text" list="fa-badge-list" class="input" placeholder="e.g. New Drop, Bestseller" />
+            <datalist id="fa-badge-list">
+              <option value="New Drop"></option>
+              <option value="Bestseller"></option>
+              <option value="Limited Drop"></option>
+              <option value="Made in Kenya"></option>
+              <option value="Made to Measure"></option>
+              <option value="Atelier Pick"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="label" for="fa-prod-status">Visibility</label>
+            <select id="fa-prod-status" class="input">
+              <option value="PUBLISHED">Published (Visible)</option>
+              <option value="DRAFT">Draft (Hidden)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="fa-prod-title">Piece Title *</label>
+            <input id="fa-prod-title" type="text" required class="input" placeholder="e.g. Swahili Sunset Kitenge Maxi Wrap Dress" />
+          </div>
+          <div>
+            <label class="label" for="fa-prod-sku">SKU / Code</label>
+            <input id="fa-prod-sku" type="text" class="input" placeholder="e.g. MAV-WOM-011" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="label" for="fa-prod-price">Price (KES) *</label>
+            <input id="fa-prod-price" type="number" min="1" required class="input" placeholder="e.g. 4800" />
+          </div>
+          <div>
+            <label class="label" for="fa-prod-compare">Compare-At Price (KES)</label>
+            <input id="fa-prod-compare" type="number" min="0" class="input" placeholder="Optional original price" />
+          </div>
+          <div>
+            <label class="label" for="fa-prod-stock">Stock Quantity *</label>
+            <input id="fa-prod-stock" type="number" min="0" required class="input" value="12" />
+          </div>
+        </div>
+
+        <!-- Sizes -->
+        <div class="fa-section-box space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black uppercase tracking-wider text-slate-700">Available Sizes</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="applySizePreset('apparel')" class="btn-secondary text-[11px] py-1 px-2">XS–XXL</button>
+              <button type="button" onclick="applySizePreset('footwear')" class="btn-secondary text-[11px] py-1 px-2">EU 36–45</button>
+              <button type="button" onclick="applySizePreset('waist')" class="btn-secondary text-[11px] py-1 px-2">Waist 28–40</button>
+              <button type="button" onclick="applySizePreset('free')" class="btn-secondary text-[11px] py-1 px-2">One Size</button>
+            </div>
+          </div>
+          <div id="fa-prod-sizes-wrap" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-2">
+            <input id="fa-prod-custom-size" type="text" class="input flex-1 text-xs" placeholder="Add custom size (e.g. EU 46, Petite S, Custom Fit)..." />
+            <button type="button" onclick="addCustomSize()" class="btn-secondary text-xs shrink-0">+ Add Size</button>
+          </div>
+        </div>
+
+        <!-- Colors -->
+        <div class="fa-section-box space-y-2.5">
+          <span class="text-xs font-black uppercase tracking-wider text-slate-700 block">Color Swatches</span>
+          <div id="fa-prod-colors-wrap" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-2">
+            <input id="fa-prod-custom-color" type="text" class="input flex-1 text-xs" placeholder="Add custom color (e.g. Burgundy Wine, Mustard Gold)..." />
+            <button type="button" onclick="addCustomColor()" class="btn-secondary text-xs shrink-0">+ Add Color</button>
+          </div>
+        </div>
+
+        <!-- Fabric, Style & Notes -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="fa-prod-fabric">Fabric / Material</label>
+            <input id="fa-prod-fabric" type="text" list="fa-fabric-list" class="input" placeholder="e.g. 100% Kitenge Wax Cotton" />
+            <datalist id="fa-fabric-list"></datalist>
+          </div>
+          <div>
+            <label class="label" for="fa-prod-style">Style Aesthetic</label>
+            <input id="fa-prod-style" type="text" list="fa-style-list" class="input" placeholder="e.g. Afro-Contemporary" />
+            <datalist id="fa-style-list"></datalist>
+          </div>
+          <div>
+            <label class="label" for="fa-prod-fit">Fit &amp; Sizing Note</label>
+            <input id="fa-prod-fit" type="text" class="input" placeholder="e.g. True to size · Wrap ties adjust up to 2 inches" />
+          </div>
+          <div>
+            <label class="label" for="fa-prod-care">Care Instruction</label>
+            <input id="fa-prod-care" type="text" class="input" placeholder="e.g. Cold hand wash separately" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="fa-prod-desc">Editorial Description</label>
+            <textarea id="fa-prod-desc" rows="3" class="input" placeholder="Describe silhouette, craftsmanship, pockets, lining, or heel height..."></textarea>
+          </div>
+          <div class="space-y-2">
+            <label class="label">Lookbook Photos (Max 5)</label>
+            <label class="btn-secondary text-xs cursor-pointer inline-flex">
+              <span>+ Upload Photos</span>
+              <input id="fa-prod-photo-upload" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <div id="fa-prod-photo-strip" class="fa-photo-strip"></div>
+            <div id="fa-prod-upload-status" class="text-[11px] text-slate-500"></div>
+          </div>
+        </div>
+
+        <div id="fa-prod-error" class="hidden rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeProductModal()" class="btn-secondary text-xs">Cancel</button>
+          <button id="fa-prod-save-btn" type="submit" class="btn-primary text-xs">Save Fashion Piece</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="admin-mobile-nav" aria-label="Mobile fashion admin navigation">
+    <button type="button" id="mobile-nav-dashboard" class="active" onclick="showPage('dashboard')"><i data-lucide="layout-dashboard"></i><span>Home</span></button>
+    <button type="button" id="mobile-nav-products" onclick="showPage('products')"><i data-lucide="shirt"></i><span>Pieces</span></button>
+    <button type="button" id="mobile-nav-orders" onclick="showPage('orders')"><i data-lucide="shopping-bag"></i><span>Orders</span></button>
+    <button type="button" id="mobile-nav-categories" onclick="showPage('categories')"><i data-lucide="ruler"></i><span>Sizing</span></button>
+    <button type="button" id="mobile-nav-settings" onclick="showPage('settings')"><i data-lucide="settings"></i><span>Settings</span></button>
+  </nav>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script src="/scripts/admin/media-optimizer.js"></script>
+  <script src="/templates/fashion-design/mock-data.js"></script>
+  <script src="/templates/fashion-design/admin-standalone.js"></script>
+</body>
+</html>

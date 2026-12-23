@@ -20,13 +20,8 @@ html[data-admin-workspace="real-estate"] #product-modal form > .border-indigo-20
 }
 
 html[data-admin-workspace="real-estate"] #product-type-wrap,
-html[data-admin-workspace="real-estate"] #sidebar-settings-heading,
-html[data-admin-workspace="real-estate"] #nav-settings,
 html[data-admin-workspace="real-estate"] #nav-payments,
-html[data-admin-workspace="real-estate"] #mobile-quick-settings,
-html[data-admin-workspace="real-estate"] #mobile-menu-settings,
 html[data-admin-workspace="real-estate"] #mobile-menu-payments,
-html[data-admin-workspace="real-estate"] #page-settings,
 html[data-admin-workspace="real-estate"] #page-payments {
   display: none !important;
 }

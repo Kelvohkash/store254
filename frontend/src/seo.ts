@@ -310,7 +310,7 @@ export function extractTenantSubdomain(
   rawHostname: string,
   primaryDomain = PRIMARY_DOMAIN
 ): string | null {
-  const hostname = rawHostname.toLowerCase().trim();
+  const hostname = rawHostname.split(":")[0].toLowerCase().trim();
   const normalizedDomain = primaryDomain.toLowerCase().trim();
   const suffix = `.${normalizedDomain}`;
   if (hostname.endsWith(suffix)) {

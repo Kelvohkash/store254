@@ -94,6 +94,82 @@
         { value: "eatery-hall-showroom", label: "Eatery / Retail Hall / Showroom" },
       ],
     },
+    "fashion-design": {
+      id: "fashion-design",
+      name: "Fashion & Design — Clothes & Shoes",
+      folder: "/templates/fashion-design",
+      businessTypes: ["FASHION_DESIGN"],
+      defaultColor: "#9a3412",
+      assets: {
+        styles: ["/templates/fashion-design/styles.css"],
+        scripts: [
+          "/templates/fashion-design/mock-data.js",
+          "/templates/fashion-design/template.js",
+        ],
+        previewUrl: "/templates/fashion-design/index.html",
+      },
+      onboardingQuestions: {
+        productCategories: [
+          { value: "womenswear", label: "Womenswear" },
+          { value: "menswear", label: "Menswear" },
+          { value: "footwear", label: "Shoes & Footwear" },
+          { value: "streetwear", label: "Streetwear & Denim" },
+          { value: "accessories", label: "Accessories" },
+          { value: "custom-tailoring", label: "Custom Tailoring" },
+        ],
+        sizeSystems: [
+          { value: "apparel-alpha", label: "Apparel Sizes (XS–XXL)" },
+          { value: "footwear-eu", label: "EU Shoe Sizes" },
+          { value: "free-size", label: "One Size / Free" },
+        ],
+        fabrics: [
+          { value: "cotton", label: "Cotton & Kitenge" },
+          { value: "linen", label: "Linen & Silk" },
+          { value: "leather", label: "Leather & Suede" },
+          { value: "synthetic", label: "Synthetic & Blends" },
+        ],
+        trustSignals: [
+          { key: "genuineMaterials", label: "Genuine Materials" },
+          { key: "qualityChecked", label: "Quality Checked" },
+          { key: "kenyaDelivery", label: "Delivery Across Kenya" },
+        ],
+      },
+    },
+    "salon-barber": {
+      id: "salon-barber",
+      name: "Salon & Barber (Kinyozi & Treatments)",
+      folder: "/templates/salon-barber",
+      businessTypes: ["SALON_BARBER"],
+      defaultColor: "#8b3fa5",
+      assets: {
+        styles: ["/templates/salon-barber/styles.css"],
+        scripts: [
+          "/templates/salon-barber/mock-data.js",
+          "/templates/salon-barber/template.js",
+        ],
+        previewUrl: "/templates/salon-barber/index.html",
+      },
+      onboardingQuestions: {
+        serviceCategories: [
+          { value: "kinyozi-barber", label: "Kinyozi & Barber" },
+          { value: "hair-styling", label: "Hair & Styling" },
+          { value: "braiding-locs", label: "Braiding & Locs" },
+          { value: "hair-coloring", label: "Hair Coloring" },
+          { value: "nails-pedicure", label: "Nails & Pedicure" },
+          { value: "salon-treatments", label: "Salon Treatments" },
+        ],
+        bookingModes: [
+          { value: "in-salon", label: "In-Salon Booking" },
+          { value: "walk-ins", label: "Walk-Ins Welcome" },
+          { value: "home-service", label: "Mobile / Home Service" },
+        ],
+        trustSignals: [
+          { key: "hygieneSterilized", label: "Sterilised & Hygiene-First" },
+          { key: "walkInsWelcome", label: "Walk-Ins Welcome" },
+          { key: "mpesaTillReady", label: "M-Pesa Till Ready" },
+        ],
+      },
+    },
   };
 
   function resolveTemplateForTenant(tenant) {

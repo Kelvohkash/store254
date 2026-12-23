@@ -8,6 +8,7 @@ import { items, itemVariants } from "../../db/schema/items";
 import { reviews } from "../../db/schema/reviews";
 import { AppError } from "../../security/error-handler";
 import { sanitizePublicTenantSettings } from "../platform/platform.routes";
+import { sanitizePublicItemMetadata } from "../catalog/items.routes";
 
 export const seoPlatformRouter = new Hono<AppEnv>();
 export const seoTenantRouter = new Hono<AppEnv>();
@@ -103,6 +104,7 @@ seoTenantRouter.get("/storefront", async (c) => {
         stockQuantity: items.stockQuantity,
         images: items.images,
         attributes: items.attributes,
+        metadata: items.metadata,
         updatedAt: items.updatedAt,
         createdAt: items.createdAt,
       })
@@ -155,6 +157,7 @@ seoTenantRouter.get("/storefront", async (c) => {
     const ratingStats = ratingsByItem.get(item.id);
     return {
       ...item,
+      metadata: sanitizePublicItemMetadata(item.metadata),
       variants: variantsByItem.get(item.id) || [],
       reviewCount: ratingStats?.reviewCount || 0,
       avgRating: ratingStats?.avgRating || 0,
@@ -207,6 +210,7 @@ seoTenantRouter.get("/item/:slug", async (c) => {
       stockQuantity: items.stockQuantity,
       images: items.images,
       attributes: items.attributes,
+      metadata: items.metadata,
       updatedAt: items.updatedAt,
       createdAt: items.createdAt,
     })
@@ -273,6 +277,7 @@ seoTenantRouter.get("/item/:slug", async (c) => {
       tenant: publicTenant,
       item: {
         ...item,
+        metadata: sanitizePublicItemMetadata(item.metadata),
         variants,
         reviewCount,
         avgRating,

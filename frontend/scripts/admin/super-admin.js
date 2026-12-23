@@ -413,7 +413,20 @@
     document.querySelectorAll("[data-status-filter]").forEach((other) => other.classList.toggle("is-selected", other === tab));
     renderStores();
   }));
-  document.getElementById("refresh-button").addEventListener("click", () => void loadDashboard().catch((error) => setAdminNotice(error.message, true)));
+  document.getElementById("refresh-button").addEventListener("click", async (event) => {
+    const btn = event.currentTarget;
+    btn.classList.add("is-spinning");
+    btn.disabled = true;
+    try {
+      await loadDashboard();
+      await window.loadComparisonAdmin?.();
+    } catch (error) {
+      setAdminNotice(error.message || "Could not refresh platform data.", true);
+    } finally {
+      btn.classList.remove("is-spinning");
+      btn.disabled = false;
+    }
+  });
   document.getElementById("save-billing-settings").addEventListener("click", () => void saveBillingSettings());
   document.getElementById("subdomain-form")?.addEventListener("submit", (event) => void saveSubdomainEdit(event));
   document.getElementById("subdomain-cancel-btn")?.addEventListener("click", closeSubdomainModal);

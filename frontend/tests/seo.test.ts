@@ -117,6 +117,7 @@ test("host classification and canonical resolution keep subdomains independent",
   assert.equal(extractTenantSubdomain("www.store254.co.ke"), null);
   assert.equal(extractTenantSubdomain("api.store254.co.ke"), null);
   assert.equal(extractTenantSubdomain("alicebabycare.localhost"), "alicebabycare");
+  assert.equal(extractTenantSubdomain("royal.localhost:8787"), "royal");
   assert.equal(extractTenantSubdomain("customdomain.com"), null);
 
   assert.equal(

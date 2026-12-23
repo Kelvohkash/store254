@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "npx serve . -l 3000",
     "build": "tailwindcss --config tailwind.config.cjs --input ./styles/tailwind.css --output ./styles/tailwind.generated.css --minify",
-    "deploy": "npm run build && wrangler deploy",
-    "preview": "wrangler dev"
+    "deploy": "npm run build && node ../scripts/wrangler.mjs deploy --config wrangler.jsonc",
+    "preview": "node ../scripts/wrangler.mjs dev --config wrangler.jsonc"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.11",

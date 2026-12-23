@@ -1,0 +1,247 @@
+/* ==========================================================================
+   Store254 Fashion & Footwear Atelier Admin Workspace
+   Activated when html[data-admin-workspace="fashion-design"] is present
+   ========================================================================== */
+
+html[data-admin-workspace="fashion-design"] {
+  --fa-admin-primary: #9a3412;
+  --fa-admin-secondary: #431407;
+}
+
+html[data-admin-workspace="fashion-design"] #product-real-estate-section,
+html[data-admin-workspace="fashion-design"] #service-setup-section,
+html[data-admin-workspace="fashion-design"] #digital-setup-section {
+  display: none !important;
+}
+
+html[data-admin-workspace="fashion-design"] .sidebar-link.active {
+  background: color-mix(in srgb, var(--fa-admin-primary) 12%, #ffffff);
+  color: var(--fa-admin-primary);
+}
+
+html[data-admin-workspace="fashion-design"] .btn-primary {
+  background-color: var(--fa-admin-primary);
+  border-color: var(--fa-admin-primary);
+}
+
+html[data-admin-workspace="fashion-design"] .btn-primary:hover {
+  background-color: color-mix(in srgb, var(--fa-admin-primary) 85%, #000000);
+}
+
+.fa-admin-focus-banner {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fa-admin-primary) 11%, #ffffff), #faf8f5);
+  border: 1px solid color-mix(in srgb, var(--fa-admin-primary) 26%, #e6dfd5);
+  border-radius: 1.15rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.fa-admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--fa-admin-primary) 28%, #cbd5e1);
+  color: var(--fa-admin-primary);
+}
+
+.fa-admin-quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 0.9rem;
+}
+
+.fa-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fa-admin-pill.is-womenswear { background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; }
+.fa-admin-pill.is-menswear { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.fa-admin-pill.is-footwear { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.fa-admin-pill.is-streetwear { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+.fa-admin-pill.is-accessories { background: #fefce8; color: #854d0e; border: 1px solid #fde047; }
+.fa-admin-pill.is-bespoke { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+.fa-admin-pill.is-paid { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.fa-admin-pill.is-pending { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+.fa-admin-pill.is-low { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+.fa-admin-order-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.fa-admin-order-card:hover {
+  border-color: color-mix(in srgb, var(--fa-admin-primary) 38%, #cbd5e1);
+}
+
+.fa-auto-cat-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1.15rem;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.fa-auto-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.fa-auto-cat-card {
+  border: 1px solid #e2e8f0;
+  background: #faf8f5;
+  border-radius: 0.85rem;
+  padding: 0.75rem 0.9rem;
+}
+
+/* Modal Styles */
+.fa-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(23, 20, 18, 0.62);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.fa-modal-backdrop.hidden {
+  display: none;
+}
+
+.fa-modal-dialog {
+  background: #ffffff;
+  border-radius: 1.25rem;
+  width: 100%;
+  max-width: 800px;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 60px -15px rgba(23, 20, 18, 0.35);
+  border: 1px solid #e2e8f0;
+}
+
+.fa-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 1rem 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.fa-section-box {
+  background: #faf8f5;
+  border: 1px solid #e6dfd5;
+  border-radius: 0.95rem;
+  padding: 0.9rem 1rem;
+}
+
+.fa-photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.fa-photo-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+}
+
+.fa-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fa-photo-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: rgba(23, 20, 18, 0.85);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  border: none;
+  cursor: pointer;
+}
+
+.fa-swatch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  border: 1px solid #d6cec2;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.fa-swatch-chip.is-active {
+  border-color: var(--fa-admin-primary);
+  background: color-mix(in srgb, var(--fa-admin-primary) 10%, #ffffff);
+  color: var(--fa-admin-primary);
+}
+
+.fa-size-toggle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid #d6cec2;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.fa-size-toggle.is-active {
+  background: #171412;
+  color: #ffffff;
+  border-color: #171412;
+}
