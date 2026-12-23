@@ -449,7 +449,36 @@
     });
   }
 
+  const privateIcecatPath = (id) => "/comparisons/" + encodeURIComponent(id) + "/icecat-gallery";
+  const privateIcecatImage = (id, asset) => superAdminApiBase + "/api/platform/admin" + privateIcecatPath(id) + "/" + encodeURIComponent(asset);
+  function clearIcecatPreview() {
+    const panel = input("comparison-icecat-preview");
+    if (!panel) return;
+    panel.hidden = true;
+    input("comparison-icecat-images").replaceChildren();
+  }
+  async function loadIcecatPreview(product) {
+    clearIcecatPreview();
+    if (!product.brand || !product.model) return;
+    const result = await platformApiFetch(privateIcecatPath(product.id));
+    if (input("comparison-id").value !== product.id || !result.ok || !Array.isArray(result.data?.data) || !result.data.data.length) return;
+    const panel = input("comparison-icecat-preview");
+    const wrap = input("comparison-icecat-images");
+    for (const {assetId} of result.data.data) {
+      if (!/^\d{1,20}$/.test(assetId)) continue;
+      const item = document.createElement("div");
+      item.className = "comparison-image-preview-item";
+      const img = document.createElement("img");
+      img.src = privateIcecatImage(product.id, assetId);
+      img.alt = "Icecat product photo";
+      img.loading = "lazy";
+      item.append(img); wrap.append(item);
+    }
+    panel.hidden = wrap.childElementCount === 0;
+  }
+
   function resetForm() {
+    clearIcecatPreview();
     form.reset();
     comparisonImageUpload = Promise.resolve(true);
     comparisonImageNames.clear();
@@ -531,12 +560,13 @@
     const liveUrl = status === "PUBLISHED" && product.slug ? "/compare/" + encodeURIComponent(product.slug) : "";
     const imageUrl = readComparisonImages(product)[0];
     const image = imageUrl ? safeImage(imageUrl) : "";
+    const staged = !image && product.brand && product.model && product.brand.toLowerCase() === "epson" ? privateIcecatImage(product.id, "cover") : "";
     const title = escapeHtml(product.title);
     return `
       <tr>
         <th scope="row">
           <a class="admin-product-title" href="${escapeHtml(editUrl)}">
-            ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : '<span class="admin-product-thumb-empty" aria-hidden="true"><i data-lucide="image"></i></span>'}
+            ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : staged ? `<img data-icecat-thumb src="${escapeHtml(staged)}" alt="" loading="lazy">` : '<span class="admin-product-thumb-empty" aria-hidden="true"><i data-lucide="image"></i></span>'}
             <span>${title}</span>
           </a>
         </th>
@@ -608,6 +638,16 @@
         <span aria-live="polite">Page ${catalogPage} of ${pages}</span>
         <button type="button" class="modal-btn secondary" data-catalog-step="1" ${catalogPage === pages ? "disabled" : ""}>Next</button>
       </nav>`;
+    listEl.querySelectorAll("[data-icecat-thumb]").forEach(img => {
+      const fallback = () => {
+        const empty = document.createElement("span");
+        empty.className = "admin-product-thumb-empty";
+        empty.setAttribute("aria-hidden", "true");
+        img.replaceWith(empty);
+      };
+      img.addEventListener("error", fallback, {once:true});
+      if (img.complete && !img.naturalWidth) fallback();
+    });
     refreshIcons();
   }
 
@@ -769,6 +809,7 @@
     comparisonImageNames.clear();
     updateComparisonImagePreview(images);
     void loadComparisonImageNames(images, product.id);
+    void loadIcecatPreview(product);
     input("comparison-market-price").value = product.marketPrice || "";
     input("comparison-image-file").value = "";
     input("comparison-status").value = product.status || "DRAFT";

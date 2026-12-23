@@ -1,0 +1,51 @@
+export type IcecatIdentity = { brand: string | null; model: string | null };
+type Asset = { assetId: string; key: string; sha256: string; bytes: number; type: string; main: boolean; position: number };
+const allowed = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+const prefixFor = ({ brand, model }: IcecatIdentity) => {
+  if (!brand || !model || !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/.test(brand) || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/.test(model)) return null;
+  const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+  return "icecat-staging/v1/" + slug(brand) + "/" + slug(model) + "/";
+};
+
+// Owner-only preview of privately staged Icecat content. Never expose storage keys
+// or signed source URLs to the frontend, and never make these images public here.
+export async function readIcecatPreview(bucket: R2Bucket, identity: IcecatIdentity): Promise<Asset[]> {
+  const prefix = prefixFor(identity);
+  if (!prefix) return [];
+  const objects = await bucket.list({ prefix: prefix + "manifest-", limit: 100 });
+  const manifests = objects.objects.filter(o => /^manifest-\d{13}\.json$/.test(o.key.slice(prefix.length))).sort((a,b) => b.key.localeCompare(a.key));
+  if (!manifests.length || manifests[0].size > 32000) return [];
+  const manifest = await bucket.get(manifests[0].key);
+  if (!manifest) return [];
+  const data = await manifest.json<Record<string, unknown>>().catch(() => null);
+  if (!data || data.state !== "PRIVATE_STAGING_NOT_APPROVED_FOR_PUBLICATION" ||
+      data.source !== "Open Icecat" || data.license !== "https://iceclog.com/open-content-license/" ||
+      String(data.brand).toLowerCase() !== identity.brand?.toLowerCase() || String(data.mpn).toUpperCase() !== identity.model?.toUpperCase() ||
+      !Array.isArray(data.assets)) return [];
+  const result: Asset[] = [];
+  for (const raw of data.assets.slice(0, 5)) {
+    if (!raw || typeof raw !== "object") continue;
+    const id = String(raw.assetId), hash = String(raw.sha256), bytes = Number(raw.bytes), type = String(raw.type);
+    const extension = allowed[type as keyof typeof allowed];
+    if (raw.private !== false || !extension || !/^\d{1,20}$/.test(id) || !/^[a-f0-9]{64}$/.test(hash) ||
+        !Number.isSafeInteger(bytes) || bytes < 1 || bytes > 2_000_000 || raw.key !== prefix + id + "-" + hash.slice(0,16) + "." + extension ||
+        result.some(a => a.assetId === id)) continue;
+    const media = await bucket.head(raw.key);
+    if (!media || media.size !== bytes || media.httpMetadata?.contentType !== type) continue;
+    result.push({ assetId: id, key: raw.key, sha256: hash, bytes, type, main: raw.main === true, position: Number(raw.position) || 0 });
+  }
+  return result.sort((a,b) => Number(b.main) - Number(a.main) || a.position - b.position);
+}
+
+export async function readIcecatPreviewImage(bucket: R2Bucket, identity: IcecatIdentity, assetId: string) {
+  if (assetId !== "cover" && !/^\d{1,20}$/.test(assetId)) return null;
+  const assets = await readIcecatPreview(bucket, identity);
+  const asset = assetId === "cover" ? assets[0] : assets.find(a => a.assetId === assetId);
+  if (!asset) return null;
+  const object = await bucket.get(asset.key);
+  if (!object || object.size !== asset.bytes || object.httpMetadata?.contentType !== asset.type) return null;
+  const bytes = await object.arrayBuffer();
+  const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(x => x.toString(16).padStart(2,"0")).join("");
+  if (sha !== asset.sha256) return null;
+  return { bytes, type: asset.type };
+}

@@ -30,6 +30,7 @@ import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplic
   hasComparisonIdentityInput, normalizedComparisonTitle, validateComparisonIdentity } from "./comparison-identity";
 import { adminComparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 import { activeImageSources } from "./comparison-agent-media";
+import { readIcecatPreview, readIcecatPreviewImage } from "./comparison-icecat-preview";
 import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
 import { linkNeighborsForNewLocation } from "./locations.service";
 import {
@@ -654,6 +655,29 @@ platformAdminRouter.post("/comparison-submissions/:id/review",
 platformAdminRouter.get("/comparisons", async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB)) });
+});
+
+async function icecatPreviewIdentity(c: Context<AppEnv>) {
+  if (!c.env?.DB || !c.env.MEDIA_BUCKET) throw new AppError("Preview storage unavailable", 503);
+  const [product] = await createDb(c.env.DB).select({ brand: comparisonProducts.brand, model: comparisonProducts.model })
+    .from(comparisonProducts).where(eq(comparisonProducts.id, c.req.param("id") || "")).limit(1);
+  return product;
+}
+
+platformAdminRouter.get("/comparisons/:id/icecat-gallery", async (c) => {
+  const product = await icecatPreviewIdentity(c);
+  c.header("Cache-Control", "private, no-store");
+  if (!product) return c.json({success: false}, 404);
+  const assets = await readIcecatPreview(c.env.MEDIA_BUCKET!, product);
+  return c.json({success: true, data: assets.map(({assetId}) => ({assetId}))});
+});
+
+platformAdminRouter.get("/comparisons/:id/icecat-gallery/:asset", async (c) => {
+  const product = await icecatPreviewIdentity(c);
+  if (!product) return c.text("Not found", 404);
+  const media = await readIcecatPreviewImage(c.env.MEDIA_BUCKET!, product, c.req.param("asset"));
+  if (!media) return c.text("No staged image", 404, {"Cache-Control":"private, no-store"});
+  return new Response(media.bytes, {headers: {"Content-Type": media.type, "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff", "Cross-Origin-Resource-Policy":"same-origin", "X-Robots-Tag":"noindex, nofollow, noai, noimageai"}});
 });
 
 platformAdminRouter.post(
