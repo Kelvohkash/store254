@@ -2310,6 +2310,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
         Store254 (<a href="https://store254.co.ke/" style="color:#059669;text-decoration:none;">store254.co.ke</a>), operated by <strong>Kayzen Labs Software Company Limited</strong>, provides a product catalogue and seller-offer comparison service. Sellers handle purchases directly. The previous storefront and checkout service is retired for new transactions.
       </p>
       <ul style="${ulStyle}">
+        <li id="jiji-listings"><strong>Jiji Classified Listings:</strong> We match Jiji advertisements to the closest relevant product as an estimate. These listings are not confirmed exact-model matches, and their advertised price, condition, availability and specifications may differ. Confirm the exact product, current price and stock with the advertiser before buying. Unverified classified listings do not determine Store254's confirmed lowest listed price.</li>
         <li><strong>Not the Seller of Record:</strong> Store254 is not the manufacturer, seller, owner, custodian, or delivery agent of any products or services listed by independent merchants.</li>
         <li><strong>Merchant Legal &amp; Regulatory Compliance:</strong> Each merchant is solely responsible for product authenticity, safety, accurate descriptions, pricing, stock availability, warranties, delivery, refunds, returns, local county permits, professional/sector licenses (e.g. Pharmacy &amp; Poisons Board for health/pharmacy goods), and Kenya Revenue Authority (KRA) tax obligations (VAT, Turnover Tax, eTIMS/receipts).</li>
         <li><strong>Consumer Protection:</strong> Merchants must comply with the <strong>Kenya Consumer Protection Act (Cap. 501)</strong> and <strong>Sale of Goods Act (Cap. 31)</strong>, including honest pricing and transparent refund/delivery policies.</li>
@@ -2382,7 +2383,7 @@ export function buildPlatformTermsHtml(isPreview = false): {
     heading: "Terms & Conditions",
     intro:
       "By accessing Store254 or submitting seller offers and product details, you agree to these Terms & Conditions, including the image rights and accurate listing requirements.",
-    updatedDate: "November 16, 2026",
+    updatedDate: "December 23, 2026",
     sectionsHtml,
   });
 

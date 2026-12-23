@@ -3,7 +3,7 @@ import { detectImageMimeFromBytes } from "../../lib/media-validation";
 import { comparisonUploadName } from "../../lib/comparison-media-name";
 
 export const ailyonsGallerySchema = z.object({
-  model: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{2,40}$/),
+  model: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{1,40}$/),
   manufacturerPage: z.string().url().max(512),
   imageUrls: z.array(z.string().url().max(2048)).min(1).max(5),
   confirmWrittenDisplayRights: z.literal(true),
@@ -14,11 +14,10 @@ export const ailyonsRevocationKey = (sourceHash: string) => "manufacturer-revoke
 async function sha256(value: Uint8Array) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer)), x => x.toString(16).padStart(2, "0")).join("");
 }
-function officialPage(value: string, model: string) {
+function officialPage(value: string, _model: string) {
   const url = new URL(value);
   if (url.origin !== "https://ailyons.com" || url.username || url.password || url.search || url.hash ||
-      !/^\/products\/ailyons-[a-z0-9-]+$/.test(url.pathname) ||
-      (!url.pathname.includes("-" + model.toLowerCase() + "-") && !url.pathname.endsWith("-" + model.toLowerCase())))
+      !/^\/products\/ailyons-[a-z0-9-]+$/.test(url.pathname))
     throw Error("Official Ailyons product page must match the exact model.");
   return url;
 }
@@ -49,17 +48,31 @@ async function boundedBody(response: Response, maximum: number) {
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return bytes;
 }
+// Read the exact displayed manufacturer title and model, not an SEO slug.
+export function parseAilyonsIdentity(html: string) {
+  const title = /<h1[^>]*class=["'][^"']*\bg_name\b[^"']*["'][^>]*>([^<]+)<\/h1>/i.exec(html)?.[1]?.replace(/\s+/g," ").trim();
+  const raw = /<div[^>]*class=["'][^"']*\bg_number\b[^"']*["'][^>]*>\s*No\.\s*([^<]+)<\/div>/i.exec(html)?.[1]?.trim();
+  const model = raw?.replace(/\s+/g,"").toUpperCase();
+  if (!title || !/^ailyons\b/i.test(title) || !model || !/^[A-Z0-9][A-Z0-9-]{1,40}$/.test(model) ||
+      !title.replace(/\s+/g,"").toUpperCase().includes(model)) return null;
+  return {title,model};
+}
 // Match the existing product-upload preset (720px, WebP, 150KiB,
 // quality 82/74/66). The manufacturer's CDN performs the same transformation.
 export async function prepareAilyonsGallery(bucket: R2Bucket, productId: string,
-    input: z.output<typeof ailyonsGallerySchema>, fetcher: typeof fetch = fetch) {
+    input: z.output<typeof ailyonsGallerySchema>, fetcher: typeof fetch = fetch, expectedManufacturerTitle?: string) {
   const page = officialPage(input.manufacturerPage, input.model);
   const assets = [...new Map(input.imageUrls.map(value => { const url = officialAsset(value); return [url.pathname, url]; })).values()];
   const fetchOptions = { redirect: "error" as const, signal: AbortSignal.timeout(15000) };
   const html = new TextDecoder().decode(await boundedBody(await fetcher(page, fetchOptions), 1_000_000));
-  if (!html.toLowerCase().includes(input.model.toLowerCase()) ||
-      assets.some(url => !html.includes(url.pathname)))
-    throw Error("One or more Ailyons images are not linked by the exact official product page.");
+  const identity = parseAilyonsIdentity(html);
+  const start = html.search(/<div[^>]*class=["'][^"']*\bgoods_img\b[^"']*["']/i);
+  const end = html.search(/<h1[^>]*class=["'][^"']*\bg_name\b[^"']*["']/i);
+  const galleryHtml = start >= 0 && end > start ? html.slice(start,end) : "";
+  if (!identity || identity.model !== input.model.toUpperCase() ||
+      (expectedManufacturerTitle && identity.title.toLowerCase() !== expectedManufacturerTitle.replace(/\s+/g," ").trim().toLowerCase()) ||
+      assets.some(url => !galleryHtml.includes(url.pathname)))
+    throw Error("Ailyons title, model or source images do not match the exact official product page.");
   const output = [];
   for (const [i, asset] of assets.entries()) {
     const sourceHash = await sha256(new TextEncoder().encode(asset.href));

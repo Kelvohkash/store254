@@ -18,3 +18,13 @@ Use the exact product ID and title returned by Store254. Example plan:
 ```
 
 The command is idempotent for the same verified listing or manufacturer source. Read the individual result and get_product readback before reporting completion.
+
+## Ailyons Kenya catalogue
+
+The owner-authorized manufacturer importer creates photo-ready DRAFT products without requiring invented seller offers. It confirms the displayed manufacturer title, exact model code and product-gallery asset paths. Legacy numeric aliases are flagged for review.
+
+Inventory the public Kenya catalogue and produce a reviewed import plan:
+```
+node scripts/inventory-ailyons-kenya.mjs --out reviewed-ailyons.json --confirm-owner-rights
+```
+Only pass the rights flag when the owner explicitly confirmed written permission for the official Ailyons Kenya collection. The plan contains public manufacturer source URLs, not the confidential agreement. Review the accompanying issues file and avoid duplicate variants. To create unpublished drafts via a legitimately authorized publisher-scoped OAuth token, also pass `--apply`, or call `import_ailyons_catalog_drafts` from the existing publisher connection in batches of up to five verified entries. No product is made public by the importer.

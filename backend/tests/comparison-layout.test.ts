@@ -48,13 +48,14 @@ describe("comparison layout", () => {
     expect(data(empty)).not.toHaveProperty("offers");
     expect(empty).not.toContain('property="product:price:amount"');
   });
-  it("shows approximate Jiji listings separately without influencing the hero or Google metadata", () => {
+  it("mixes approximate Jiji listings into the seller list without influencing the hero or Google metadata", () => {
     const jiji = { sellerName:"Jiji", price:9299, productUrl:"https://jiji.co.ke/nairobi/htc3218a.html" };
     const exact = { sellerName:"Exact shop", price:10200, productUrl:"https://example.com/htc3218" };
     const html = buildComparisonPageHtml({title:"Vitron HTC3218",offers:[jiji,exact]},"vitron");
-    expect(html).toContain("Possible matches on Jiji");
-    expect(html).toContain("Unverified advertised price");
-    expect(html).toContain("we could not verify the exact model, current price or stock");
+    expect(html).toContain('href="/terms#jiji-listings"');
+    expect(html).toContain("Approximate match; model, price and stock unverified");
+    expect(html).not.toContain("Possible matches on Jiji");
+    expect(html.indexOf('data-offer-price="9299"')).toBeGreaterThan(html.indexOf('id="cmp-offers-list"'));
     expect(html).toContain('property="product:price:amount" content="10200"');
     expect(html).toContain("KES 9,299");
     const data=JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)![1]);

@@ -70,6 +70,9 @@ export const agentTools = [
   { name: "attach_icecat_gallery", description: "Attach privately staged Open Icecat images for the exact existing brand and full manufacturer MPN, without replacing any original photos. Use only with documented public display rights and permission to attach these images. Does not publish a draft. Never use Icecat assets as AI input.",
     schema: z.object({ productId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), brand: z.string().trim().min(1).max(80),
       mpn: z.string().trim().min(2).max(100), confirmDisplayRights: z.literal(true) }).strict() },
+  { name: "import_ailyons_catalog_drafts", description: "Create up to five new exact Ailyons manufacturer product drafts with the owner-authorized official photos. Verify the official title/model and images, skip duplicates and ambiguous legacy aliases. No seller price is invented and no product is published.",
+    schema: z.object({products:z.array(ailyonsGallerySchema.extend({manufacturerTitle: z.string().trim().min(3).max(160)})).min(1).max(5),
+      confirmCreateDrafts:z.literal(true)}).strict() },
   { name: "apply_verified_catalog_batch", description: "Apply up to ten explicitly authorized exact existing product updates in one call. Add verified seller offers only to drafts, attach approved staged Icecat or owner-authorized official Ailyons photographs, and publish only when an exact product has an image and seller offer. Never creates products or bypasses seller review.",
     schema: z.object({ products: z.array(z.object({
       productId: z.string().min(1).max(64), expectedTitle: z.string().trim().min(2).max(160),
@@ -306,9 +309,45 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
         return { productId, status: "PUBLISHED", alreadyPublished: true, publicUrl: "https://store254.co.ke/compare/" + encodeURIComponent(existing.slug) };
       throw new Error("Only an unpublished draft with a public link and at least one seller offer can be published.");
     }
+    case "import_ailyons_catalog_drafts": {
+      if (!canPublish || !mediaBucket) throw Error("Publisher and media storage are required.");
+      const {products} = agentTools[10].schema.parse(raw);
+      const results = [];
+      for (const entry of products) {
+        const result: Record<string, unknown> = { model:entry.model };
+        try {
+          const title = entry.manufacturerTitle.replace(/^ailyons\b/i,"Ailyons").replace(/\s+/g," ").trim();
+          const model = entry.model.toUpperCase();
+          const identity = comparisonIdentityValues({brand:"Ailyons",model});
+          const duplicate = await findComparisonDuplicate(db,title,identity.canonicalKey);
+          if (duplicate) { results.push({...result,outcome:"EXISTS",productId:duplicate.id}); continue; }
+          const legacy = await db.select({id:comparisonProducts.id,title:comparisonProducts.title,model:comparisonProducts.model})
+            .from(comparisonProducts).where(like(comparisonProducts.title,"Ailyons%"));
+          const numericAlias = /^ELP(\d{4})K(?:-\d+)?$/.exec(model)?.[1];
+          const existing = legacy.find(p => p.model?.toUpperCase()===model ||
+            p.title.toUpperCase().split(/[^A-Z0-9-]+/).includes(model) ||
+            (numericAlias && p.title.toUpperCase().split(/[^A-Z0-9-]+/).includes(numericAlias)));
+          if (existing) { results.push({...result,outcome:"EXISTING_OR_POSSIBLE_ALIAS",productId:existing.id,title:existing.title}); continue; }
+          const id = generateUUID();
+          const input = {model:entry.model,manufacturerPage:entry.manufacturerPage,imageUrls:entry.imageUrls,confirmWrittenDisplayRights:entry.confirmWrittenDisplayRights};
+          const photos = await prepareAilyonsGallery(mediaBucket,id,input,fetch,entry.manufacturerTitle);
+          if (!photos.length) throw Error("No eligible photos.");
+          for (const photo of photos) await mediaBucket.put(photo.key,photo.bytes,{httpMetadata:{contentType:"image/webp",cacheControl:"public, max-age=31536000, immutable"},
+            customMetadata:{originalName:photo.originalName,source:"AILYONS",sourceHash:photo.source.sourceHash}});
+          const urls = photos.map(p=>p.source.imageUrl),now = new Date();
+          const slug = title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100)+"-"+id.slice(0,8);
+          await db.insert(comparisonProducts).values({id,title,slug,...identity,
+            description:"Ailyons manufacturer model "+model+". Official Kenya product reference: "+entry.manufacturerPage,
+            imageUrl:urls[0],imageUrls:JSON.stringify(urls),agentImageSources:JSON.stringify(photos.map(p=>p.source)),
+            status:"DRAFT",isFeatured:false,createdAt:now,updatedAt:now});
+          results.push({...result,outcome:"DRAFT_CREATED",productId:id,imageCount:urls.length});
+        } catch (error) { results.push({...result,outcome:"BLOCKED",message:error instanceof Error?error.message.slice(0,240):"Could not import."}); }
+      }
+      return {results};
+    }
     case "apply_verified_catalog_batch": {
       if (!canPublish) throw new Error("Publishing access is required.");
-      const { products } = agentTools[10].schema.parse(raw);
+      const { products } = agentTools[11].schema.parse(raw);
       if (new Set(products.map(p => p.productId)).size !== products.length) throw Error("Duplicate product ID in batch.");
       const results = [];
       for (const entry of products) {

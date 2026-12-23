@@ -161,7 +161,7 @@ describe("Store254 comparison MCP", () => {
     } as unknown as R2Bucket;
     const fake = vi.fn(async (value: RequestInfo | URL) => {
       const url = new URL(String(value));
-      if (url.href === page) return new Response("<html>ELP2402K " + new URL(cdn).pathname + "</html>");
+      if (url.href === page) return new Response('<html><div class="goods_img">' + new URL(cdn).pathname + '</div><h1 class="g_name">AILYONS ELP2402K Speaker</h1><div class="g_number">No.ELP2402K</div></html>');
       if (url.pathname === new URL(cdn).pathname && url.searchParams.get("x-oss-process")?.includes("h_720,w_720"))
         return new Response(bytes, { headers: { "Content-Type": "image/webp" } });
       return new Response(null, { status: 404 });
@@ -201,6 +201,36 @@ describe("Store254 comparison MCP", () => {
       vi.unstubAllGlobals();
       sqlite.prepare("DELETE FROM comparison_offers WHERE product_id=?").run(id);
       sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(id);
+    }
+  });
+
+  it("imports official Ailyons photo-ready drafts without fake prices or duplicate SKUs", async () => {
+    const title = "AILYONS 32 Inch LST 3208W Smart TV", model = "LST3208W";
+    const page = "https://ailyons.com/products/ailyons-32-inch-lst-3208w-smart-tv";
+    const cdn = "https://ueeshop.ly200-cdn.com/u_file/UPAZ/UPAZ343/2402/23/products/-1-58f4.png";
+    const bytes = new Uint8Array([82,73,70,70,4,0,0,0,87,69,66,80]);
+    const bucket = { async head() { return null; }, async put() {} } as unknown as R2Bucket;
+    vi.stubGlobal("fetch", vi.fn(async (value: RequestInfo | URL) => {
+      const url = new URL(String(value));
+      return url.href === page ? new Response('<html><div class="goods_img">'+new URL(cdn).pathname+'</div><h1 class="g_name">'+title+'</h1><div class="g_number">No.LST 3208W</div></html>')
+        : new Response(bytes,{headers:{"Content-Type":"image/webp"}});
+    }));
+    const input={products:[{model,manufacturerTitle:title,manufacturerPage:page,imageUrls:[cdn],confirmWrittenDisplayRights:true}],confirmCreateDrafts:true};
+    const run=(raw:unknown,canPublish=true)=>callAgentTool(createDb(db),"import_ailyons_catalog_drafts",raw,canPublish,bucket) as Promise<any>;
+    let productId: string | undefined;
+    try {
+      await expect(run(input,false)).rejects.toThrow("Publisher");
+      const created = await run(input);
+      expect(created.results[0]).toMatchObject({outcome:"DRAFT_CREATED",imageCount:1});
+      productId=created.results[0].productId;
+      const detail=await callAgentTool(createDb(db),"get_product",{productId},true,bucket) as any;
+      expect(detail.product).toMatchObject({status:"DRAFT",model:"LST3208W",imageCount:1,offers:[]});
+      expect((await run(input)).results[0]).toMatchObject({outcome:"EXISTS",productId});
+      expect((await run({...input,products:[{...input.products[0],model:"LET3208W",manufacturerTitle:"AILYONS 32 Inch LET 3208W LED TV"}]})).results[0].outcome).toBe("BLOCKED");
+      await expect(callAgentTool(createDb(db),"publish_comparison_product",{productId,confirmPublish:true},true,bucket)).rejects.toThrow("at least one seller");
+    } finally {
+      vi.unstubAllGlobals();
+      if(productId)sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(productId);
     }
   });
 

@@ -327,7 +327,7 @@ img{max-width:100%}
 .cmp-offer-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,.32fr) minmax(8rem,.30fr);align-items:center;gap:.2rem .7rem;padding:.48rem .7rem;background:#fff;border-bottom:1px solid var(--line);min-height:3.9rem}.cmp-offer-card:last-child{border-bottom:0}
 .cmp-offer-card:hover{background:#f7faf8}
 .cmp-offer-card.is-best{background:#eff9f2;box-shadow:inset 3px 0 var(--green)}
-.cmp-jiji-leads{margin-top:1rem}.cmp-unverified-card{background:#fff8e8;box-shadow:inset 3px 0 #d59b36}.cmp-unverified-card .cmp-badge{color:#744600;background:#fff0cd}
+.cmp-unverified-card .cmp-badge{color:#744600;background:#fff0cd;text-decoration:none}
 .cmp-offer-card[hidden]{display:none!important}
 
 .cmp-seller-block{display:flex;align-items:center;gap:.65rem;min-width:0}
@@ -561,14 +561,14 @@ export function buildComparisonPageHtml(
     }))
     .sort((a, b) => Number(b.available)-Number(a.available) || (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity));
 
-  const jijiLeads = allOffers.filter(o => o.unverifiedJiji && o.productUrl);
-  const offers = allOffers.filter(o => !o.unverifiedJiji);
-  const validPrices = offers.filter(o=>o.available).map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
+  const offers = allOffers;
+  const confirmedOffers = offers.filter(o => !o.unverifiedJiji);
+  const validPrices = confirmedOffers.filter(o=>o.available).map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
   const lowestPrice = validPrices.length ? Math.min(...validPrices) : 0;
   const highestPrice = validPrices.length ? Math.max(...validPrices) : 0;
   const marketPrice = Number(product.marketPrice || 0);
-  const bestOffer = offers.find((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0) || null;
-  const sellerCount = new Set(offers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
+  const bestOffer = confirmedOffers.find((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0) || null;
+  const sellerCount = new Set(confirmedOffers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
     .map((offer) => offer.sellerName.toLowerCase())).size;
   const seoPageTitle = rawTitle.length + " | Price comparison in Kenya".length <= 80
     ? `${rawTitle} | Price comparison in Kenya` : rawTitle;
@@ -619,11 +619,11 @@ export function buildComparisonPageHtml(
     ? offers.map((offer) => {
         const verifiedAt = Date.parse(offer.originalPriceCheckedOn + "T00:00:00Z");
         const saleAge = Date.now() - verifiedAt;
-        const sale = offer.available && Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
+        const sale = !offer.unverifiedJiji && offer.available && Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
           && saleAge >= 0 && saleAge < 7 * 24 * 60 * 60 * 1000;
         const isBest = offer === bestOffer;
         const checkedLabel = formatUpdatedDate(offer.priceCheckedAt);
-        const priceStatus = !offer.available ? "Seller reports out of stock" : offer.priceRefreshStatus === "VERIFIED" && checkedLabel ? "Price checked " + checkedLabel : offer.productUrl && offer.priceRefreshStatus ? (checkedLabel ? "Last verified " + checkedLabel + " · latest check unavailable" : "Price not automatically verified") : "";
+        const priceStatus = offer.unverifiedJiji ? "Approximate match; model, price and stock unverified" : !offer.available ? "Seller reports out of stock" : offer.priceRefreshStatus === "VERIFIED" && checkedLabel ? "Price checked " + checkedLabel : offer.productUrl && offer.priceRefreshStatus ? (checkedLabel ? "Last verified " + checkedLabel + " · latest check unavailable" : "Price not automatically verified") : "";
         const typeMeta = getOfferTypeMeta(offer.offerType);
         const locMain = buildOfferLocationText(offer);
         const locSub = offer.address && offer.address !== locMain ? offer.address : "";
@@ -632,7 +632,7 @@ export function buildComparisonPageHtml(
         const condition = offer.condition === "UNSPECIFIED" ? "" : offer.condition.charAt(0) + offer.condition.slice(1).toLowerCase();
         const facts = [condition, delivery].filter(Boolean).join(" · ");
         const delta = offer.price - lowestPrice;
-        const deltaHtml = !(offer.price > 0) || !lowestPrice ? "" : isBest
+        const deltaHtml = offer.unverifiedJiji || !(offer.price > 0) || !lowestPrice ? "" : isBest
           ? `<span class="cmp-offer-delta is-best">Lowest price</span>`
           : delta > 0
             ? `<span class="cmp-offer-delta">+${escapeHtml(formatKes(delta))} vs lowest</span>`
@@ -644,12 +644,12 @@ export function buildComparisonPageHtml(
           ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(offer.areaLatitude + "," + offer.areaLongitude) : "";
 
         return `
-        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-available="${offer.available ? "yes" : "no"}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-offer-search="${escapeHtml([offer.sellerName,locMain,offer.address,offer.countyName,offer.constituencyName,offer.wardName,offer.locationName].filter(Boolean).join(" "))}" data-delivery="${escapeHtml(offer.delivery)}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
+        <article class="cmp-offer-card${isBest ? " is-best" : ""}${offer.unverifiedJiji ? " cmp-unverified-card" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-available="${offer.available ? "yes" : "no"}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-offer-search="${escapeHtml([offer.sellerName,locMain,offer.address,offer.countyName,offer.constituencyName,offer.wardName,offer.locationName].filter(Boolean).join(" "))}" data-delivery="${escapeHtml(offer.delivery)}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
           <div class="cmp-seller-block">
             <span class="cmp-seller-avatar" aria-hidden="true">${escapeHtml(offer.sellerName.slice(0, 1).toUpperCase() || "S")}</span>
             <div class="cmp-seller-info">
               <div class="cmp-seller-name-row">
-                <strong class="cmp-seller-name">${escapeHtml(offer.sellerName)}</strong>
+                <strong class="cmp-seller-name">${escapeHtml(offer.sellerName)}</strong>${offer.unverifiedJiji ? '<a href="/terms#jiji-listings" class="cmp-badge cmp-badge-muted">Unverified match</a>' : ""}
                 ${isBest ? `<span class="cmp-best-badge">★ Best deal</span>` : ""}
               </div>
               <div class="cmp-seller-meta">
@@ -669,7 +669,7 @@ export function buildComparisonPageHtml(
 
           <div class="cmp-price-block">
             ${sale ? `<div class="cmp-seller-original"><span>Seller’s listed original</span> <s>${escapeHtml(formatKes(offer.originalPrice))}</s></div>` : ""}
-            <div>${!offer.available ? '<span class="cmp-seller-sale-label">Last listed price</span>' : ""}${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong></div>
+            <div>${offer.unverifiedJiji ? '<span class="cmp-seller-sale-label">Advertised price</span>' : !offer.available ? '<span class="cmp-seller-sale-label">Last listed price</span>' : ""}${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong></div>
             ${deltaHtml}
             ${priceStatus ? `<span class="cmp-offer-delta${offer.available ? "" : " cmp-unavailable"}">${escapeHtml(priceStatus)}</span>` : ""}
           </div>
@@ -686,24 +686,8 @@ export function buildComparisonPageHtml(
       }).join("")
     : `<div class="cmp-empty-offers">No seller offers are currently listed for this product. Check back soon.</div>`;
 
-  // Similar classified advertisements are useful leads, not verified exact offers.
-  const jijiLeadsHtml = jijiLeads.length ? `
-    <section class="cmp-section cmp-jiji-leads" aria-labelledby="cmp-jiji-title">
-      <div class="cmp-section-head"><div>
-        <p class="cmp-eyebrow">CLASSIFIED ADS</p><h2 id="cmp-jiji-title">Possible matches on Jiji</h2>
-        <p class="cmp-section-sub">Unverified listings: we could not verify the exact model, current price or stock. Confirm details with the advertiser before buying. These are excluded from the lowest listed price.</p>
-      </div></div>
-      <div class="cmp-offers-list">${jijiLeads.map(offer => `<article class="cmp-offer-card cmp-unverified-card">
-        <div class="cmp-seller-block"><span class="cmp-seller-avatar" aria-hidden="true">J</span><div class="cmp-seller-info">
-          <div class="cmp-seller-name-row"><strong class="cmp-seller-name">${escapeHtml(offer.sellerName)}</strong><span class="cmp-badge cmp-badge-muted">Unverified match</span></div>
-          <div class="cmp-loc-block"><span class="cmp-loc-main">${escapeHtml(buildOfferLocationText(offer))}</span></div></div></div>
-        <div class="cmp-price-block"><span class="cmp-seller-sale-label">Unverified advertised price</span><strong class="cmp-offer-price">${offer.price > 0 ? escapeHtml(formatKes(offer.price)) : "Price not listed"}</strong>
-        ${!offer.available ? '<span class="cmp-offer-delta cmp-unavailable">Last reported out of stock</span>' : ""}</div>
-        <div class="cmp-offer-actions"><a class="cmp-btn cmp-btn-secondary cmp-offer-cta" href="${escapeHtml(offer.productUrl)}" target="_blank" rel="nofollow sponsored noopener noreferrer">Check Jiji listing</a></div>
-      </article>`).join("")}</div>
-    </section>` : "";
   // Comparison pages report seller list prices, not Store254 inventory.
-  const structuredOffers = offers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
+  const structuredOffers = confirmedOffers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
     .map((offer) => ({
       "@type": "Offer", priceCurrency: "KES", price: offer.price, url: offer.productUrl || undefined,
       seller: { "@type": "Organization", name: offer.sellerName },
@@ -865,7 +849,6 @@ export function buildComparisonPageHtml(
         <nav id="cmp-pagination" class="cmp-pagination" aria-label="Seller offer pages" hidden>
           <span id="cmp-page-label"></span><div class="cmp-pagination-actions"><button type="button" id="cmp-prev-page" class="cmp-btn cmp-btn-secondary">Previous</button><button type="button" id="cmp-next-page" class="cmp-btn cmp-btn-secondary">Next</button></div>
         </nav>
-        ${jijiLeadsHtml}
       </section>
       ${fullSpecsSectionHtml}
     </div>
