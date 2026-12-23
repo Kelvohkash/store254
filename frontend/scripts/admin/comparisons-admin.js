@@ -378,6 +378,27 @@
     return values.filter((value) => typeof value === "string" && value.trim()).slice(0, 5);
   }
 
+  const comparisonImageNames = new Map();
+
+  function comparisonImageLabel(url, index) {
+    if (comparisonImageNames.has(url)) return comparisonImageNames.get(url);
+    const named = /^\/api\/media\/platform\/comparison-([a-z0-9-]+)-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(jpg|png|webp)$/i.exec(url);
+    return named ? `${named[1]}.${named[2]}` : `Photo ${index + 1}`;
+  }
+
+  async function loadComparisonImageNames(images, productId) {
+    const urls = images.filter((url) => url.startsWith("/api/media/platform/comparison-") && !comparisonImageNames.has(url));
+    if (!urls.length) return;
+    const result = await platformApiFetch("/comparisons/media/names", {
+      method: "POST", body: JSON.stringify({ urls }),
+    });
+    if (!result.ok || !Array.isArray(result.data?.data) || input("comparison-id").value !== productId) return;
+    for (const entry of result.data.data) {
+      if (urls.includes(entry?.url) && typeof entry.name === "string") comparisonImageNames.set(entry.url, entry.name);
+    }
+    updateComparisonImagePreview(readComparisonImages({ imageUrls: input("comparison-image-urls").value }));
+  }
+
   function updateComparisonImagePreview(images) {
     const wrap = input("comparison-image-preview-wrap");
     const urls = (Array.isArray(images) ? images : images ? [images] : []).slice(0, 5);
@@ -418,7 +439,11 @@
       remove.textContent = "Remove";
       remove.addEventListener("click", () => updateComparisonImagePreview(urls.filter((_, i) => i !== index)));
       actions.append(remove);
-      item.append(image, actions);
+      const caption = document.createElement("span");
+      caption.className = "comparison-photo-filename";
+      caption.textContent = comparisonImageLabel(url, index);
+      caption.title = caption.textContent;
+      item.append(image, caption, actions);
       wrap.append(item);
     });
   }
@@ -426,6 +451,7 @@
   function resetForm() {
     form.reset();
     comparisonImageUpload = Promise.resolve(true);
+    comparisonImageNames.clear();
     input("comparison-id").value = "";
     input("comparison-status").value = "DRAFT";
     input("comparison-featured").checked = false;
@@ -736,7 +762,9 @@
     input("comparison-name").value = product.title || "";
     input("comparison-description").value = product.description || "";
     const images = readComparisonImages(product);
+    comparisonImageNames.clear();
     updateComparisonImagePreview(images);
+    void loadComparisonImageNames(images, product.id);
     input("comparison-market-price").value = product.marketPrice || "";
     input("comparison-image-file").value = "";
     input("comparison-status").value = product.status || "DRAFT";
@@ -941,10 +969,12 @@
           ? await optimizer.optimizeImageFileForUpload(rawFile, "product")
           : { file: rawFile };
         const payload = new FormData();
-        payload.append("file", optimized.file || rawFile);
+        payload.append("file", optimized.file || rawFile, rawFile.name);
         const result = await platformApiFetch("/comparisons/media", { method: "POST", body: payload });
         if (!result.ok || !result.data?.success || !result.data?.data?.url) throw new Error(result.data.error?.message || "Could not upload a product photo.");
-        return result.data.data.url;
+        const { url, originalName } = result.data.data;
+        comparisonImageNames.set(url, originalName || rawFile.name);
+        return url;
       }));
       updateComparisonImagePreview([...currentImages, ...uploads]);
       showAdminToast(`Uploaded ${uploads.length} optimized photo${uploads.length === 1 ? "" : "s"}.`);

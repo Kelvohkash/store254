@@ -19,6 +19,7 @@ import { rateLimiter } from "../../security/rate-limiter";
 import { requireSecret } from "../../security/secrets";
 import { encryptPaymentConfig } from "../../security/payment-credentials";
 import { detectImageMimeFromBytes } from "../../lib/media-validation";
+import { comparisonOriginalName, comparisonUploadName } from "../../lib/comparison-media-name";
 import { platformBillingSettings } from "../../db/schema/platform-billing";
 import { copyrightReports } from "../../db/schema/copyright-reports";
 import { comparisonCategories, comparisonOffers, comparisonProducts, comparisonSubmissions } from "../../db/schema/price-comparisons";
@@ -668,12 +669,35 @@ platformAdminRouter.post(
     if (!detectedMime || !extension[detectedMime]) {
       throw new AppError("Upload a JPEG, PNG, or WebP image.", 400, "UNSUPPORTED_MEDIA_TYPE");
     }
-    const fileName = `comparison-${generateUUID()}.${extension[detectedMime]}`;
+    const originalName = comparisonOriginalName((file as File).name);
+    const fileName = comparisonUploadName(originalName, generateUUID(), extension[detectedMime]);
     const key = `platform/${fileName}`;
     await c.env.MEDIA_BUCKET.put(key, buffer, {
       httpMetadata: { contentType: detectedMime, cacheControl: "public, max-age=31536000, immutable" },
+      ...(originalName ? { customMetadata: { originalName } } : {}),
     });
-    return c.json({ success: true, data: { url: `/api/media/${key}`, key, contentType: detectedMime, size: image.size } }, 201);
+    return c.json({
+      success: true, data: { url: `/api/media/${key}`, key, originalName, contentType: detectedMime, size: image.size },
+    }, 201);
+  }
+);
+
+platformAdminRouter.post(
+  "/comparisons/media/names",
+  rateLimiter({ max: 60, windowMs: 60 * 1000, binding: "SENSITIVE_RATE_LIMITER" }),
+  bodyLimit({ maxSize: 4096 }),
+  zValidator("json", z.object({ urls: z.array(z.string().max(300)).max(5) })),
+  async (c) => {
+    const bucket = c.env?.MEDIA_BUCKET;
+    if (!bucket) return c.json({ success: true, data: [] });
+    const entries = await Promise.all([...new Set(c.req.valid("json").urls)].map(async (url) => {
+      const key = comparisonMediaKey(url);
+      if (!key) return null;
+      const object = await bucket.head(key).catch(() => null);
+      const name = comparisonOriginalName(object?.customMetadata?.originalName);
+      return name ? { url, name } : null;
+    }));
+    return c.json({ success: true, data: entries.filter(Boolean) });
   }
 );
 

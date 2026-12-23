@@ -929,6 +929,13 @@
   font-weight: 800;
   text-transform: uppercase;
 }
+.comparison-photo-filename {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: .7rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .comparison-photo-actions {
   display: flex;
   gap: .22rem;
