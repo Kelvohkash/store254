@@ -283,7 +283,7 @@ img{max-width:100%}
 
 .cmp-btn:focus-visible,.cmp-stage:focus-visible,.cmp-thumb:focus-visible,.cmp-filter-btn:focus-visible{outline:3px solid #15803d;outline-offset:3px}
 .cmp-detail-grid{display:grid;gap:1.35rem;align-items:start;margin-top:1.6rem}
-@media(min-width:1060px){.cmp-detail-grid.has-specs{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+@media(min-width:1060px){.cmp-detail-grid.has-specs{grid-template-columns:minmax(0,1fr)}}
 .cmp-detail-grid .cmp-section{margin:0}
 .cmp-seller-meta{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .42rem}
 
@@ -311,16 +311,16 @@ img{max-width:100%}
 .cmp-submission #cmp-shop-fields:not([hidden]){display:grid;gap:.7rem}
 .cmp-submission label{display:grid;gap:.25rem;font-size:.85rem}
 .cmp-submission input,.cmp-submission select{padding:.6rem;border:1px solid var(--line);border-radius:.5rem;font:inherit}
-.cmp-offers-list{display:grid;gap:.75rem}
-.cmp-offer-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(7rem,auto) minmax(6.9rem,auto);align-items:center;gap:.65rem .95rem;padding:.85rem .95rem;background:#fff;border:1px solid var(--line);border-radius:1rem;box-shadow:0 2px 10px rgba(15,38,27,.035);transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
-.cmp-offer-card:hover{transform:translateY(-1px);border-color:#bfd4c6;box-shadow:var(--shadow)}
-.cmp-offer-card.is-best{border:2px solid var(--green);background:linear-gradient(90deg,#f3fbf6 0%,#ffffff 38%);box-shadow:0 10px 26px rgba(7,131,78,.11)}
+.cmp-offers-list{display:grid;gap:0;border:1px solid var(--line);border-radius:.8rem;overflow:hidden;background:#fff}.cmp-offers-list[hidden]{display:none}
+.cmp-offer-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,.32fr) minmax(8rem,.30fr);align-items:center;gap:.2rem .7rem;padding:.48rem .7rem;background:#fff;border-bottom:1px solid var(--line);min-height:3.9rem}.cmp-offer-card:last-child{border-bottom:0}
+.cmp-offer-card:hover{background:#f7faf8}
+.cmp-offer-card.is-best{background:#eff9f2;box-shadow:inset 3px 0 var(--green)}
 .cmp-offer-card[hidden]{display:none!important}
 
 .cmp-seller-block{display:flex;align-items:center;gap:.65rem;min-width:0}
-.cmp-seller-avatar{display:grid;width:2.7rem;height:2.7rem;flex:0 0 auto;place-items:center;border-radius:.8rem;background:#eef4f0;border:1px solid #d7e5dc;color:#065f46;font-family:var(--heading);font-size:1rem;font-weight:800}
+.cmp-seller-avatar{display:grid;width:1.9rem;height:1.9rem;flex:0 0 auto;place-items:center;border-radius:.8rem;background:#eef4f0;border:1px solid #d7e5dc;color:#065f46;font-family:var(--heading);font-size:1rem;font-weight:800}
 .cmp-offer-card.is-best .cmp-seller-avatar{background:var(--green);border-color:var(--green);color:#fff}
-.cmp-seller-info{min-width:0;display:grid;gap:.2rem}
+.cmp-seller-info{min-width:0;display:grid;gap:.08rem}
 .cmp-seller-name-row{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
 .cmp-seller-name{color:var(--ink);font-family:var(--heading);font-size:.94rem;font-weight:800;overflow-wrap:anywhere}
 .cmp-best-badge{display:inline-flex;align-items:center;gap:.22rem;padding:.14rem .48rem;border-radius:999px;background:var(--green);color:#fff;font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
@@ -343,10 +343,45 @@ img{max-width:100%}
 .cmp-offer-delta.is-best{color:#15803d}
 
 .cmp-offer-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.45rem}
-.cmp-offer-cta{min-height:2.4rem;padding:.48rem .92rem;font-size:.78rem;border-radius:.68rem}
+.cmp-offer-cta{min-height:2rem;padding:.3rem .6rem;font-size:.76rem;border-radius:.48rem;box-shadow:none}
 .cmp-empty-offers{padding:2.2rem 1rem;text-align:center;color:var(--muted);background:#fff;border:1px dashed #cbd8d0;border-radius:1rem;font-size:.86rem}
 
 /* Product facts */
+.cmp-explorer{display:grid;gap:.55rem;padding:.75rem;background:#fff;border:1px solid var(--line);border-radius:.8rem;margin-bottom:.65rem}
+.cmp-explorer[hidden],.cmp-pagination[hidden],.cmp-empty-offers[hidden],#cmp-area-filter[hidden],#cmp-ring-controls[hidden]{display:none!important}
+.cmp-explorer-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.cmp-explorer label{display:grid;gap:.22rem;font-size:.73rem;color:var(--muted);font-weight:700;min-width:0}
+.cmp-explorer input:not([type=checkbox]),.cmp-explorer select{width:100%;min-width:0;min-height:2.4rem;border:1px solid var(--line);border-radius:.55rem;padding:.45rem .6rem;background:#fff;color:var(--ink);font:inherit;font-size:.85rem}
+.cmp-explorer input:focus,.cmp-explorer select:focus{outline:2px solid var(--green);outline-offset:1px}
+.cmp-explorer .location-typeahead{min-width:0}
+.cmp-explorer .location-search-status:empty{display:none}
+.cmp-explorer-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.cmp-explorer-bottom,.cmp-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.45rem}
+.cmp-explorer-bottom strong,.cmp-pagination span{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.cmp-explorer .cmp-btn,.cmp-pagination .cmp-btn{min-height:2.25rem;padding:.35rem .65rem;box-shadow:none;font-size:.76rem}
+.cmp-pagination{margin-top:.6rem}
+.cmp-pagination button:disabled{opacity:.45;cursor:default;transform:none}
+.cmp-pagination-actions{display:flex;gap:.4rem}
+#cmp-area-filter{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.1rem 0}
+#cmp-area-filter label{display:flex;align-items:center;gap:.25rem}
+#cmp-ring-controls{display:flex;align-items:center;gap:.4rem}
+#cmp-ring-controls select{width:auto;max-width:100%}
+.cmp-offer-card .cmp-loc-main{font-size:.74rem}
+.cmp-offer-card .cmp-seller-name{font-size:.87rem}
+.cmp-offer-card .cmp-offer-price{font-size:1.05rem}
+@media(min-width:1060px){.cmp-specs-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2rem}}
+@media(max-width:740px){
+  .cmp-explorer-top{grid-template-columns:1fr}
+  .cmp-explorer-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cmp-explorer input:not([type=checkbox]),.cmp-explorer select{font-size:16px}
+  .cmp-explorer .location-typeahead>label{font-size:.73rem}
+  .cmp-offer-card .cmp-offer-cta{min-height:2.5rem}
+}
+@media(max-width:480px){
+  .cmp-explorer{padding:.55rem;gap:.45rem}
+  .cmp-loc-main{align-items:flex-start}
+  .cmp-offer-card .cmp-offer-price{font-size:.98rem}
+}
 .cmp-specs-card{padding:1rem 1.15rem}
 .cmp-specs-grid{display:grid;grid-template-columns:1fr;margin:0}
 .cmp-spec-item{display:grid;grid-template-columns:minmax(4.7rem,.36fr) minmax(0,.64fr);gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line-soft);font-size:.84rem;line-height:1.45}
@@ -389,8 +424,8 @@ img{max-width:100%}
   .cmp-hero{grid-template-columns:minmax(0,1fr);gap:.7rem}
   .cmp-stage{height:clamp(9rem,48vw,13rem)}
   .cmp-offer-card{grid-template-columns:minmax(0,1fr) auto}
-  .cmp-offer-actions{grid-column:1/-1;justify-content:flex-start}
-  .cmp-offer-actions .cmp-btn{flex:1;min-height:2.75rem}
+  .cmp-offer-actions{grid-column:1/-1;justify-content:flex-end}
+  .cmp-offer-actions .cmp-btn{min-height:2.25rem;padding:.3rem .65rem}
 }
 @media(max-width:480px){
   .cmp-header-inner{padding:.55rem .8rem}
@@ -406,7 +441,7 @@ img{max-width:100%}
   .cmp-offer-controls{width:100%;gap:.35rem}
   .cmp-filter-btn{height:2.35rem;padding:0 .55rem}
   .cmp-sort-select{min-width:0;flex:1;height:2.85rem;font-size:.72rem}
-  .cmp-offer-card{padding:.75rem;gap:.55rem}
+  .cmp-offer-card{padding:.5rem .6rem;gap:.2rem .45rem}
   .cmp-seller-avatar{display:none}
   .cmp-offer-price{font-size:1.04rem;white-space:nowrap}
   .cmp-price-block{max-width:8rem;overflow-wrap:anywhere}
@@ -580,7 +615,7 @@ export function buildComparisonPageHtml(
           ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(offer.areaLatitude + "," + offer.areaLongitude) : "";
 
         return `
-        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
+        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-offer-search="${escapeHtml([offer.sellerName,locMain,offer.address,offer.countyName,offer.constituencyName,offer.wardName,offer.locationName].filter(Boolean).join(" "))}" data-delivery="${escapeHtml(offer.delivery)}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
           <div class="cmp-seller-block">
             <span class="cmp-seller-avatar" aria-hidden="true">${escapeHtml(offer.sellerName.slice(0, 1).toUpperCase() || "S")}</span>
             <div class="cmp-seller-info">
@@ -681,7 +716,7 @@ export function buildComparisonPageHtml(
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
-  <style>${COMPARISON_PAGE_STYLES}</style>
+  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
   <header class="cmp-header">
@@ -753,27 +788,37 @@ export function buildComparisonPageHtml(
             <h2 id="cmp-sellers-title">Compare seller prices</h2>
             <p class="cmp-section-sub">${offers.length ? "Check stock, final price and warranty with the seller." : "Seller offers will appear here when available."}</p>
           </div>
-          ${offers.length > 1 ? `
-          <div class="cmp-offer-controls">
-            ${showTypeFilters ? `
-            <div class="cmp-filter-group" role="group" aria-label="Filter sellers by type">
-              <button type="button" class="cmp-filter-btn is-active" data-filter-type="ALL" aria-pressed="true">All</button>
-              <button type="button" class="cmp-filter-btn" data-filter-type="ONLINE" aria-pressed="false">Online</button>
-              <button type="button" class="cmp-filter-btn" data-filter-type="PHYSICAL" aria-pressed="false">Shops</button>
-            </div>` : ""}
-            <select id="cmp-sort-select" class="cmp-sort-select" aria-label="Sort seller offers">
-              <option value="PRICE_ASC">Lowest price first</option>
-              <option value="NEAREST" id="cmp-nearest-sort" hidden>Nearest mapped centre</option>
-              <option value="PRICE_DESC">Highest price first</option>
-              <option value="NAME_ASC">Seller A–Z</option>
-            </select>
-          </div>` : ""}
           ${product.id ? `<a class="cmp-btn cmp-btn-secondary cmp-offer-cta" id="cmp-add-price" href="#submit-price">Add your price</a>` : ""}
         </div>
 
-        <div id="cmp-area-filter" hidden class="cmp-section-sub"><span id="cmp-area-label" role="status"></span> <button type="button" class="cmp-btn cmp-btn-secondary" id="cmp-clear-area">Show all Kenya sellers</button></div><div id="cmp-offers-list" class="cmp-offers-list">
-          ${offersHtml}
+        <div id="cmp-explorer" class="cmp-explorer" hidden>
+          <div class="cmp-explorer-top">
+            <label>Search sellers <input type="search" id="cmp-seller-query" placeholder="Seller or address" autocomplete="off"></label>
+            <div class="location-typeahead"><label for="cmp-offer-location">Filter by location</label><input type="search" id="cmp-offer-location" role="combobox" aria-autocomplete="list" aria-controls="cmp-offer-location-results" aria-expanded="false" placeholder="Enter location, town or county" autocomplete="off"><div class="location-results" id="cmp-offer-location-results" role="listbox" aria-label="Matching offer locations" hidden></div><p id="cmp-offer-location-status" class="location-search-status" role="status"></p></div>
+          </div>
+          <div id="cmp-area-filter" hidden class="cmp-section-sub">
+            <span id="cmp-area-label" role="status"></span>
+            <label><input type="checkbox" id="cmp-include-national" checked> Nationwide offers</label>
+            <div id="cmp-ring-controls" hidden><label for="cmp-ring-select">Search radius</label><select id="cmp-ring-select"><option value="0">Selected centre</option><option value="1">8 linked centres</option><option value="2">Constituency &amp; hubs</option><option value="3">Regional towns</option><option value="4">Major hubs</option><option value="5">Nationwide</option><option value="6">Include unmapped</option></select></div>
+            <button type="button" class="cmp-btn cmp-btn-secondary" id="cmp-clear-area">All Kenya</button>
+          </div>
+          <div class="cmp-explorer-options">
+            <label>Min price (KES)<input id="cmp-min-price" type="number" min="0" step="1" inputmode="numeric" placeholder="Any"></label>
+            <label>Max price (KES)<input id="cmp-max-price" type="number" min="0" step="1" inputmode="numeric" placeholder="Any"></label>
+            <label>Delivery<select id="cmp-delivery-filter"><option value="ALL">Any</option><option value="YES">Available</option><option value="NO">Unavailable</option></select></label>
+            <label>Sort by<select id="cmp-sort-select" aria-label="Sort seller offers"><option value="PRICE_ASC">Lowest price first</option><option value="NEAREST" id="cmp-nearest-sort" hidden>Nearest mapped centre</option><option value="PRICE_DESC">Highest price first</option><option value="NAME_ASC">Seller A-Z</option></select></label>
+          </div>
+          <div class="cmp-explorer-bottom">
+            ${showTypeFilters ? '<div class="cmp-filter-group" role="group" aria-label="Filter sellers by type"><button type="button" class="cmp-filter-btn is-active" data-filter-type="ALL" aria-pressed="true">All</button><button type="button" class="cmp-filter-btn" data-filter-type="ONLINE" aria-pressed="false">Online</button><button type="button" class="cmp-filter-btn" data-filter-type="PHYSICAL" aria-pressed="false">Shops</button></div>' : ""}
+            <strong id="cmp-offer-count" role="status" aria-live="polite"></strong>
+            <button type="button" id="cmp-reset-filters" class="cmp-btn cmp-btn-secondary">Reset filters</button>
+          </div>
         </div>
+        <div id="cmp-offers-list" class="cmp-offers-list">${offersHtml}</div>
+        <div id="cmp-no-matches" class="cmp-empty-offers" hidden>No offers match these filters. Adjust your search or reset filters.</div>
+        <nav id="cmp-pagination" class="cmp-pagination" aria-label="Seller offer pages" hidden>
+          <span id="cmp-page-label"></span><div class="cmp-pagination-actions"><button type="button" id="cmp-prev-page" class="cmp-btn cmp-btn-secondary">Previous</button><button type="button" id="cmp-next-page" class="cmp-btn cmp-btn-secondary">Next</button></div>
+        </nav>
       </section>
       ${fullSpecsSectionHtml}
     </div>
@@ -929,23 +974,27 @@ export function buildComparisonPageHtml(
       } finally { button.disabled = false; }
     });
 
-    // Offer filter & sort
-    const list = document.getElementById("cmp-offers-list");
-    const sortSelect = document.getElementById("cmp-sort-select");
-    const filterBtns = Array.from(document.querySelectorAll("[data-filter-type]"));
-    let activeType = "ALL";
-    const scope = new URLSearchParams(location.search);
+    // Retain all public offers for filtering, mount only one page.
+    const byId=id=>document.getElementById(id);
+    const list=byId("cmp-offers-list"),sortSelect=byId("cmp-sort-select");
+    const cards=Array.from(list.querySelectorAll(".cmp-offer-card"));
+    const PAGE_SIZE=20;
+    const filterBtns=Array.from(document.querySelectorAll("[data-filter-type]"));
+    const search=byId("cmp-seller-query"),minPrice=byId("cmp-min-price"),maxPrice=byId("cmp-max-price"),delivery=byId("cmp-delivery-filter");
+    const areaFilter=byId("cmp-area-filter"),areaLabel=byId("cmp-area-label"),national=byId("cmp-include-national"),ringControls=byId("cmp-ring-controls"),ringSelect=byId("cmp-ring-select"),nearest=byId("cmp-nearest-sort");
+    const scope=new URLSearchParams(location.search);
     let scopedCounty=scope.get("county")||"",scopedConstituency=scope.get("constituency")||"",scopedWard=scope.get("ward")||"",scopedTown=scope.get("town")||"";
-    let includeNational=scope.get("nationwide")!=="0",ringMap=new Map(),originName="",stage=0,rippleStatus="",loadingRipple=Boolean(scopedTown);
+    let includeNational=scope.get("nationwide")!=="0",ringMap=new Map(),originName="",stage=0,rippleStatus="",loadingRipple=false,areaRequest=0,activeType="ALL",page=1;
     const requestedStage=scope.get("ripple")==="exact"?0:scope.has("ring")?Math.min(6,Math.max(0,Number(scope.get("ring"))||0)):scope.get("nearby")==="1"?6:0;
     const stageNames=["Exact centre","8 nearest linked centres","Constituency & local hubs","Regional trading towns","Major national hubs","Nationwide dispatch","Location not mapped"];
-    const ringInfo=(card)=>{
+    const normalize=value=>String(value||"").normalize("NFKD").replace(/\\p{M}/gu,"").toLowerCase().replace(/['’]/g,"").trim();
+    const ringInfo=card=>{
       if(card.dataset.coverage!=="LOCAL")return {ring:5,distanceKm:null};
       if(card.dataset.town&&card.dataset.town===scopedTown)return {ring:0,distanceKm:0};
       return ringMap.get(card.dataset.town)||{ring:6,distanceKm:null};
     };
     const ringLabel=info=>info.ring===0?"In selected centre":info.ring===5?"Nationwide offer":info.ring===6?"Local seller; centre not verified":stageNames[info.ring]+(Number.isFinite(info.distanceKm)?" | "+info.distanceKm.toFixed(1)+" km "+(info.distanceKind==="linked_centre"?"linked-centre":"straight-line"):"");
-    const locationMatch=(card)=>{
+    const locationMatch=card=>{
       if(!scopedCounty)return true;
       if(scopedTown){const info=ringInfo(card);return info.ring<=stage&&(includeNational||info.ring!==5);}
       if(card.dataset.coverage!=="LOCAL")return includeNational;
@@ -953,56 +1002,76 @@ export function buildComparisonPageHtml(
       if(scopedConstituency)return card.dataset.constituency===scopedConstituency;
       return card.dataset.county===scopedCounty;
     };
-    const areaFilter=document.getElementById("cmp-area-filter"),areaLabel=document.getElementById("cmp-area-label");
-    const applyAreaFilter = async () => {
-      if(!scopedCounty)return;
-      areaFilter.hidden=false;
-      if(scopedTown){
-        const current=scopedTown,nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=false;sortSelect.value="NEAREST";}
-        applyOfferView();
-        try{const r=await fetch("/api/platform/comparisons/ripple?locationId="+encodeURIComponent(current)),d=await r.json();
-          if(scopedTown!==current)return;if(!r.ok||!d.success||d.data?.origin?.id!==current)throw Error();
-          ringMap=new Map((d.data.locations||[]).map(n=>[n.id,n]));originName=d.data.origin.name;stage=requestedStage;
-        }catch{if(scopedTown!==current)return;rippleStatus="Connected centres unavailable. Showing only the selected centre.";}
-        loadingRipple=false;applyOfferView();
+    const applyOfferView=()=>{
+      if(!cards.length)return;
+      const mode=sortSelect.value,terms=normalize(search.value).split(/\\s+/).filter(Boolean);
+      const low=minPrice.value!==""?Number(minPrice.value):null,high=maxPrice.value!==""?Number(maxPrice.value):null;
+      const invalidRange=(low!==null&&(!Number.isFinite(low)||low<0))||(high!==null&&(!Number.isFinite(high)||high<0))||(low!==null&&high!==null&&low>high);
+      const matching=invalidRange?[]:cards.filter(card=>{
+        const type=card.dataset.offerType,price=Number(card.dataset.offerPrice);
+        return (activeType==="ALL"||type===activeType||type==="BOTH")&&locationMatch(card)&&
+          terms.every(term=>normalize(card.dataset.offerSearch).includes(term))&&
+          (delivery.value==="ALL"||delivery.value===card.dataset.delivery)&&
+          ((low===null&&high===null)||(Number.isFinite(price)&&price>0&&(low===null||price>=low)&&(high===null||price<=high)));
+      });
+      matching.sort((a,b)=>{
+        if(mode==="NAME_ASC")return a.dataset.offerName.localeCompare(b.dataset.offerName);
+        if(mode==="NEAREST"&&scopedTown){const l=ringInfo(a),r=ringInfo(b);const cmp=l.ring-r.ring||(Number.isFinite(l.distanceKm)?l.distanceKm:Infinity)-(Number.isFinite(r.distanceKm)?r.distanceKm:Infinity);if(cmp)return cmp;}
+        const left=Number(a.dataset.offerPrice),right=Number(b.dataset.offerPrice);
+        const validLeft=Number.isFinite(left)&&left>0,validRight=Number.isFinite(right)&&right>0;
+        if(!validLeft||!validRight)return Number(validRight)-Number(validLeft);
+        return (mode==="PRICE_DESC"?right-left:left-right)||a.dataset.offerName.localeCompare(b.dataset.offerName);
+      });
+      const pages=Math.max(1,Math.ceil(matching.length/PAGE_SIZE));page=Math.min(pages,Math.max(1,page));
+      const offset=(page-1)*PAGE_SIZE,visible=matching.slice(offset,offset+PAGE_SIZE);
+      for(const card of visible){const label=card.querySelector("[data-ripple-label]");if(label){label.hidden=!scopedTown||loadingRipple;if(scopedTown&&!loadingRipple)label.textContent=ringLabel(ringInfo(card));}}
+      list.replaceChildren(...visible);list.hidden=!matching.length;
+      const empty=byId("cmp-no-matches");empty.hidden=!!matching.length;
+      empty.textContent=invalidRange?"Enter a valid price range. Minimum cannot exceed maximum.":"No offers match these filters. Adjust your search or reset filters.";
+      byId("cmp-offer-count").textContent=matching.length.toLocaleString("en-KE")+" of "+cards.length.toLocaleString("en-KE")+" offers";
+      byId("cmp-pagination").hidden=pages<=1;
+      byId("cmp-page-label").textContent="Showing "+(matching.length?offset+1:0)+"–"+Math.min(offset+PAGE_SIZE,matching.length)+" · Page "+page+" of "+pages;
+      byId("cmp-prev-page").disabled=page<=1;byId("cmp-next-page").disabled=page>=pages;
+      if(scopedCounty){
+        if(loadingRipple)areaLabel.textContent="Loading connected centres...";
+        else if(rippleStatus)areaLabel.textContent=rippleStatus;
+        else areaLabel.textContent=scopedTown?"Smart Ripple from "+(originName||"selected centre")+" · "+stageNames[stage]+". Prices above cover all Kenya.":("Selected area"+(includeNational?" + nationwide":"")+(scopedWard?" · ward matches use mapped centres.":".")+" Prices above cover all Kenya.");
       }
     };
-    document.getElementById("cmp-clear-area")?.addEventListener("click",()=>{scopedCounty="";scopedConstituency="";scopedWard="";scopedTown="";ringMap.clear();loadingRipple=false;areaFilter.hidden=true;const nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=true;if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";}applyOfferView();});
-
-    const applyOfferView = () => {
-      if (!list) return;
-      const cards = Array.from(list.querySelectorAll(".cmp-offer-card"));
-      const mode = sortSelect?.value || "PRICE_ASC";
-      cards.sort((a, b) => {
-        if (mode === "NAME_ASC") return String(a.dataset.offerName || "").localeCompare(String(b.dataset.offerName || ""));
-        if(mode==="NEAREST"&&scopedTown){const l=ringInfo(a),r=ringInfo(b);const cmp=l.ring-r.ring||(Number.isFinite(l.distanceKm)?l.distanceKm:Infinity)-(Number.isFinite(r.distanceKm)?r.distanceKm:Infinity);if(cmp)return cmp;}
-        const left = Number(a.dataset.offerPrice) || 0;
-        const right = Number(b.dataset.offerPrice) || 0;
-        if (left <= 0 || right <= 0) return Number(right > 0) - Number(left > 0);
-        return mode === "PRICE_DESC" ? right - left : left - right;
-      });
-      cards.forEach((card) => {
-        const type = card.dataset.offerType || "";
-        const match = activeType === "ALL" || type === activeType || type === "BOTH";
-        card.hidden = !match || !locationMatch(card);
-        const label=card.querySelector("[data-ripple-label]");if(label){label.hidden=!scopedTown||loadingRipple;if(scopedTown&&!loadingRipple)label.textContent=ringLabel(ringInfo(card));}
-        list.appendChild(card);
-      });
-      if(scopedCounty){if(loadingRipple)areaLabel.textContent="Loading connected centres...";else if(rippleStatus)areaLabel.textContent=rippleStatus;else if(cards.every(card=>card.hidden))areaLabel.textContent="No matching sellers in this area. Try all Kenya sellers.";else areaLabel.textContent=scopedTown?("Smart Ripple from "+(originName||"your selected centre")+" through "+stageNames[stage]+". Prices above cover all Kenya."):("Showing offers matching your selected area"+(includeNational?" plus nationwide offers.":".")+(scopedWard?" Ward matches refer to uniquely mapped centre points, not exact shop pins.":"")+" Prices above cover all Kenya.");}
+    const refresh=()=>{page=1;applyOfferView();};
+    function setType(type){activeType=type;filterBtns.forEach(btn=>{const selected=btn.dataset.filterType===type;btn.classList.toggle("is-active",selected);btn.setAttribute("aria-pressed",String(selected));});}
+    const clearArea=(clearInput=true)=>{
+      areaRequest++;scopedCounty="";scopedConstituency="";scopedWard="";scopedTown="";ringMap.clear();originName="";stage=0;rippleStatus="";loadingRipple=false;areaFilter.hidden=true;ringControls.hidden=true;nearest.hidden=true;byId("cmp-offer-location").placeholder="Enter location, town or county";
+      if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";
+      if(clearInput)offerPicker?.clear();
     };
-
-    filterBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeType = btn.dataset.filterType || "ALL";
-        filterBtns.forEach((other) => {
-          other.classList.toggle("is-active", other === btn);
-          other.setAttribute("aria-pressed", String(other === btn));
-        });
-        applyOfferView();
-      });
+    async function applyAreaFilter(initialStage=0){
+      const request=++areaRequest;areaFilter.hidden=!scopedCounty;ringControls.hidden=!scopedTown;nearest.hidden=!scopedTown;national.checked=includeNational;
+      ringMap=new Map();stage=0;rippleStatus="";loadingRipple=!!scopedTown;ringSelect.value="0";ringSelect.disabled=loadingRipple;
+      if(scopedTown)sortSelect.value="NEAREST";else if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";
+      refresh();if(!scopedTown)return;
+      const current=scopedTown;
+      try{const r=await fetch("/api/platform/comparisons/ripple?locationId="+encodeURIComponent(current)),d=await r.json();
+        if(request!==areaRequest)return;if(!r.ok||!d.success||d.data?.origin?.id!==current)throw Error();
+        ringMap=new Map((d.data.locations||[]).map(n=>[n.id,n]));originName=d.data.origin.name;stage=initialStage;ringSelect.value=String(stage);ringSelect.disabled=false;
+      }catch{if(request!==areaRequest)return;rippleStatus="Connected centres unavailable. Showing only the selected centre.";}
+      loadingRipple=false;refresh();
+    }
+    const offerPicker=globalThis.Store254LocationSearch?.create({input:byId("cmp-offer-location"),list:byId("cmp-offer-location-results"),status:byId("cmp-offer-location-status"),
+      onEdit:()=>{if(scopedCounty){clearArea(false);refresh();}},
+      onSelect:item=>{scopedCounty=item.countyId||"";scopedConstituency=item.constituencyId||"";scopedWard=item.wardId||"";scopedTown=["COUNTY","CONSTITUENCY","WARD"].includes(item.type)?"":item.id;originName=item.name;void applyAreaFilter(0);}
     });
-    sortSelect?.addEventListener("change", applyOfferView);
-    if(scopedCounty){applyOfferView();void applyAreaFilter();}
+    filterBtns.forEach(btn=>btn.addEventListener("click",()=>{setType(btn.dataset.filterType||"ALL");refresh();}));
+    [search,minPrice,maxPrice].forEach(input=>input.addEventListener("input",refresh));
+    [delivery,sortSelect].forEach(input=>input.addEventListener("change",refresh));
+    national.addEventListener("change",()=>{includeNational=national.checked;refresh();});
+    ringSelect.addEventListener("change",()=>{stage=Number(ringSelect.value);refresh();});
+    byId("cmp-clear-area").addEventListener("click",()=>{clearArea();refresh();});
+    byId("cmp-reset-filters").addEventListener("click",()=>{clearArea();setType("ALL");search.value=minPrice.value=maxPrice.value="";delivery.value="ALL";sortSelect.value="PRICE_ASC";includeNational=true;national.checked=true;refresh();});
+    const movePage=delta=>{page+=delta;applyOfferView();byId("compare-sellers").scrollIntoView({block:"start"});};
+    byId("cmp-prev-page").addEventListener("click",()=>movePage(-1));
+    byId("cmp-next-page").addEventListener("click",()=>movePage(1));
+    if(cards.length){byId("cmp-explorer").hidden=false;if(scopedCounty){byId("cmp-offer-location").placeholder="Change selected location";void applyAreaFilter(requestedStage);}else refresh();}
   })();
   </script>
 </body>

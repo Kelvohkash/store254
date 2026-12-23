@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { buildComparisonPageHtml } from "../../frontend/src/comparison-page";
 
@@ -95,4 +96,78 @@ describe("comparison layout", () => {
     expect(html).toContain('id="cmp-add-price" href="#submit-price"');
   });
 
+});
+
+describe("large offer explorer", () => {
+  function mount(size = 1000, query = "") {
+    type Stub = { value: string; hidden: boolean; disabled: boolean; checked: boolean; textContent: string; dataset: Record<string,string>; events: Record<string,()=>void>; querySelectorAll: ()=>Stub[]; querySelector: ()=>null; addEventListener: (name:string, fn:()=>void)=>void; replaceChildren: (...rows:Stub[])=>void; scrollIntoView: ()=>void; classList: {toggle: ()=>void}; setAttribute: ()=>void };
+    const nodes = new Map<string, Stub>();
+    let visible: Stub[] = [], picker: any;
+    const element = (dataset: Record<string,string> = {}): Stub => {
+      const events: Record<string,()=>void> = {};
+      return {value:"",hidden:false,disabled:false,checked:true,textContent:"",dataset,events,
+        querySelectorAll:()=>cards,querySelector:()=>null,addEventListener:(name,fn)=>{events[name]=fn;},
+        replaceChildren:(...rows)=>{visible=rows;},scrollIntoView:()=>{},classList:{toggle:()=>{}},setAttribute:()=>{}};
+    };
+    const cards = Array.from({length:size},(_,i)=>element({
+      offerName:"seller "+String(i).padStart(4,"0"),offerSearch:`Seller ${i} ${i%2?"Nairobi":"Murang'a"}`,
+      offerPrice:String(1000+i),offerType:i%2?"PHYSICAL":"ONLINE",delivery:i%3===0?"YES":"NO",
+      coverage:i%2?"LOCAL":"GLOBAL",county:i%2?"county-047":"",town:i%2?"centre-a":"",
+    }));
+    const id=(name:string)=>{if(!nodes.has(name))nodes.set(name,element());return nodes.get(name)!;};
+    id("cmp-sort-select").value="PRICE_ASC";id("cmp-delivery-filter").value="ALL";
+    const buttons=["ALL","ONLINE","PHYSICAL"].map(filterType=>element({filterType}));
+    const html=buildComparisonPageHtml({title:"Large example",offers:cards.map((card)=>({
+      sellerName:card.dataset.offerName,price:Number(card.dataset.offerPrice),offerType:card.dataset.offerType,
+      coverage:card.dataset.coverage,delivery:card.dataset.delivery,countyId:card.dataset.county,
+    }))},"large-example");
+    const start=html.indexOf("// Retain all public offers for filtering");
+    const end=html.indexOf("  })();",start);
+    expect(start).toBeGreaterThan(0); expect(end).toBeGreaterThan(start);
+    runInNewContext(html.slice(start,end),{
+      document:{getElementById:id,querySelectorAll:()=>buttons},URLSearchParams,location:{search:query},
+      Store254LocationSearch:{create:(config:any)=>{picker=config;return {clear:()=>{}};}},
+      fetch:async()=>({ok:true,json:async()=>({success:true,data:{origin:{id:"centre-a",name:"Test centre"},locations:[]}})}),
+    });
+    return {id,buttons,get visible(){return visible;},picker,html,change:(name:string,value:string,event="input")=>{id(name).value=value;id(name).events[event]();}};
+  }
+
+  it("paginates 1,000 bids, filters all pages, sorts and resets",()=>{
+    const m=mount();
+    expect(m.visible).toHaveLength(20);
+    expect(m.id("cmp-offer-count").textContent).toBe("1,000 of 1,000 offers");
+    expect(m.id("cmp-page-label").textContent).toContain("Page 1 of 50");
+    m.id("cmp-next-page").events.click();
+    expect(m.visible[0].dataset.offerPrice).toBe("1020");
+    m.change("cmp-seller-query","Seller 999");
+    expect(m.visible).toHaveLength(1);
+    expect(m.visible[0].dataset.offerPrice).toBe("1999");
+    m.id("cmp-reset-filters").events.click();
+    m.change("cmp-min-price","1900");m.change("cmp-max-price","1905");
+    expect(m.visible.map(c=>c.dataset.offerPrice)).toEqual(["1900","1901","1902","1903","1904","1905"]);
+    m.change("cmp-sort-select","PRICE_DESC","change");
+    expect(m.visible[0].dataset.offerPrice).toBe("1905");
+    m.buttons[2].events.click();
+    expect(m.visible.map(c=>c.dataset.offerPrice)).toEqual(["1905","1903","1901"]);
+    m.change("cmp-delivery-filter","YES","change");
+    expect(m.visible.map(c=>c.dataset.offerPrice)).toEqual(["1903"]);
+    m.change("cmp-min-price","2000");
+    expect(m.visible).toHaveLength(0);
+    expect(m.id("cmp-no-matches").textContent).toContain("valid price range");
+    m.id("cmp-reset-filters").events.click();
+    expect(m.visible).toHaveLength(20);
+    expect(m.visible[0].dataset.offerPrice).toBe("1000");
+    expect(m.html).toContain('"offerCount":1000');
+  });
+
+  it("filters a county and optionally includes nationwide offers",()=>{
+    const m=mount(40);
+    m.picker.onSelect({type:"COUNTY",countyId:"county-047",name:"Nairobi"});
+    expect(m.id("cmp-offer-count").textContent).toBe("40 of 40 offers");
+    m.id("cmp-include-national").checked=false;m.id("cmp-include-national").events.change();
+    expect(m.id("cmp-offer-count").textContent).toBe("20 of 40 offers");
+    expect(m.visible.every(c=>c.dataset.county==="county-047")).toBe(true);
+    m.id("cmp-clear-area").events.click();
+    expect(m.id("cmp-offer-count").textContent).toBe("40 of 40 offers");
+  });
 });
