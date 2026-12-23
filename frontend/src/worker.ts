@@ -19,7 +19,7 @@ import {
 } from "./seo";
 import {
   buildComparisonNotFoundHtml,
-  buildComparisonPageHtml,
+  buildComparisonPageHtml, isJijiListing,
 } from "./comparison-page";
 
 interface Env {
@@ -502,12 +502,12 @@ export default {
       if (!newHome.ok) return withSecurityHeaders(new Response("Marketplace temporarily unavailable.", { status: 503 }), { isLocalHost: hostInfo.isLocalHost });
       let home = await newHome.text();
       try {
-        const { data } = await fetchCachedSeoJson<Array<{ title: string; slug: string; offers?: Array<{ price: number }> }>>(
+        const { data } = await fetchCachedSeoJson<Array<{ title: string; slug: string; offers?: Array<{ price: number; productUrl?: string; matchStatus?: string; priceRefreshStatus?: string }> }>>(
           env.API, "/api/platform/comparisons?page=1&limit=50", "price-marketplace-links", { "X-Forwarded-Host": url.host }, clientIp, ctx, 60
         );
         const links = (data || []).filter(product => /^[a-z0-9-]+$/i.test(product.slug || "")).slice(0,24).map(product => {
-          const prices = (product.offers || []).map(offer => Number(offer.price)).filter(price => price > 0 && Number.isFinite(price));
-          const price = prices.length ? "From KES " + Math.min(...prices).toLocaleString("en-KE") : "Compare offers";
+          const prices = (product.offers || []).filter(offer => offer.priceRefreshStatus !== "OUT_OF_STOCK" && offer.matchStatus !== "UNVERIFIED_JIJI" && !isJijiListing(offer.productUrl)).map(offer => Number(offer.price)).filter(price => price > 0 && Number.isFinite(price));
+          const price = prices.length ? "From KES " + Math.min(...prices).toLocaleString("en-KE") : (product.offers || []).some(offer => offer.matchStatus === "UNVERIFIED_JIJI" || isJijiListing(offer.productUrl)) ? "Unverified Jiji listings available" : "Compare offers";
           return '<article class="product-card"><div class="product-body"><h3><a href="/compare/' + escapeHtml(product.slug) + '">' + escapeHtml(product.title) + '</a></h3><p class="product-price">' + escapeHtml(price) + '</p><a class="button secondary" href="/compare/' + escapeHtml(product.slug) + '">Compare sellers</a></div></article>';
         });
         home = home.replace("<!-- CATALOG_LINKS -->", links.join(""));

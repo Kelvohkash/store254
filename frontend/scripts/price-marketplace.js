@@ -6,6 +6,7 @@
  const clean=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim();
  const money=n=>"KES "+Number(n).toLocaleString("en-KE");
  const safeUrl=x=>{try{const u=new URL(x,location.origin);return ["https:","http:"].includes(u.protocol)?u.href:"";}catch{return "";}};
+ const isJiji=o=>{if(o.matchStatus==="UNVERIFIED_JIJI")return true;try{const h=new URL(o.productUrl).hostname.toLowerCase();return h==="jiji.co.ke"||h.endsWith(".jiji.co.ke");}catch{return false;}};
  const slugUrl=p=>"/compare/"+encodeURIComponent(p.slug);
  function scopedUrl(p){const qs=new URLSearchParams();if(state.county)qs.set("county",state.county);if(state.constituency)qs.set("constituency",state.constituency);if(state.ward)qs.set("ward",state.ward);if(state.town){qs.set("town",state.town.id);qs.set("ripple",state.mode);qs.set("ring",String(state.stage));}if(!state.includeNational)qs.set("nationwide","0");return slugUrl(p)+(qs.size?"?"+qs:"");}
  function localMatch(o){
@@ -66,10 +67,11 @@
    rippleTrail(eligible);
   }
   return eligible.map(row=>{
-   const offers=rippling?row.offers.filter(o=>ringInfo(o).ring<=state.stage):row.offers;
-   const nearest=rippling&&offers.length?offers.map(ringInfo).sort(compareRing)[0]:null;
-   return {product:row.product,offers,min:offers[0]?Number(offers[0].price):null,count:new Set(offers.map(o=>norm(o.sellerName))).size,nearest,localCount:new Set(offers.filter(o=>localMatch(o)).map(o=>norm(o.sellerName))).size};
-  }).filter(row=>countyScoped?row.offers.length>0:true);
+   const scoped=rippling?row.offers.filter(o=>ringInfo(o).ring<=state.stage):row.offers;
+   const offers=scoped.filter(o=>!isJiji(o)), jijiLeads=scoped.filter(isJiji);
+   const nearest=rippling&&scoped.length?(offers.length?offers:scoped).map(ringInfo).sort(compareRing)[0]:null;
+   return {product:row.product,offers,jijiCount:jijiLeads.length,min:offers[0]?Number(offers[0].price):null,count:new Set(offers.map(o=>norm(o.sellerName))).size,nearest,localCount:new Set(offers.filter(o=>localMatch(o)).map(o=>norm(o.sellerName))).size};
+  }).filter(row=>countyScoped?row.offers.length>0||row.jijiCount>0:true);
  }
  function makeCard(row,index){
   const p=row.product,card=el("article",undefined,"product-card"),media=el("a",undefined,"product-media");
@@ -88,8 +90,8 @@
    img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>{media.replaceChildren(placeholder());},{once:true});img.src=display?.src||imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
-  const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No active prices":money(row.min)));
-  const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s"),"product-meta");
+  const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No confirmed prices":money(row.min)));
+  const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s")+(row.jijiCount?" · "+row.jijiCount+" unverified Jiji listing"+(row.jijiCount===1?"":"s"):""),"product-meta");
   const visit=el("a","Compare sellers","button secondary");visit.href=scopedUrl(p);
   body.append(cat,h,price,meta);
   if(state.town&&row.nearest){body.append(el("div",ringLabel(row.nearest),"product-meta location-badge"));if(row.nearest.ring<5&&row.offers[0]&&ringInfo(row.offers[0]).ring!==row.nearest.ring)body.append(el("div","Lowest price may be from a farther seller.","product-meta"));}
@@ -101,7 +103,7 @@
   if(!state.loaded)return;
   const category=state.categories.find(c=>c.id===state.category);
   const rows=matchProducts(state.query,category);
-  if(state.sort==="low")rows.sort((a,b)=>a.min-b.min);if(state.sort==="high")rows.sort((a,b)=>b.min-a.min);if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||a.min-b.min);
+  if(state.sort==="low")rows.sort((a,b)=>(a.min??Infinity)-(b.min??Infinity));if(state.sort==="high")rows.sort((a,b)=>(b.min??-Infinity)-(a.min??-Infinity));if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||a.min-b.min);
   const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy","false");
   const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
   $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"");

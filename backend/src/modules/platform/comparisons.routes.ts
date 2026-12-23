@@ -51,7 +51,9 @@ async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: st
     const mappedArea = matchedPlace && (areaSource === "GEONAMES" || areaSource === "GOOGLE_MAPS");
     const ward = mappedArea ? getWardByLocationId(offer.locationId) : undefined;
     const matchedWard = ward && ward.countyId === offer.countyId && ward.constituencyId === constituencyId;
-    return { ...offer, wardId: matchedWard ? ward.id : null, wardName: matchedWard ? ward.name : null, constituencyName: matchedPlace ? constituencyName : null,
+    let isJiji = false;
+    try { const host = new URL(offer.productUrl || "").hostname.toLowerCase(); isJiji = host === "jiji.co.ke" || host.endsWith(".jiji.co.ke"); } catch { /* offline offer */ }
+    return { ...offer, matchStatus: isJiji ? "UNVERIFIED_JIJI" : "LISTED", wardId: matchedWard ? ward.id : null, wardName: matchedWard ? ward.name : null, constituencyName: matchedPlace ? constituencyName : null,
       constituencyId: matchedPlace ? constituencyId : null, locationId: matchedPlace ? offer.locationId : null,
       locationName: matchedPlace ? placeName : offer.locationName,
       areaLatitude: mappedArea ? areaLatitude : null, areaLongitude: mappedArea ? areaLongitude : null };

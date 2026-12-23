@@ -4,7 +4,7 @@ import frontendWorker from "../../frontend/src/worker";
 import backendApp from "../src/index";
 
 const homepage = readFileSync(new URL("../../frontend/index.html",import.meta.url),"utf8");
-const model={id:"example-1",slug:"example-television",title:"Example 43 inch TV",description:"Manufacturer model EX43",status:"PUBLISHED",offers:[{sellerName:"Seller",price:12500,offerType:"ONLINE",coverage:"GLOBAL",productUrl:"https://example.test/item"}]};
+const model={id:"example-1",slug:"example-television",title:"Example 43 inch TV",description:"Manufacturer model EX43",status:"PUBLISHED",offers:[{sellerName:"Seller",price:12500,offerType:"ONLINE",coverage:"GLOBAL",productUrl:"https://example.test/item"},{sellerName:"Jiji",price:9000,offerType:"ONLINE",coverage:"GLOBAL",productUrl:"https://jiji.co.ke/nairobi/related-model.html"}]};
 function env(){
   return {ASSETS:{fetch:async (req:Request)=>new Response(homepage,{headers:{"Content-Type":"text/html"}})},API:{
     fetch:async (req:Request)=>{
@@ -25,6 +25,7 @@ describe("product-first Store254",()=>{
     expect(body).not.toContain("One product. Many sellers.");
     expect(body).toContain('href="/compare/example-television"');
     expect(body).toContain("From KES 12,500");
+    expect(body).not.toContain("From KES 9,000");
     expect(body).toContain('id="request-form"');
     expect(body).toContain('id="report-form"');
     expect(body).not.toContain("marketplace-cart.js");
