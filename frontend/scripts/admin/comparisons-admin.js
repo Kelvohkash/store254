@@ -383,6 +383,11 @@
 
   function comparisonImageLabel(url, index) {
     if (comparisonImageNames.has(url)) return comparisonImageNames.get(url);
+    const icecat = /^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/(\d{1,20})-[a-f0-9]{64}$/.exec(url);
+    if (icecat) {
+      const title = input("comparison-name").value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100) || "product";
+      return title + "-photo-" + icecat[1];
+    }
     const named = /^\/api\/media\/platform\/comparison-([a-z0-9-]+)-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(jpg|png|webp)$/i.exec(url);
     return named ? `${named[1]}.${named[2]}` : `Photo ${index + 1}`;
   }

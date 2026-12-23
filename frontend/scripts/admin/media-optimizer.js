@@ -276,7 +276,7 @@
   // License-preserving display optimization: Icecat already supplies a 500px
   // rendition. Tune loading only; do not decode, resize, crop, strip or re-encode it.
   function licensedProductPresentation(source, priority = false) {
-    if (typeof source !== "string" || !/^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(source)) {
+    if (typeof source !== "string" || !/^\/api\/platform\/comparisons\/icecat-image\/(?:[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}|[a-z0-9-]{1,110}\/[a-z0-9-]{1,110}-photo-\d{1,20})$/.test(source)) {
       return null;
     }
     return { src: source, loading: priority ? "eager" : "lazy", decoding: "async",

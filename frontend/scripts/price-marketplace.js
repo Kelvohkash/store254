@@ -75,7 +75,7 @@
   const p=row.product,card=el("article",undefined,"product-card"),media=el("a",undefined,"product-media");
   media.href=scopedUrl(p);media.setAttribute("aria-label","View "+p.title);
   const licensed=p.icecatCard;
-  const hasLicensed=licensed&&/^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(licensed.imageUrl)
+  const hasLicensed=licensed&&/^\/api\/platform\/comparisons\/icecat-image\/(?:[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}|[a-z0-9-]{1,110}\/[a-z0-9-]{1,110}-photo-\d{1,20})$/.test(licensed.imageUrl)
    &&/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(licensed.attribution);
   const ownImage=imageFor(p);const usesLicensed=hasLicensed&&(!ownImage||ownImage===location.origin+"/");
   if(usesLicensed)media.className+=" is-licensed";

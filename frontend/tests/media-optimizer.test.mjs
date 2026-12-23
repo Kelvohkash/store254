@@ -94,6 +94,9 @@ test("licensed card presentation keeps source bytes and rejects unrelated URLs",
   assert.deepEqual(optimizer.licensedProductPresentation(path, true), {
     src: path, loading: "eager", decoding: "async", fetchPriority: "high", referrerPolicy: "no-referrer",
   });
+  const friendly = "/api/platform/comparisons/icecat-image/example-123/example-123-photo-42";
+  assert.equal(optimizer.licensedProductPresentation(friendly).src, friendly);
+  assert.equal(optimizer.licensedProductPresentation(friendly + "?resize=200"), null);
   assert.equal(optimizer.licensedProductPresentation(path + "?resize=200"), null);
   assert.equal(optimizer.licensedProductPresentation("https://images.icecat.biz/test.jpg"), null);
   assert.equal(optimizer.licensedProductPresentation("/api/media/platform/own.jpg"), null);
@@ -104,7 +107,7 @@ test("marketplace keeps cards clear and puts one full licensed photo notice in t
   const makeCardSource=source.slice(source.indexOf(" function makeCard("),source.indexOf(" function render(){"));
   const el=(tag,txt="")=>({tag,textContent:txt,children:[],append(...items){this.children.push(...items);},
     setAttribute(name,value){this[name]=value;},addEventListener(){}});
-  const path="/api/platform/comparisons/icecat-image/example-123/42-"+"a".repeat(64);
+  const path="/api/platform/comparisons/icecat-image/example-123/example-123-photo-42";
   const attribution="Database Right data-sheet 2026 Icecat. All rights reserved.";
   const makeCard=runInNewContext(makeCardSource+"\nmakeCard",{el,window:{StoreMediaOptimizer:optimizer},
     location:{origin:"https://store254.co.ke"},scopedUrl:()=>"/compare/item",imageFor:()=>"https://store254.co.ke/",

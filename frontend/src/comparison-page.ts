@@ -57,7 +57,7 @@ function sanitizeHttpUrl(raw: unknown): string {
   }
 }
 
-const isIcecatImage = (url: string) => /^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(url);
+const isIcecatImage = (url: string) => /^\/api\/platform\/comparisons\/icecat-image\/(?:[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}|[a-z0-9-]{1,110}\/[a-z0-9-]{1,110}-photo-\d{1,20})$/.test(url);
 
 function sanitizeImageUrl(raw: unknown): string {
   const value = String(raw || "").trim();

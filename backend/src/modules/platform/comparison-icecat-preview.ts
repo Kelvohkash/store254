@@ -5,6 +5,18 @@ export const icecatFairUse = "https://iceclog.com/open-icecat-fair-use-policy/";
 export const icecatImagePrefix = "/api/platform/comparisons/icecat-image/";
 export const icecatImagePattern = /^\/api\/platform\/comparisons\/icecat-image\/([A-Za-z0-9_-]{1,64})\/(\d{1,20})-([a-f0-9]{64})$/;
 export const icecatRevocationKey = (sha256: string) => "icecat-revoked/v1/" + sha256;
+// Display names resolve back to the stored, hash-pinned approval. The opaque
+// reference remains the internal integrity key, and old published URLs still work.
+export const icecatPublicImagePattern = /^\/api\/platform\/comparisons\/icecat-image\/([a-z0-9-]{1,110})\/([a-z0-9-]{1,110})-photo-(\d{1,20})$/;
+export function icecatImageBasename(slug: string | null, assetId: string): string {
+  const name = slug && /^[a-z0-9-]{1,110}$/.test(slug) ? slug.replace(/-[a-f0-9]{8}$/, "") : "product";
+  return (name || "product") + "-photo-" + assetId;
+}
+export function icecatPublicImagePath(product: { slug: string | null; id: string }, raw: string): string {
+  const match = icecatImagePattern.exec(raw);
+  if (!match || match[1] !== product.id || !product.slug || !/^[a-z0-9-]{1,110}$/.test(product.slug)) return raw;
+  return icecatImagePrefix + product.slug + "/" + icecatImageBasename(product.slug, match[2]);
+}
 
 export function icecatImagePath(productId: string, asset: Asset): string {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(productId)) throw new Error("Invalid comparison identifier.");
