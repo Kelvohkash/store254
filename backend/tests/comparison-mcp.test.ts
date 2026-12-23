@@ -148,6 +148,62 @@ describe("Store254 comparison MCP", () => {
     sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(id);
   });
 
+  it("runs exact owner-approved catalog batches without bypassing photo or seller requirements", async () => {
+    const id = "batch-ailyons", title = "Ailyons Woofer 2.1 ELP2402K", slug = "batch-ailyons";
+    const page = "https://ailyons.com/products/ailyons-21ch-elp2402k-multimedia-speaker-system";
+    const cdn = "https://ueeshop.ly200-cdn.com/u_file/UPAZ/UPAZ343/2311/28/products/-1-7f51.png";
+    const bytes = new Uint8Array([82,73,70,70,4,0,0,0,87,69,66,80]);
+    const objects = new Map<string, any>();
+    const bucket = {
+      async head(key: string) { return objects.get(key) ?? null; },
+      async put(key: string, _data: unknown, options: unknown) { objects.set(key, options); },
+      async delete(key: string) { objects.delete(key); },
+    } as unknown as R2Bucket;
+    const fake = vi.fn(async (value: RequestInfo | URL) => {
+      const url = new URL(String(value));
+      if (url.href === page) return new Response("<html>ELP2402K " + new URL(cdn).pathname + "</html>");
+      if (url.pathname === new URL(cdn).pathname && url.searchParams.get("x-oss-process")?.includes("h_720,w_720"))
+        return new Response(bytes, { headers: { "Content-Type": "image/webp" } });
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fake);
+    const dbObject = createDb(db);
+    const run = (products: unknown[], publish = true) => callAgentTool(dbObject, "apply_verified_catalog_batch", {products}, publish, bucket) as Promise<any>;
+    const item = { productId: id, expectedTitle: title, ailyons: { model: "ELP2402K", manufacturerPage: page, imageUrls: [cdn], confirmWrittenDisplayRights: true },
+      offers: [offer], confirmPublish: true };
+    sqlite.prepare("INSERT INTO comparison_products (id,title,slug,status,created_at,updated_at) values (?,?,?,'DRAFT',1,1)").run(id,title,slug);
+    try {
+      await expect(run([item], false)).rejects.toThrow("Publishing access");
+      const denied = await rpc("tools/call", { name: "apply_verified_catalog_batch", arguments: {products:[item]} });
+      expect(denied.error.code).toBe(-32003);
+      const missingPhoto = await run([{productId:id,expectedTitle:title,offers:[offer],confirmPublish:true}]);
+      expect(missingPhoto.results[0].outcome).toBe("BLOCKED");
+      const bad = await run([{ ...item, expectedTitle:"Wrong model" }]);
+      expect(bad.results[0].outcome).toBe("BLOCKED");
+      const wrongHost = await run([{...item, ailyons:{...item.ailyons,imageUrls:["https://example.com/bad.webp"]}}]);
+      expect(wrongHost.results[0].outcome).toBe("BLOCKED");
+      const ready = await run([item]);
+      expect(ready.results[0]).toMatchObject({outcome:"COMPLETE",images:{imagesAdded:1,imageCount:1},publication:{status:"PUBLISHED"}});
+      const current = await callAgentTool(dbObject,"get_product",{productId:id},true,bucket) as any;
+      expect(current.product.offers).toHaveLength(1);
+      expect(current.product.imageSources[0]).toMatchObject({source:"AILYONS",licenseBasis:"WRITTEN_PERMISSION",rightsConfirmedByOwner:true,mpn:"ELP2402K"});
+      const retry = await run([{productId:id,expectedTitle:title,ailyons:item.ailyons}]);
+      expect(retry.results[0]).toMatchObject({outcome:"COMPLETE",images:{imagesAdded:0,imageCount:1}});
+      const rejectedOffer = await run([{productId:id,expectedTitle:title,offers:[offer]}]);
+      expect(rejectedOffer.results[0].outcome).toBe("BLOCKED");
+      const path = current.product.imageUrls[0];
+      const removed = await executeImageTakedown(dbObject,bucket,{reportedImageUrl:"https://store254.co.ke"+path});
+      expect(removed.itemsUpdated).toBe(1);
+      expect(removed.r2Deleted).toBe(true);
+      const revoked = await run([{productId:id,expectedTitle:title,ailyons:item.ailyons}]);
+      expect(revoked.results[0].outcome).toBe("BLOCKED");
+    } finally {
+      vi.unstubAllGlobals();
+      sqlite.prepare("DELETE FROM comparison_offers WHERE product_id=?").run(id);
+      sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(id);
+    }
+  });
+
   it("advertises tools and creates image-free drafts", async () => {
     const init = await rpc("initialize", { protocolVersion: "2025-11-25" });
     expect(init.result.protocolVersion).toBe("2025-11-25");

@@ -41,6 +41,15 @@ const schemas: Record<string, unknown> = {
   }, ["imageUrl", "manufacturerPage", "rightsUrl", "licenseBasis"]), 5) }, ["productId", "images"]),
   attach_icecat_gallery: object({ productId: string(64), brand: string(80), mpn: string(100, 2),
     confirmDisplayRights: { type: "boolean", const: true } }, ["productId", "brand", "mpn", "confirmDisplayRights"]),
+  apply_verified_catalog_batch: object({ products: array(object({
+    productId: string(64), expectedTitle: string(160, 2), offers: array(offer, 10),
+    icecat: object({ brand: string(80), mpn: string(100, 2), confirmDisplayRights: { type: "boolean", const: true } }, ["brand","mpn","confirmDisplayRights"]),
+    ailyons: object({ model: string(41,3), manufacturerPage: string(512), imageUrls: array(string(2048), 5),
+      confirmWrittenDisplayRights: { type: "boolean", const: true } }, ["model","manufacturerPage","imageUrls","confirmWrittenDisplayRights"]),
+    manufacturerImages: array(object({ imageUrl:string(2048), manufacturerPage:string(2048), rightsUrl:string(2048),
+      licenseBasis:{ type:"string", enum:["MANUFACTURER_REUSE_TERMS","WRITTEN_PERMISSION","OPEN_LICENSE"] } },["imageUrl","manufacturerPage","rightsUrl","licenseBasis"]),5),
+    confirmPublish: { type: "boolean", const: true },
+  }, ["productId","expectedTitle"]), 10) }, ["products"]),
   publish_comparison_product: object({ productId: string(64), confirmPublish: { type: "boolean", const: true } }, ["productId", "confirmPublish"]),
 };
 const toolPresentation: Record<string, { title: string; readOnlyHint: boolean; destructiveHint?: boolean }> = {
@@ -53,6 +62,7 @@ const toolPresentation: Record<string, { title: string; readOnlyHint: boolean; d
   add_draft_seller_offers: { title: "Add seller offers to an existing draft", readOnlyHint: false },
   add_draft_images: { title: "Add approved manufacturer images to a draft", readOnlyHint: false },
   attach_icecat_gallery: { title: "Attach licensed staged Open Icecat photos", readOnlyHint: false, destructiveHint: true },
+  apply_verified_catalog_batch: { title: "Apply owner-authorized verified catalog batch", readOnlyHint: false, destructiveHint: true },
   publish_comparison_product: { title: "Publish one Store254 comparison", readOnlyHint: false, destructiveHint: true },
 };
 const requestSchema = z.object({
@@ -65,7 +75,7 @@ function rpcError(id: string | number | undefined, code: number, message: string
   return { jsonrpc: "2.0", ...(id === undefined ? {} : { id }), error: { code, message } };
 }
 
-const publisherTools = new Set(["add_draft_images", "attach_icecat_gallery", "publish_comparison_product"]);
+const publisherTools = new Set(["add_draft_images", "attach_icecat_gallery", "publish_comparison_product", "apply_verified_catalog_batch"]);
 
 export function comparisonMcpHandler(canPublish = false) {
   return (c: Context<AppEnv>) => handleRpc(c, canPublish);

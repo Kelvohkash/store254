@@ -1,4 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
+import { ailyonsRevocationKey } from "../modules/platform/comparison-ailyons-gallery";
 import { comparisonProducts } from "../db/schema/price-comparisons";
 import { activeImageSources, storedImageUrls } from "../modules/platform/comparison-agent-media";
 import { icecatImagePattern, icecatPublicImagePattern, icecatPublicImagePath, icecatRevocationKey } from "../modules/platform/comparison-icecat-preview";
@@ -138,6 +139,35 @@ export async function executeImageTakedown(
     return {tenantId:null, itemsUpdated:changed.length, settingsCleared:0, r2Deleted:false, r2Key:null, storeSuspended:false};
   }
   const mediaRef = extractMediaReference(options.reportedImageUrl);
+  if (mediaRef.tenantIdFromUrl === "platform" && mediaRef.r2Key && mediaRef.normalizedMediaPath === path &&
+      /^platform\/comparison-[a-zA-Z0-9-]+\.(?:jpg|png|webp)$/.test(mediaRef.r2Key)) {
+    if (!mediaBucket) throw new AppError("Media storage is unavailable.", 503);
+    const meta = await mediaBucket.head(mediaRef.r2Key);
+    const hash = meta?.customMetadata?.sourceHash;
+    if (meta?.customMetadata?.source === "AILYONS" && hash && /^[a-f0-9]{64}$/.test(hash))
+      await mediaBucket.put(ailyonsRevocationKey(hash), "revoked", { httpMetadata: { cacheControl: "private, no-store" } });
+    const matches = await db.select().from(comparisonProducts).where(or(eq(comparisonProducts.imageUrl, path),
+      like(comparisonProducts.imageUrls, "%" + path + "%")));
+    let itemsUpdated = 0;
+    for (const product of matches) {
+      const urls = storedImageUrls(product.imageUrls, product.imageUrl);
+      if (!urls.includes(path)) continue;
+      const sources = activeImageSources(product.agentImageSources, urls);
+      for (const src of sources) {
+        if (src.imageUrl === path && src.source === "AILYONS" && /^[a-f0-9]{64}$/.test(String(src.sourceHash)))
+          await mediaBucket.put(ailyonsRevocationKey(src.sourceHash), "revoked", { httpMetadata: {cacheControl:"private, no-store"} });
+      }
+      const remaining = urls.filter(url => url !== path);
+      const changed = await db.update(comparisonProducts).set({ imageUrl: remaining[0] ?? null,
+        imageUrls: JSON.stringify(remaining), agentImageSources: JSON.stringify(sources.filter(src => src.imageUrl !== path)),
+        updatedAt: new Date() }).where(and(eq(comparisonProducts.id, product.id),
+          eq(comparisonProducts.imageUrls, product.imageUrls), eq(comparisonProducts.agentImageSources, product.agentImageSources)))
+        .returning({id: comparisonProducts.id});
+      itemsUpdated += changed.length;
+    }
+    await mediaBucket.delete(mediaRef.r2Key);
+    return {tenantId:null, itemsUpdated, settingsCleared:0, r2Deleted:true, r2Key:mediaRef.r2Key, storeSuspended:false};
+  }
   let targetTenantId = options.tenantIdHint || mediaRef.tenantIdFromUrl || null;
 
   if (!targetTenantId && options.itemIdHint) {

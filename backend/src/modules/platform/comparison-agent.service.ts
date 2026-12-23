@@ -7,6 +7,7 @@ import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate, validateComparisonIdentity } from "./comparison-identity";
 import { getStaticCounties } from "./kenya-static-data";
 import { activeImageSources, draftImageSchema, storedImageUrls } from "./comparison-agent-media";
+import { ailyonsGallerySchema, prepareAilyonsGallery } from "./comparison-ailyons-gallery";
 
 import { icecatImagePath, icecatImagePattern, icecatLicense, readIcecatPreview } from "./comparison-icecat-preview";
 
@@ -69,6 +70,14 @@ export const agentTools = [
   { name: "attach_icecat_gallery", description: "Attach privately staged Open Icecat images for the exact existing brand and full manufacturer MPN, without replacing any original photos. Use only with documented public display rights and permission to attach these images. Does not publish a draft. Never use Icecat assets as AI input.",
     schema: z.object({ productId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), brand: z.string().trim().min(1).max(80),
       mpn: z.string().trim().min(2).max(100), confirmDisplayRights: z.literal(true) }).strict() },
+  { name: "apply_verified_catalog_batch", description: "Apply up to ten explicitly authorized exact existing product updates in one call. Add verified seller offers only to drafts, attach approved staged Icecat or owner-authorized official Ailyons photographs, and publish only when an exact product has an image and seller offer. Never creates products or bypasses seller review.",
+    schema: z.object({ products: z.array(z.object({
+      productId: z.string().min(1).max(64), expectedTitle: z.string().trim().min(2).max(160),
+      offers: z.array(agentOfferSchema).min(1).max(10).optional(),
+      icecat: z.object({ brand: z.string().trim().min(1).max(80), mpn: z.string().trim().min(2).max(100), confirmDisplayRights: z.literal(true) }).strict().optional(),
+      ailyons: ailyonsGallerySchema.optional(), manufacturerImages: draftImageSchema.shape.images.optional(),
+      confirmPublish: z.literal(true).optional(),
+    }).strict().refine(v => Boolean(v.offers || v.icecat || v.ailyons || v.manufacturerImages || v.confirmPublish), "Provide at least one operation.")).min(1).max(10) }).strict() },
 ] as const;
 
 function offerValues(productId: string, offer: z.output<typeof agentOfferSchema>, sortOrder: number) {
@@ -296,6 +305,72 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
       if (existing?.status === "PUBLISHED" && existing.slug)
         return { productId, status: "PUBLISHED", alreadyPublished: true, publicUrl: "https://store254.co.ke/compare/" + encodeURIComponent(existing.slug) };
       throw new Error("Only an unpublished draft with a public link and at least one seller offer can be published.");
+    }
+    case "apply_verified_catalog_batch": {
+      if (!canPublish) throw new Error("Publishing access is required.");
+      const { products } = agentTools[10].schema.parse(raw);
+      if (new Set(products.map(p => p.productId)).size !== products.length) throw Error("Duplicate product ID in batch.");
+      const results = [];
+      for (const entry of products) {
+        const result: Record<string, unknown> = { productId: entry.productId };
+        try {
+          const [product] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, entry.productId)).limit(1);
+          if (!product || product.title !== entry.expectedTitle || product.status === "ARCHIVED") throw Error("Exact product identity mismatch.");
+          if (entry.offers && product.status !== "DRAFT") throw Error("Published seller offers must go through review.");
+          if ([entry.icecat, entry.ailyons, entry.manufacturerImages].filter(Boolean).length > 1) throw Error("Choose one photo source per product per batch.");
+          if (entry.manufacturerImages && product.status !== "DRAFT") throw Error("Manufacturer link updates require a draft.");
+          if (entry.ailyons) {
+            const photo = entry.ailyons, code = photo.model.toUpperCase();
+            // Legacy records must contain the full, standalone model code and brand.
+            const exact = product.brand && product.model
+              ? product.brand.toLowerCase() === "ailyons" && product.model.toUpperCase() === code
+              : /^ailyons\b/i.test(product.title) && product.title.toUpperCase().split(/[^A-Z0-9-]+/).includes(code);
+            if (!exact || !mediaBucket) throw Error("Exact stored Ailyons brand/model and media storage are required.");
+            const current = storedImageUrls(product.imageUrls, product.imageUrl);
+            const existingSources = activeImageSources(product.agentImageSources, current);
+            if (current.length && !existingSources.some(s => s.source === "AILYONS")) {
+              result.images = { imageCount: current.length, imagesAdded: 0, note: "Existing owner photos preserved; not adding a possibly duplicate gallery." };
+            } else {
+              const assets = await prepareAilyonsGallery(mediaBucket, product.id, photo);
+              const additions = assets.filter(a => !existingSources.some(s => s.sourceUrl === a.source.sourceUrl) &&
+                !current.includes(a.source.imageUrl)).slice(0, Math.max(0, 5-current.length));
+              for (const a of additions) {
+                await mediaBucket.put(a.key, a.bytes, { httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=31536000, immutable" },
+                  customMetadata: { originalName: a.originalName, source: "AILYONS", sourceHash: a.source.sourceHash } });
+              }
+              const combined = [...current, ...additions.map(a => a.source.imageUrl)];
+              if (additions.length) {
+                const [updated] = await db.update(comparisonProducts).set({ imageUrl: combined[0], imageUrls: JSON.stringify(combined),
+                  agentImageSources: JSON.stringify([...existingSources, ...additions.map(a => a.source)]), updatedAt: new Date(),
+                }).where(and(eq(comparisonProducts.id, product.id), eq(comparisonProducts.title, product.title),
+                  eq(comparisonProducts.status, product.status), eq(comparisonProducts.imageUrls, product.imageUrls),
+                  sql`${comparisonProducts.imageUrl} IS ${product.imageUrl}`,
+                  eq(comparisonProducts.agentImageSources, product.agentImageSources))).returning({ id: comparisonProducts.id });
+                if (!updated) throw Error("Product images changed; re-read before retrying.");
+              }
+              result.images = { imageCount: combined.length, imagesAdded: additions.length };
+            }
+          }
+          if (entry.manufacturerImages) result.images = await callAgentTool(db, "add_draft_images", {productId:product.id, images:entry.manufacturerImages},true,mediaBucket);
+          if (entry.icecat) result.images = await callAgentTool(db, "attach_icecat_gallery", { productId: product.id, ...entry.icecat }, true, mediaBucket);
+          if (entry.offers) {
+            const offers = entry.offers.map(({ countyId: _countyId, locationId: _locationId, ...offer }) =>
+              Object.fromEntries(Object.entries(offer).filter(([, value]) => value != null)));
+            result.offers = await callAgentTool(db, "add_draft_seller_offers", { productId: product.id, offers }, true, mediaBucket);
+          }
+          if (entry.confirmPublish) {
+            const [fresh] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, product.id)).limit(1);
+            if (!fresh || !storedImageUrls(fresh.imageUrls, fresh.imageUrl).length) throw Error("An approved product image is required before batch publication.");
+            result.publication = await callAgentTool(db, "publish_comparison_product", { productId: product.id, confirmPublish: true }, true, mediaBucket);
+          }
+          result.outcome = "COMPLETE";
+        } catch (error) {
+          result.outcome = "BLOCKED";
+          result.message = error instanceof Error ? error.message.slice(0,240) : "Unable to apply this product.";
+        }
+        results.push(result);
+      }
+      return { results };
     }
     default: throw new Error("Unknown tool.");
   }
