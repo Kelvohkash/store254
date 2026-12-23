@@ -94,7 +94,7 @@
   if(state.sort==="low")rows.sort((a,b)=>a.min-b.min);if(state.sort==="high")rows.sort((a,b)=>b.min-a.min);if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||a.min-b.min);
   const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy","false");
   const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
-  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (uniquely mapped centre points within the source ward; not shop pins)":"");
+  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"");
   if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong","No matching products yet."),el("p","Try another model, category or location."));grid.append(empty);}
   else for(const row of rows.slice(0,state.shown))grid.append(makeCard(row));
   $("more").hidden=rows.length<=state.shown;
@@ -124,7 +124,7 @@
   $("national-wrap").hidden=!state.county;$("ripple-mode-wrap").hidden=!state.town;$("ripple-trail").hidden=!state.town;
   $("national").disabled=Boolean(state.town&&state.mode==="exact");
   $("all-kenya-scope").setAttribute("aria-pressed",String(!state.county));$("nearby-scope").setAttribute("aria-pressed",String(Boolean(state.county)));
-  $("nearby-scope").textContent=state.scopePlace?"Near "+Store254LocationSearch.label(state.scopePlace):"Near me";
+  $("nearby-scope").textContent=state.scopePlace?Store254LocationSearch.label(state.scopePlace):"Near me";
   const nearest=$("sort").querySelector('[value="nearest"]');if(nearest)nearest.disabled=!state.town;
   if(!state.town&&state.sort==="nearest"){state.sort="recommended";$("sort").value="recommended";}
  }
@@ -132,7 +132,7 @@
   state.town=item||null;state.ripple.clear();state.directLinks=[];state.rippleError=false;state.mode=mode;$("ripple-mode").value=mode;
   state.rippleLoading=Boolean(item);state.stage=0;const load=++nearbyLoad;locationControls();state.shown=24;
   if(!item){state.rippleLoading=false;$("location-status").textContent=state.county?"Choose a centre to use Smart Ripple.":"All Kenya. Choose an area to compare nearby sellers.";render();return;}
-  $("location-status").textContent="Selected: "+item.name+". Smart Ripple finds linked towns automatically.";state.sort="nearest";$("sort").value="nearest";render();
+  $("location-status").textContent="";state.sort="nearest";$("sort").value="nearest";render();
   try{const res=await fetch("/api/platform/comparisons/ripple?locationId="+encodeURIComponent(item.id)),d=await res.json();if(!res.ok||!d.success||d.data?.origin?.id!==item.id)throw Error();if(load!==nearbyLoad)return;
    state.ripple=new Map((d.data.locations||[]).map(n=>[n.id,n]));state.rings=d.data.rings||[];state.directLinks=d.data.directLinks||[];state.rippleLoading=false;
    if(!d.data.origin.mapped)$("location-status").textContent="This centre's precise coordinates have not been verified. Other unmapped sellers are listed without distances.";
@@ -147,8 +147,8 @@
   picker.set(item);locationControls();
   if(item&&!["COUNTY","CONSTITUENCY","WARD"].includes(item.type)){await setTown(item,"auto");return;}
   $("location-panel").hidden=true;$("change-location").hidden=!item;
-  if(item){saveLocation(item);$("location-status").textContent=item.type==="WARD"?"Ward matches use uniquely mapped centre points within the source ward polygons. They are not exact shop pins.":"Showing sellers with a mapped location in "+Store254LocationSearch.label(item)+".";}
-  else {$("location-status").textContent="All Kenya. Choose a place to compare nearby sellers.";}
+  if(item){saveLocation(item);$("location-status").textContent="";}
+  else {$("location-status").textContent="";}
   render();
  }
  async function locateVisitor(){

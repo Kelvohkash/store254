@@ -433,7 +433,7 @@ export function buildComparisonNotFoundHtml(isUnavailable = false): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v4"><style>${COMPARISON_PAGE_STYLES}</style>
+  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v5"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
   <header class="cmp-header">
@@ -787,7 +787,7 @@ export function buildComparisonPageHtml(
         <label>Seller type <select name="offerType"><option value="ONLINE">Online store</option><option value="PHYSICAL">Physical shop</option><option value="BOTH">Online and physical</option></select></label>
         <label>Product page URL <input name="productUrl" type="url" required maxlength="2048"></label>
         <div id="cmp-shop-fields" hidden>
-          <div class="location-typeahead"><label for="cmp-location-query">Find your shop county, constituency, ward or centre</label><input type="search" id="cmp-location-query" role="combobox" aria-autocomplete="list" aria-controls="cmp-location-results" aria-expanded="false" maxlength="80" placeholder="e.g. Muranga or CBD" autocomplete="off"><div class="location-results" id="cmp-location-results" role="listbox" aria-label="Matching shop locations" hidden></div><p id="cmp-location-status" class="location-search-status" role="status">Select a matching place. Choose a mapped centre for nearby and ward searches.</p></div>
+          <div class="location-typeahead"><label for="cmp-location-query">Find your shop county, constituency, ward or centre</label><input type="search" id="cmp-location-query" role="combobox" aria-autocomplete="list" aria-controls="cmp-location-results" aria-expanded="false" maxlength="80" placeholder="Enter location, town or county" autocomplete="off"><div class="location-results" id="cmp-location-results" role="listbox" aria-label="Matching shop locations" hidden></div><p id="cmp-location-status" class="location-search-status" role="status">Select a matching place. Choose a mapped centre for nearby and ward searches.</p></div>
           <input type="hidden" name="countyId"><input type="hidden" name="constituencyId"><input type="hidden" name="wardId"><input type="hidden" name="locationId">
           <label>Other area name (if not listed) <input name="locationName" maxlength="100" placeholder="e.g. Starehe, CBD"></label>
           <label>Shop address <input name="address" maxlength="240"></label>
@@ -825,7 +825,7 @@ export function buildComparisonPageHtml(
   </div>
   <div id="cmp-toast" class="cmp-toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/scripts/kenya-location-search.js?v=20261223-v4"></script>
+  <script src="/scripts/kenya-location-search.js?v=20261223-v5"></script>
   <script>
   (() => {
     const mainImg = document.getElementById("cmp-main-img");

@@ -1,1 +1,24 @@
 .location-typeahead{position:relative;min-width:min(100%,320px);flex:1}.location-typeahead>label{display:block;font-weight:750;font-size:.82rem;color:var(--ink);margin-bottom:.3rem}.location-typeahead input{width:100%;padding:.7rem .8rem;font:inherit;border:1px solid var(--line);border-radius:.7rem;background:white;color:var(--ink)}.location-results{position:absolute;z-index:12;left:0;right:0;max-height:325px;overflow:auto;background:#fff;border:1px solid var(--line);box-shadow:0 5px 18px #15362718;border-radius:.75rem;margin-top:.3rem}.location-group{padding:.4rem .75rem;background:#f3f7f4;color:var(--muted);font-size:.72rem;font-weight:750}.location-option{display:grid;gap:.12rem;padding:.55rem .75rem;border-bottom:1px solid var(--line);cursor:pointer;min-height:45px;white-space:normal}.location-option strong{font-size:.85rem}.location-option small{font-size:.72rem;color:var(--muted)}.location-option[aria-selected=true],.location-option:hover{background:var(--pale,#eaf7ef)}.location-search-status{font-size:.73rem;color:var(--muted);margin:.3rem 0 0}.location-panel .location-typeahead{max-width:680px}@media(max-width:680px){.location-panel .location-typeahead{grid-column:1/-1}.location-results{max-height:270px}}
+
+/* A compact, aligned location picker, with no permanent instructional clutter. */
+.location-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#catalog .location-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem .5rem;width:min(100%,600px);margin:.55rem 0 .85rem auto;padding:0;background:transparent;border:0;border-radius:0}
+#catalog .location-typeahead{min-width:0;max-width:none;grid-column:auto}
+.location-input-shell{position:relative}
+.location-input-icon{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--green);pointer-events:none}
+.location-input-shell input{height:44px;padding:.6rem .8rem .6rem 2.4rem;border-radius:.75rem;border-color:#cbdcd0;box-shadow:0 2px 6px #1736210a;outline:none}
+.location-input-shell input:focus{border-color:var(--green);box-shadow:0 0 0 3px #087a4616;outline:none}
+.location-input-shell input::placeholder{color:#687b70}
+#catalog #near-me{display:inline-flex;gap:.4rem;align-items:center;justify-content:center;height:44px;white-space:nowrap;border-radius:.75rem;padding:.55rem .78rem}
+#near-me svg{width:18px;height:18px;flex:none;color:var(--green)}
+#catalog #location-status{grid-column:1/-1;font-size:.76rem;margin:0;padding:.1rem .2rem}
+#catalog #location-status:empty{display:none}
+#catalog #location-search-status[data-state="problem"]{position:static!important;width:auto!important;height:auto!important;clip:auto!important;white-space:normal!important;overflow:visible!important;margin:0!important;grid-column:1/-1;color:var(--muted)}
+.location-results{margin-top:.35rem;border-color:#ceded3;border-radius:.8rem;box-shadow:0 12px 32px #15362726}
+.location-group{padding:.45rem .8rem;text-transform:uppercase;letter-spacing:.035em;background:#f7faf8;border-bottom:1px solid #ecf1ee}
+.location-option{padding:.6rem .85rem;min-height:44px;gap:.15rem}
+.location-option strong{font-size:.88rem;font-weight:720}
+.location-option small{font-size:.75rem;line-height:1.35}
+.location-option:last-child{border-bottom:0}
+@media(max-width:680px){#catalog .location-panel{width:100%;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;margin:.5rem 0 .75rem}#catalog #near-me{padding:.55rem .65rem;font-size:.76rem}.location-input-shell input{font-size:16px}.location-results{max-height:min(48vh,290px)}}
+@media(max-width:460px){#catalog #near-me{width:44px;padding:0}#near-me span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}}
