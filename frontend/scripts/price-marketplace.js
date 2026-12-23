@@ -71,31 +71,39 @@
    return {product:row.product,offers,min:offers[0]?Number(offers[0].price):null,count:new Set(offers.map(o=>norm(o.sellerName))).size,nearest,localCount:new Set(offers.filter(o=>localMatch(o)).map(o=>norm(o.sellerName))).size};
   }).filter(row=>countyScoped?row.offers.length>0:true);
  }
- function makeCard(row){
+ function makeCard(row,index){
   const p=row.product,card=el("article",undefined,"product-card"),media=el("a",undefined,"product-media");
   media.href=scopedUrl(p);media.setAttribute("aria-label","View "+p.title);
   const licensed=p.icecatCard;
   const hasLicensed=licensed&&/^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(licensed.imageUrl)
    &&/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(licensed.attribution);
   const ownImage=imageFor(p);const usesLicensed=hasLicensed&&(!ownImage||ownImage===location.origin+"/");
+  if(usesLicensed)media.className+=" is-licensed";
   const imgUrl=usesLicensed?safeUrl(licensed.imageUrl):ownImage;const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
   if(imgUrl&&imgUrl!==location.origin+"/"){
-   const img=el("img");img.loading="lazy";img.alt=p.title;img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>media.replaceChildren(placeholder()),{once:true});img.src=imgUrl;media.append(img);
+   const img=el("img");img.loading="lazy";img.alt=p.title;
+   const display=usesLicensed?window.StoreMediaOptimizer?.licensedProductPresentation(licensed.imageUrl,index===0):null;
+   if(display){img.loading=display.loading;img.decoding=display.decoding;img.fetchPriority=display.fetchPriority;img.referrerPolicy=display.referrerPolicy;}
+   img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>{media.replaceChildren(placeholder());card.querySelector(".product-image-credit")?.remove();},{once:true});img.src=display?.src||imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No active prices":money(row.min)));
   const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s"),"product-meta");
   const visit=el("a","Compare sellers","button secondary");visit.href=scopedUrl(p);
-  if(usesLicensed){
-   const credit=el("div","Open Icecat photo. "+licensed.attribution+" Supplied as is, without warranty. ","product-meta");
-   const license=el("a","License");license.href="https://iceclog.com/open-content-license/";
-   const fairUse=el("a","Fair use");fairUse.href="https://iceclog.com/open-icecat-fair-use-policy/";
-   credit.append(license,document.createTextNode(" · "),fairUse);body.append(credit);
-  }
   body.append(cat,h,price,meta);
   if(state.town&&row.nearest){body.append(el("div",ringLabel(row.nearest),"product-meta location-badge"));if(row.nearest.ring<5&&row.offers[0]&&ringInfo(row.offers[0]).ring!==row.nearest.ring)body.append(el("div","Lowest price may be from a farther seller.","product-meta"));}
   else if(state.county)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
-  body.append(visit);card.append(media,body);return card;
+  body.append(visit);
+  if(usesLicensed){
+   const credit=el("footer",undefined,"product-image-credit");
+   const label=el("strong","Photo: Open Icecat");
+   const legal=el("span",licensed.attribution+" Supplied as is, without warranty.");
+   const links=el("span",undefined,"product-image-credit-links");
+   const license=el("a","License");license.href="https://iceclog.com/open-content-license/";
+   const fairUse=el("a","Fair use");fairUse.href="https://iceclog.com/open-icecat-fair-use-policy/";
+   links.append(license,document.createTextNode(" · "),fairUse);credit.append(label,legal,links);body.append(credit);
+  }
+  card.append(media,body);return card;
  }
  function render(){
   if(!state.loaded)return;
@@ -106,7 +114,7 @@
   const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
   $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"");
   if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong","No matching products yet."),el("p","Try another model, category or location."));grid.append(empty);}
-  else for(const row of rows.slice(0,state.shown))grid.append(makeCard(row));
+  else rows.slice(0,state.shown).forEach((row,index)=>grid.append(makeCard(row,index)));
   $("more").hidden=rows.length<=state.shown;
  }
  function categoryButton(entry,selected){

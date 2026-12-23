@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const require = createRequire(import.meta.url);
 const optimizer = require("../scripts/admin/media-optimizer.js");
@@ -82,6 +84,44 @@ test("shouldKeepOriginalFile avoids keeping oversized files and rejects disallow
     }),
     false
   );
+});
+
+test("licensed card presentation keeps source bytes and rejects unrelated URLs", () => {
+  const path = "/api/platform/comparisons/icecat-image/example-123/42-" + "a".repeat(64);
+  assert.deepEqual(optimizer.licensedProductPresentation(path), {
+    src: path, loading: "lazy", decoding: "async", fetchPriority: "low", referrerPolicy: "no-referrer",
+  });
+  assert.deepEqual(optimizer.licensedProductPresentation(path, true), {
+    src: path, loading: "eager", decoding: "async", fetchPriority: "high", referrerPolicy: "no-referrer",
+  });
+  assert.equal(optimizer.licensedProductPresentation(path + "?resize=200"), null);
+  assert.equal(optimizer.licensedProductPresentation("https://images.icecat.biz/test.jpg"), null);
+  assert.equal(optimizer.licensedProductPresentation("/api/media/platform/own.jpg"), null);
+});
+
+test("marketplace renders the full licensed photo credit below product details and CTA", () => {
+  const source=readFileSync(new URL("../scripts/price-marketplace.js",import.meta.url),"utf8");
+  const makeCardSource=source.slice(source.indexOf(" function makeCard("),source.indexOf(" function render(){"));
+  const el=(tag,txt="")=>({tag,textContent:txt,children:[],append(...items){this.children.push(...items);},
+    setAttribute(){},addEventListener(){}});
+  const path="/api/platform/comparisons/icecat-image/example-123/42-"+"a".repeat(64);
+  const attribution="Database Right data-sheet 2026 Icecat. All rights reserved.";
+  const makeCard=runInNewContext(makeCardSource+"\nmakeCard",{el,window:{StoreMediaOptimizer:optimizer},
+    location:{origin:"https://store254.co.ke"},scopedUrl:()=>"/compare/item",imageFor:()=>"https://store254.co.ke/",
+    safeUrl:(p)=>p,productCategory:()=>"Product",money:String,state:{},
+    document:{createTextNode:String}});
+  const card=makeCard({product:{title:"Product fixture",icecatCard:{imageUrl:path,attribution}},count:1,min:99},0);
+  const [media,body]=card.children;
+  assert.equal(media.children[0].src,path);
+  assert.equal(media.children[0].fetchPriority,"high");
+  assert.equal(body.children[1].tag,"h3");
+  const footer=body.children.at(-1);
+  assert.equal(footer.tag,"footer");
+  assert.equal(body.children.at(-2).textContent,"Compare sellers");
+  assert.equal(footer.children[1].textContent,attribution+" Supplied as is, without warranty.");
+  assert.deepEqual(footer.children[2].children.filter(n=>n.href).map(n=>n.href),[
+    "https://iceclog.com/open-content-license/","https://iceclog.com/open-icecat-fair-use-policy/",
+  ]);
 });
 
 test("formatImageBytes formats B, KB, and MB cleanly", () => {
