@@ -99,11 +99,11 @@ test("licensed card presentation keeps source bytes and rejects unrelated URLs",
   assert.equal(optimizer.licensedProductPresentation("/api/media/platform/own.jpg"), null);
 });
 
-test("marketplace renders the full licensed photo credit below product details and CTA", () => {
+test("marketplace keeps cards clear and puts one full licensed photo notice in the shared footer", () => {
   const source=readFileSync(new URL("../scripts/price-marketplace.js",import.meta.url),"utf8");
   const makeCardSource=source.slice(source.indexOf(" function makeCard("),source.indexOf(" function render(){"));
   const el=(tag,txt="")=>({tag,textContent:txt,children:[],append(...items){this.children.push(...items);},
-    setAttribute(){},addEventListener(){}});
+    setAttribute(name,value){this[name]=value;},addEventListener(){}});
   const path="/api/platform/comparisons/icecat-image/example-123/42-"+"a".repeat(64);
   const attribution="Database Right data-sheet 2026 Icecat. All rights reserved.";
   const makeCard=runInNewContext(makeCardSource+"\nmakeCard",{el,window:{StoreMediaOptimizer:optimizer},
@@ -115,13 +115,15 @@ test("marketplace renders the full licensed photo credit below product details a
   assert.equal(media.children[0].src,path);
   assert.equal(media.children[0].fetchPriority,"high");
   assert.equal(body.children[1].tag,"h3");
-  const footer=body.children.at(-1);
-  assert.equal(footer.tag,"footer");
-  assert.equal(body.children.at(-2).textContent,"Compare sellers");
-  assert.equal(footer.children[1].textContent,attribution+" Supplied as is, without warranty.");
-  assert.deepEqual(footer.children[2].children.filter(n=>n.href).map(n=>n.href),[
-    "https://iceclog.com/open-content-license/","https://iceclog.com/open-icecat-fair-use-policy/",
-  ]);
+  assert.equal(body.children.at(-1).textContent,"Compare sellers");
+  assert.equal(body.children.some(n=>n.tag==="footer"),false);
+  assert.equal(media.children[0]["aria-describedby"],"icecat-credit");
+  const page=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  assert.equal((page.match(/id="icecat-credit"/g)||[]).length,1);
+  assert.ok(page.slice(page.indexOf('<footer class="shell footer">')).includes(attribution));
+  assert.ok(page.includes("Supplied as is, without warranty."));
+  assert.ok(page.includes("https://iceclog.com/open-content-license/"));
+  assert.ok(page.includes("https://iceclog.com/open-icecat-fair-use-policy/"));
 });
 
 test("formatImageBytes formats B, KB, and MB cleanly", () => {

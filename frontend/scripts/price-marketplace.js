@@ -82,9 +82,10 @@
   const imgUrl=usesLicensed?safeUrl(licensed.imageUrl):ownImage;const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
   if(imgUrl&&imgUrl!==location.origin+"/"){
    const img=el("img");img.loading="lazy";img.alt=p.title;
+   if(usesLicensed){img.setAttribute("aria-describedby","icecat-credit");img.title="Photo: Open Icecat";}
    const display=usesLicensed?window.StoreMediaOptimizer?.licensedProductPresentation(licensed.imageUrl,index===0):null;
    if(display){img.loading=display.loading;img.decoding=display.decoding;img.fetchPriority=display.fetchPriority;img.referrerPolicy=display.referrerPolicy;}
-   img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>{media.replaceChildren(placeholder());card.querySelector(".product-image-credit")?.remove();},{once:true});img.src=display?.src||imgUrl;media.append(img);
+   img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>{media.replaceChildren(placeholder());},{once:true});img.src=display?.src||imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No active prices":money(row.min)));
@@ -94,15 +95,6 @@
   if(state.town&&row.nearest){body.append(el("div",ringLabel(row.nearest),"product-meta location-badge"));if(row.nearest.ring<5&&row.offers[0]&&ringInfo(row.offers[0]).ring!==row.nearest.ring)body.append(el("div","Lowest price may be from a farther seller.","product-meta"));}
   else if(state.county)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
   body.append(visit);
-  if(usesLicensed){
-   const credit=el("footer",undefined,"product-image-credit");
-   const label=el("strong","Photo: Open Icecat");
-   const legal=el("span",licensed.attribution+" Supplied as is, without warranty.");
-   const links=el("span",undefined,"product-image-credit-links");
-   const license=el("a","License");license.href="https://iceclog.com/open-content-license/";
-   const fairUse=el("a","Fair use");fairUse.href="https://iceclog.com/open-icecat-fair-use-policy/";
-   links.append(license,document.createTextNode(" · "),fairUse);credit.append(label,legal,links);body.append(credit);
-  }
   card.append(media,body);return card;
  }
  function render(){
@@ -116,6 +108,8 @@
   if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong","No matching products yet."),el("p","Try another model, category or location."));grid.append(empty);}
   else rows.slice(0,state.shown).forEach((row,index)=>grid.append(makeCard(row,index)));
   $("more").hidden=rows.length<=state.shown;
+  const credits=[...new Set(rows.slice(0,state.shown).map(row=>row.product.icecatCard?.attribution).filter(value=>/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(value||"")))];
+  if(credits.length)$("icecat-attributions").textContent=credits.join(" ");
  }
  function categoryButton(entry,selected){
   const b=el("button",entry.label);b.type="button";b.dataset.category=entry.id;b.setAttribute("aria-pressed",String(selected===entry.id));b.addEventListener("click",()=>{state.category=entry.id;state.query="";$("query").value="";state.shown=24;renderCategories();render();});return b;
