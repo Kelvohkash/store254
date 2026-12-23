@@ -1,4 +1,4 @@
-import { AuthorizationError, OAuthProvider, insufficientScope } from "@cloudflare/workers-oauth-provider";
+import { AuthorizationError, OAuthAuthorizationServer, OAuthResourceServer, insufficientScope } from "@cloudflare/workers-oauth-provider";
 import type { OAuthHelpers, OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import type { AppEnv } from "../../types/context";
@@ -8,6 +8,8 @@ import { comparisonMcpHandler, handleComparisonMcp } from "./comparison-mcp";
 const origin = "https://store254.co.ke";
 export const comparisonMcpPath = "/api/platform/mcp";
 const resource = origin + comparisonMcpPath;
+export const comparisonPublisherMcpPath = "/api/platform/publisher-mcp";
+const publisherResource = origin + comparisonPublisherMcpPath;
 const authorizePath = "/api/platform/agent-oauth/authorize";
 const tokenPath = "/api/platform/agent-oauth/token";
 const registrationPath = "/api/platform/agent-oauth/register";
@@ -17,10 +19,11 @@ const publishScope = "store254:comparisons:publish";
 const supportedScopes = [scope, publishScope, "offline_access"];
 const validScopes = (requested: string[]) => requested.every((item) => supportedScopes.includes(item));
 export const comparisonOAuthPaths = [
-  comparisonMcpPath, authorizePath, tokenPath, registrationPath, connectionsPath,
+  comparisonMcpPath, comparisonPublisherMcpPath, authorizePath, tokenPath, registrationPath, connectionsPath,
   "/.well-known/oauth-authorization-server",
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource" + comparisonMcpPath,
+  "/.well-known/oauth-protected-resource" + comparisonPublisherMcpPath,
 ] as const;
 
 type OAuthEnv = AppEnv["Bindings"] & { OAUTH_PROVIDER?: OAuthHelpers };
@@ -28,6 +31,7 @@ const rpc = new Hono<AppEnv>();
 rpc.post(comparisonMcpPath, handleComparisonMcp);
 const publisherRpc = new Hono<AppEnv>();
 publisherRpc.post(comparisonMcpPath, comparisonMcpHandler(true));
+publisherRpc.post(comparisonPublisherMcpPath, comparisonMcpHandler(true));
 
 function escape(value: string): string {
   return value.replace(/[&<>"']/g, character => "&#" + character.charCodeAt(0) + ";");
@@ -99,6 +103,8 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
       const auth = await oauth.parseAuthRequest(request);
       if (auth.codeChallengeMethod !== "S256" || !auth.codeChallenge)
         return page("Authorization could not start", "<p>This client must use PKCE with S256.</p>", 400);
+      if (auth.resource === publisherResource && (!auth.scope.includes(scope) || !auth.scope.includes(publishScope)))
+        return page("Publishing connection requires explicit publishing access", "<p>Start the publisher connection again and request both draft and publishing scopes.</p>", 400);
       if (!validScopes(auth.scope))
         return page("Authorization could not start", "<p>This client requested unsupported access.</p>", 400);
       const details = await oauth.describeConsent(auth);
@@ -134,6 +140,8 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
       return page("Invalid consent request", "<p>Start the connection again from your agent.</p>", 400);
 
     const approved = await oauth.approveConsent(request, handle);
+    if (approved.request.resource === publisherResource && (!approved.request.scope.includes(scope) || !approved.request.scope.includes(publishScope)))
+      return page("Invalid consent request", "<p>Request both draft and publishing access from the publisher connection.</p>", 400);
     if (!validScopes(approved.request.scope))
       return page("Invalid consent request", "<p>Start the connection again from your agent.</p>", 400);
     const canPublish = approved.request.scope.includes(publishScope);
@@ -159,35 +167,69 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
   }
 }
 
-export const comparisonOAuth = new OAuthProvider<OAuthEnv>({
-  apiRoute: comparisonMcpPath,
+const authorizationServer = new OAuthAuthorizationServer<OAuthEnv>({
+  issuer: origin,
+  resources: [resource, publisherResource],
+  defaultResource: resource,
+  legacyGrantResource: resource,
   authorizeEndpoint: authorizePath,
   tokenEndpoint: tokenPath,
   clientRegistrationEndpoint: registrationPath,
   clientIdMetadataDocumentEnabled: false,
-  resourceMetadata: { resource },
   scopesSupported: supportedScopes,
-  requiredScopes: [scope],
   accessTokenTTL: 900,
   refreshTokenTTL: 30 * 24 * 60 * 60,
   cookiePrefix: "__Host-store254-agent-",
-  defaultHandler: { fetch: handleConsent },
-  apiHandler: {
-    fetch(request, env, ctx) {
-      const auth = (ctx as ExecutionContext & { auth?: OAuthResourceAuth }).auth;
-      if (!auth || auth.audience !== resource) return new Response(null, { status: 401 });
-      if (!auth.scope.includes(scope)) return insufficientScope(auth, [scope]);
-      if (new URL(request.url).pathname !== comparisonMcpPath) return new Response(null, { status: 404 });
-      if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
-      const requestOrigin = request.headers.get("Origin");
-      if (requestOrigin && requestOrigin !== origin) return new Response(null, { status: 403 });
-      if ((request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json")
-        return new Response(null, { status: 415 });
-      const target = auth.scope.includes(publishScope) ? publisherRpc : rpc;
-      return target.fetch(request, env, ctx);
-    },
-  },
 });
+
+const validator = (env: OAuthEnv) => (audience: string, token: string) => authorizationServer.validateToken(audience, token, env);
+function resourceServer(path: string, audience: string, publishingOnly: boolean) {
+  const required = publishingOnly ? [scope, publishScope] : [scope];
+  return new OAuthResourceServer<OAuthEnv>({
+    resourceMetadata: { resource: audience, authorization_servers: [origin] },
+    requiredScopes: required,
+    validateToken: validator,
+    handler: {
+      fetch(request, env, ctx) {
+        const auth = ctx.auth;
+        if (!auth || auth.audience !== audience) return new Response(null, { status: 401 });
+        if (required.some(s => !auth.scope.includes(s))) return insufficientScope(auth, required);
+        if (new URL(request.url).pathname !== path) return new Response(null, { status: 404 });
+        if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+        const requestOrigin = request.headers.get("Origin");
+        if (requestOrigin && requestOrigin !== origin) return new Response(null, { status: 403 });
+        if ((request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json")
+          return new Response(null, { status: 415 });
+        const target = auth.scope.includes(publishScope) ? publisherRpc : rpc;
+        return target.fetch(request, env, ctx);
+      },
+    },
+  });
+}
+const draftServer = resourceServer(comparisonMcpPath, resource, false);
+const publisherServer = resourceServer(comparisonPublisherMcpPath, publisherResource, true);
+
+// One authorization server and two separately audience-bound resources. Existing
+// draft grants continue using the original resource and cannot reach the publisher.
+export const comparisonOAuth = {
+  fetch(request: Request, env: OAuthEnv, ctx: ExecutionContext): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path === authorizePath || path === connectionsPath)
+      return handleConsent(request, { ...env, OAUTH_PROVIDER: authorizationServer.getOAuthApi(env) });
+    if (path === comparisonPublisherMcpPath || path === "/.well-known/oauth-protected-resource" + comparisonPublisherMcpPath)
+      return publisherServer.fetch(request, env, ctx);
+    if (path === comparisonMcpPath || path === "/.well-known/oauth-protected-resource" + comparisonMcpPath)
+      return draftServer.fetch(request, env, ctx);
+    if (path === "/.well-known/oauth-protected-resource") {
+      // Preserve the legacy root discovery document for existing research clients.
+      const canonical = new URL("/.well-known/oauth-protected-resource" + comparisonMcpPath, request.url);
+      return draftServer.fetch(new Request(canonical, request), env, ctx);
+    }
+    return authorizationServer.fetch(request, env, ctx);
+  },
+};
+
+
 
 export function isComparisonOAuthOrigin(url: string): boolean {
   return new URL(url).origin === origin;

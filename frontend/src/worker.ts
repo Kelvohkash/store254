@@ -199,10 +199,12 @@ export default {
 
     // Keep the canonical public URL for MCP OAuth discovery, consent and token audience checks.
     const mcpOAuthPath = url.pathname === "/api/platform/mcp"
+      || url.pathname === "/api/platform/publisher-mcp"
       || url.pathname.startsWith("/api/platform/agent-oauth/")
       || url.pathname === "/.well-known/oauth-authorization-server"
       || url.pathname === "/.well-known/oauth-protected-resource"
-      || url.pathname === "/.well-known/oauth-protected-resource/api/platform/mcp";
+      || url.pathname === "/.well-known/oauth-protected-resource/api/platform/mcp"
+      || url.pathname === "/.well-known/oauth-protected-resource/api/platform/publisher-mcp";
     if (mcpOAuthPath) {
       if (url.origin !== `https://${PRIMARY_DOMAIN}`) return new Response(null, { status: 404 });
       return env.API.fetch(request);
@@ -300,7 +302,7 @@ export default {
 
       if (hostInfo.isPlatformRoot) {
         const robots = buildRobotsTxt({ isPreview: false, canonicalOrigin: "https://" + PRIMARY_DOMAIN, stores: [], includePlatformIndex: true })
-          .replace("Allow: /api/media/", "Allow: /api/media/\nAllow: /api/platform/comparisons/\nAllow: /api/platform/comparisons");
+          .replace("Allow: /api/media/", "Allow: /api/media/\nAllow: /api/platform/comparisons/\nAllow: /api/platform/comparisons\nDisallow: /api/platform/comparisons/icecat-image/");
         return withSecurityHeaders(new Response(robots, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" } }),{isLocalHost:hostInfo.isLocalHost});
       }
       return withSecurityHeaders(new Response("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n",{headers:{"Content-Type":"text/plain; charset=utf-8"}}),{isLocalHost:hostInfo.isLocalHost});
