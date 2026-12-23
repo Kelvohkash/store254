@@ -1,4 +1,4 @@
-import { runInNewContext } from "node:vm";
+import { Script, runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { buildComparisonPageHtml } from "../../frontend/src/comparison-page";
 
@@ -121,6 +121,8 @@ describe("large offer explorer", () => {
       sellerName:card.dataset.offerName,price:Number(card.dataset.offerPrice),offerType:card.dataset.offerType,
       coverage:card.dataset.coverage,delivery:card.dataset.delivery,countyId:card.dataset.county,
     }))},"large-example");
+    const inline = html.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
+    expect(() => new Script(inline)).not.toThrow();
     const start=html.indexOf("// Retain all public offers for filtering");
     const end=html.indexOf("  })();",start);
     expect(start).toBeGreaterThan(0); expect(end).toBeGreaterThan(start);

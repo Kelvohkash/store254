@@ -876,7 +876,7 @@ export function buildComparisonPageHtml(
     const mainImg = document.getElementById("cmp-main-img");
     const counter = document.getElementById("cmp-photo-counter");
     const thumbs = Array.from(document.querySelectorAll("[data-thumb-src]"));
-    const stage = document.getElementById("cmp-stage");
+    const galleryStage = document.getElementById("cmp-stage");
     const lightbox = document.getElementById("cmp-lightbox");
     const lightboxImg = document.getElementById("cmp-lightbox-img");
     const lightboxClose = document.getElementById("cmp-lightbox-close");
@@ -906,9 +906,9 @@ export function buildComparisonPageHtml(
       lightbox.hidden = false;
     };
     const closeLightbox = () => { if (lightbox) lightbox.hidden = true; };
-    if (stage && mainImg) {
-      stage.addEventListener("click", openLightbox);
-      stage.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLightbox(); } });
+    if (galleryStage && mainImg) {
+      galleryStage.addEventListener("click", openLightbox);
+      galleryStage.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLightbox(); } });
     }
     lightboxClose?.addEventListener("click", closeLightbox);
     lightbox?.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
