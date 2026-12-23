@@ -47,6 +47,17 @@ describe("comparison approval", () => {
     sqlite.close();
   });
 
+  it("preserves an approved mapped shop location", async () => {
+    const { sqlite, db } = createTestDatabase();
+    const offer = { sellerName: "Shop", price: 2500, offerType: "PHYSICAL" as const,
+      coverage: "LOCAL" as const, delivery: "NO" as const, condition: "NEW" as const,
+      countyId: "county-047", countyName: "Nairobi", locationId:"loc-fixture", locationName:"CBD", address:"Shop 7" };
+    expect(await approveComparisonOffer(db, "submission", "product", offer, new Date())).toBe(true);
+    expect(sqlite.prepare("SELECT county_id, location_id, location_name FROM comparison_offers").get())
+      .toEqual({ county_id:"county-047", location_id:"loc-fixture", location_name:"CBD" });
+    sqlite.close();
+  });
+
   it("does not publish for an unpublished product", async () => {
     const { sqlite, db } = createTestDatabase();
     sqlite.exec("UPDATE comparison_products SET status = 'DRAFT'");

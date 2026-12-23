@@ -243,3 +243,35 @@ describe("Store254 comparison product identity", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM comparison_products").get()).toEqual({ count:2 });
   });
 });
+
+describe("reviewed seller locations",()=>{
+  it("validates selected mapped place, publishes no location until review, and exposes only matching area coordinates", async()=>{
+    const {sqlite,req}=await setup();
+    // Minimal fixtures for actual public DB joins. No production records involved.
+    sqlite.exec(`INSERT INTO kenya_counties(id,code,name,slug,centroid_lat,centroid_lng) VALUES
+      ('county-047',47,'Nairobi','nairobi',-1.28,36.82),('county-001',1,'Mombasa','mombasa',-4.03,39.63);
+      INSERT INTO kenya_constituencies(id,code,county_id,name,slug,centroid_lat,centroid_lng) VALUES
+      ('cs-fixture',900,'county-047','Starehe','starehe',-1.28,36.82),('cs-other',901,'county-001','Mvita','mvita',-4.03,39.63);
+      INSERT INTO kenya_locations(id,county_id,constituency_id,name,slug,kind,latitude,longitude,source) VALUES
+      ('loc-fixture','county-047','cs-fixture','CBD','cbd','TOWN',-1.28,36.82,'GEONAMES'),
+      ('loc-merchant','county-047','cs-fixture','Seller custom area','custom','SHOPPING_CENTRE',-1.28,36.82,'MERCHANT'),
+      ('loc-other','county-001','cs-other','Mvita','mvita','TOWN',-4.03,39.63,'GEONAMES');
+      INSERT INTO comparison_products(id,title,slug,status,created_at,updated_at) VALUES ('located','Located shop product','located-model','PUBLISHED',1,1);`);
+    const input={sellerName:"Physical shop",price:2000,offerType:"PHYSICAL",countyId:"county-047",constituencyId:"cs-fixture",locationId:"loc-fixture",locationName:"Untrusted text",address:"Shop 7",contactEmail:"private@example.test"};
+    expect((await req(publicPath+"/located/submissions",{...input,locationId:"loc-other"})).status).toBe(400);
+    expect((await req(publicPath+"/located/submissions",{...input,constituencyId:"cs-other"})).status).toBe(400);
+    expect((await req(publicPath+"/located/submissions",input)).status).toBe(201);
+    const pending=sqlite.prepare("SELECT offer_data FROM comparison_submissions").get() as {offer_data:string};
+    expect(JSON.parse(pending.offer_data)).toMatchObject({countyId:"county-047",locationId:"loc-fixture",locationName:"CBD"});
+    expect(sqlite.prepare("SELECT count(*) count FROM comparison_offers").get()).toEqual({count:0});
+    // Published records (review/approval verified in comparison-approval.test.ts).
+    const offer=sqlite.prepare("INSERT INTO comparison_offers(id,product_id,seller_name,price,offer_type,coverage,county_id,county_name,location_id,location_name,created_at,updated_at) VALUES (?,'located',?,2000,'PHYSICAL','LOCAL','county-047','Nairobi',?,?,1,1)");
+    offer.run("mapped","Mapped shop","loc-fixture","old label");offer.run("custom","Custom area","loc-merchant","custom");offer.run("mismatch","Mismatched area","loc-other","unverified");
+    const response=await req(publicPath+"/slug/located-model");expect(response.status).toBe(200);
+    const data=(await response.json() as any).data;
+    expect(data.offers.find((o:any)=>o.id==="mapped")).toMatchObject({locationId:"loc-fixture",locationName:"CBD",constituencyId:"cs-fixture",areaLatitude:-1.28,areaLongitude:36.82});
+    expect(data.offers.find((o:any)=>o.id==="custom")).toMatchObject({locationId:"loc-merchant",areaLatitude:null,areaLongitude:null});
+    expect(data.offers.find((o:any)=>o.id==="mismatch")).toMatchObject({locationId:null,constituencyId:null,areaLatitude:null,areaLongitude:null});
+    expect(JSON.stringify(data)).not.toContain("private@example.test");
+  });
+});

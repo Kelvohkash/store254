@@ -41,3 +41,43 @@ describe("new Store254 catalog UI",()=>{
   expect(JSON.parse(send?.options.body)).not.toHaveProperty("variant");expect($("request-status").textContent).toContain("Request received");
  });
 });
+
+describe("connected location discovery",()=>{
+ it("retains nationwide default, scopes local listings by county and centre, and expands only selected connected locations",async()=>{
+  const byId=new Map<string,E>();const $=(id:string)=>{if(!byId.has(id))byId.set(id,elem());return byId.get(id)};
+  const calls:string[]=[];
+  const county={id:"county-047",name:"Nairobi"};
+  const constituency={id:"cs-starehe",name:"Starehe"};
+  const town={id:"loc-cbd",name:"CBD",countyId:county.id,constituencyId:constituency.id,constituencyName:"Starehe"};
+  const nearby={id:"loc-near",name:"Connected Centre",distanceKm:2.1};
+  const local=(id:string,countyId=county.id)=>({sellerName:id,price:1000,coverage:"LOCAL",countyId,constituencyId:constituency.id,locationId:id});
+  const product=(id:string,offer:any)=>({id,slug:id,title:id+" TV",status:"PUBLISHED",offers:[offer]});
+  const products=[product("national",{sellerName:"National",price:3000,coverage:"GLOBAL"}),
+    product("exact",local(town.id)),product("neighbor",local(nearby.id,"county-022")),product("county-only",local("loc-other")),
+    product("unrelated",local("loc-distant","county-045"))];
+  let gpsCalls=0;
+  const context={document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},
+   location:new URL("https://store254.example/"),URL,URLSearchParams,clearTimeout,setTimeout, navigator:{geolocation:{getCurrentPosition(_ok:any,reject:any){gpsCalls++;reject(new Error("denied"))}}},
+   fetch:async (url:string)=>{
+    calls.push(url);if(url.includes("marketplace-categories.json"))return {ok:true,json:async()=>categories};
+    if(url.includes("/counties"))return {ok:true,json:async()=>({counties:[county]})};
+    if(url.includes("/constituencies"))return {ok:true,json:async()=>({constituencies:[constituency]})};
+    if(url.includes("/nearby"))return {ok:true,json:async()=>({location:town,neighbors:[nearby]})};
+    if(url.includes("/towns"))return {ok:true,json:async()=>({locations:[town]})};
+    return {ok:true,json:async()=>({success:true,data:products,categories:[],pagination:{hasMore:false}})};
+   }};
+  vm.runInNewContext(source,context);
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,30));await settle();
+  const grid=()=>textOf($("product-grid"));expect(grid()).toContain("unrelated TV");expect(gpsCalls).toBe(0);
+  $("county").value=county.id;$("county").selectedOptions=[{textContent:"Nairobi"}];$("national").checked=true;$("county").handlers.change();await settle();
+  expect(calls.some(url=>url.includes("constituencies?countyId=county-047"))).toBe(true);
+  expect(grid()).toContain("national TV");expect(grid()).toContain("county-only TV");expect(grid()).not.toContain("unrelated TV");
+  $("constituency").value=constituency.id;$("constituency").selectedOptions=[{textContent:constituency.name}];$("constituency").handlers.change();await settle();
+  expect(calls.some(url=>url.includes("constituencyId=cs-starehe"))).toBe(true);
+  $("town").value=town.id;$("town").handlers.change();await settle();expect(grid()).toContain("exact TV");expect(grid()).not.toContain("neighbor TV");expect(grid()).not.toContain("county-only TV");
+  $("nearby").checked=true;$("nearby").handlers.change();await settle();expect(grid()).toContain("neighbor TV");expect(grid()).toContain("area approx. 2.1 km away");
+  expect(flatten($("product-grid")).some((e:E)=>e.href?.includes("town=loc-cbd")&&e.href?.includes("nearby=1"))).toBe(true);
+  $("national").checked=false;$("national").handlers.change();expect(grid()).not.toContain("national TV");
+  $("near-me").handlers.click();await settle();expect(gpsCalls).toBe(1);expect($("location-status").textContent).toContain("manually");
+ });
+});

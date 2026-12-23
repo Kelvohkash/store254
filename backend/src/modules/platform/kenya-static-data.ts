@@ -212,10 +212,7 @@ export function findStaticNearestLocation(lat: number, lng: number): (StaticKeny
     }
   }
 
-  if (!best) {
-    best = _allLocations[0];
-    bestDistKm = 0;
-  }
+  if (!best) return null;
 
   return {
     ...best,

@@ -16,6 +16,20 @@ describe("comparison layout", () => {
     expect(html.indexOf('class="cmp-card cmp-summary-card"')).toBeLessThan(html.indexOf('id="compare-sellers"'));
   });
 
+  it("shows reviewed mapped centres as area references, not verified shop GPS pins", () => {
+    const html = buildComparisonPageHtml({id: "located-model", title:"Example", offers:[
+      {sellerName:"Mapped shop", price:1500, offerType:"PHYSICAL", coverage:"LOCAL",
+       countyId:"county-047", constituencyId:"const-example", locationId:"loc-example", areaLatitude:-1.28, areaLongitude:36.82, locationName:"CBD"},
+      {sellerName:"Unlocated shop", price:1600, offerType:"PHYSICAL", coverage:"LOCAL", countyName:"Nairobi"},
+    ]}, "located");
+    expect(html).toContain('data-town="loc-example"');
+    expect(html).toContain("View mapped area (not shop pin)");
+    expect(html).toContain("query=-1.28%2C36.82");
+    expect(html.match(/View mapped area \(not shop pin\)/g)).toHaveLength(1);
+    expect(html).toContain('name="locationId"');
+    expect(html).toContain('id="cmp-clear-area"');
+  });
+
   it("uses exact-model and verified offer metadata without claiming seller stock", () => {
     const first = { sellerName: "Example Seller", price: 1200, productUrl: "https://example.com/listing" };
     const html = buildComparisonPageHtml({ title: "Example Model TV", description: "Model specifications here.",

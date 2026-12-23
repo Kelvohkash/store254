@@ -19,13 +19,23 @@ async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: st
   // D1 caps bound parameters at 100. Both paged and legacy reads stay below it.
   const chunks: string[][] = [];
   for (let offset = 0; offset < productIds.length; offset += 50) chunks.push(productIds.slice(offset, offset + 50));
-  const result = await Promise.all(chunks.map(ids => db.select({ offer: comparisonOffers, constituencyName: kenyaConstituencies.name })
+  const result = await Promise.all(chunks.map(ids => db.select({ offer: comparisonOffers, constituencyName: kenyaConstituencies.name, constituencyId: kenyaLocations.constituencyId, placeCountyId: kenyaLocations.countyId, placeName: kenyaLocations.name, areaLatitude: kenyaLocations.latitude, areaLongitude: kenyaLocations.longitude, areaSource: kenyaLocations.source })
     .from(comparisonOffers)
     .leftJoin(kenyaLocations, eq(comparisonOffers.locationId, kenyaLocations.id))
     .leftJoin(kenyaConstituencies, eq(kenyaLocations.constituencyId, kenyaConstituencies.id))
     .where(inArray(comparisonOffers.productId, ids))
     .orderBy(asc(comparisonOffers.sortOrder), asc(comparisonOffers.price))));
-  return result.flat().map(({ offer, constituencyName }) => ({ ...offer, constituencyName }));
+  return result.flat().map(({ offer, constituencyName, constituencyId, placeCountyId, placeName, areaLatitude, areaLongitude, areaSource }) => {
+    // Only mapped places inside the offer's county qualify. Their coordinates refer
+    // to the town/centre, not to an independently verified shop pin. Merchant
+    // locations can be seeded from constituency centroids, so omit their coordinates.
+    const matchedPlace = Boolean(placeCountyId && placeCountyId === offer.countyId);
+    const mappedArea = matchedPlace && (areaSource === "GEONAMES" || areaSource === "GOOGLE_MAPS");
+    return { ...offer, constituencyName: matchedPlace ? constituencyName : null,
+      constituencyId: matchedPlace ? constituencyId : null, locationId: matchedPlace ? offer.locationId : null,
+      locationName: matchedPlace ? placeName : offer.locationName,
+      areaLatitude: mappedArea ? areaLatitude : null, areaLongitude: mappedArea ? areaLongitude : null };
+  });
 }
 
 async function readProduct(c: Context<AppEnv>, slug: string) {
@@ -101,6 +111,8 @@ const submissionSchema = z.object({
   offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]).default("ONLINE"),
   productUrl: z.string().trim().max(2048).optional(),
   countyId: z.string().trim().max(64).optional(),
+  constituencyId: z.string().trim().max(64).optional(),
+  locationId: z.string().trim().max(64).optional(),
   locationName: z.string().trim().max(100).optional(),
   address: z.string().trim().max(240).optional(),
   contactPhone: z.string().trim().max(32).optional(),
@@ -119,7 +131,17 @@ comparisonsRouter.post("/:productId/submissions", zValidator("json", submissionS
   const local = fields.offerType !== "ONLINE";
   const county = local && fields.countyId ? getStaticCountyById(fields.countyId) : undefined;
   if (local && !county) return c.json({ success: false, error: { message: "Choose a county for the shop." } }, 400);
-  const offer = comparisonOfferSchema.safeParse({ ...fields, coverage: local ? "LOCAL" : "GLOBAL", countyId: county?.id, countyName: county?.name });
+  let mappedPlace: { id: string; name: string; constituencyId: string } | undefined;
+  if (local && fields.locationId) {
+    [mappedPlace] = await db.select({ id: kenyaLocations.id, name: kenyaLocations.name, constituencyId: kenyaLocations.constituencyId })
+      .from(kenyaLocations).where(and(eq(kenyaLocations.id, fields.locationId), eq(kenyaLocations.countyId, county!.id))).limit(1);
+    if (!mappedPlace || (fields.constituencyId && fields.constituencyId !== mappedPlace.constituencyId)) {
+      return c.json({ success: false, error: { message: "Choose a town or centre within the selected area." } }, 400);
+    }
+  }
+  const offer = comparisonOfferSchema.safeParse({ ...fields, coverage: local ? "LOCAL" : "GLOBAL", countyId: county?.id, countyName: county?.name,
+    locationId: mappedPlace?.id, locationName: local ? mappedPlace?.name || fields.locationName : undefined,
+    address: local ? fields.address : undefined, contactPhone: local ? fields.contactPhone : undefined });
   if (!offer.success) return c.json({ success: false, error: { message: "Check the product URL and shop contact details." } }, 400);
   await db.insert(comparisonSubmissions).values({
     id: generateUUID(), productId: product.id, offerData: JSON.stringify(offer.data), contactEmail,
