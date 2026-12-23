@@ -380,14 +380,12 @@
     }
     ui.loading.hidden = true;
     ui.app.hidden = false;
+    void window.loadComparisonAdmin?.().catch((error) => {
+      showAdminToast(error.message || "Could not load comparison products.", true);
+    });
     try {
       await loadBillingSettings();
       await loadDashboard();
-      try {
-        await window.loadComparisonAdmin?.();
-      } catch (error) {
-        showAdminToast(error.message || "Could not load comparison products.", true);
-      }
     } catch (error) {
       setAdminNotice(error.message || "Could not load platform data.", true);
       ui.rows.innerHTML = '<tr><td colspan="7" class="table-message">The business directory could not be loaded. Try refreshing.</td></tr>';
@@ -396,9 +394,13 @@
     // Keyboard shortcut ⌘K / Ctrl+K
     window.addEventListener("keydown", (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "k") {
+        const page = window.location.hash.split("/")[0];
+        const search = page === "#businesses" ? ui.search
+          : page === "#product-comparisons" ? document.getElementById("comparison-search") : null;
+        if (!search?.getClientRects().length) return;
         event.preventDefault();
-        ui.search.focus();
-        ui.search.select();
+        search.focus();
+        search.select();
       }
     });
   }
@@ -418,8 +420,9 @@
     btn.classList.add("is-spinning");
     btn.disabled = true;
     try {
-      await loadDashboard();
-      await window.loadComparisonAdmin?.();
+      const results = await Promise.allSettled([loadDashboard(), window.loadComparisonAdmin?.()]);
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) throw failure.reason;
     } catch (error) {
       setAdminNotice(error.message || "Could not refresh platform data.", true);
     } finally {
@@ -434,29 +437,37 @@
     if (event.target.id === "subdomain-modal") closeSubdomainModal();
   });
 
-  // Sidebar active section indicator
-  const navLinks = Array.from(document.querySelectorAll("[data-nav-section]"));
-  const setActiveNav = (sectionId) => {
-    navLinks.forEach((link) => {
-      link.classList.toggle("is-current", link.dataset.navSection === sectionId);
-    });
+
+  // Bookmarkable pages: render one workspace area rather than scrolling to it.
+  const pages = new Map([...document.querySelectorAll("[data-admin-page]")].map((page) => [page.id, page]));
+  const pageLabels = {
+    overview: "Overview", businesses: "Businesses", "product-comparisons": "Comparisons",
+    "location-management": "Locations", "copyright-takedowns": "Takedowns", "billing-settings": "Billing & Daraja",
   };
-  navLinks.forEach((link) => {
-    link.addEventListener("click", () => setActiveNav(link.dataset.navSection));
-  });
-  if ("IntersectionObserver" in window && navLinks.length > 0) {
-    const scrollRoot = document.querySelector(".admin-content");
-    const sections = navLinks
-      .map((link) => document.getElementById(link.dataset.navSection))
-      .filter(Boolean);
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (visible) setActiveNav(visible.target.id);
-    }, { root: scrollRoot || null, rootMargin: "-20% 0px -60% 0px", threshold: 0 });
-    sections.forEach((section) => observer.observe(section));
+  const navLinks = document.querySelectorAll("[data-nav-section], .mobile-nav-chip[href]");
+  let lastAdminHash;
+  function showAdminPage() {
+    const hash = window.location.hash;
+    const base = hash.slice(1).split("/")[0];
+    const section = pages.has(base) ? base : "overview";
+    pages.forEach((page, id) => { page.hidden = id !== section; });
+    navLinks.forEach((link) => {
+      const active = (link.dataset.navSection || link.hash.slice(1)) === section;
+      link.classList.toggle("is-current", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    document.getElementById("admin-page-crumb").textContent = pageLabels[section];
+    document.title = `${pageLabels[section]} · Store254 Super Admin`;
+    if (lastAdminHash !== undefined && hash !== lastAdminHash) {
+      document.querySelector(".admin-content").scrollTop = 0;
+      window.scrollTo(0, 0);
+    }
+    lastAdminHash = hash;
   }
+  window.addEventListener("hashchange", showAdminPage);
+  showAdminPage();
+
   document.getElementById("subdomain-input")?.addEventListener("input", (event) => {
     const raw = (event.target.value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
     const preview = document.getElementById("subdomain-preview");

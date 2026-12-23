@@ -56,7 +56,7 @@
         <div class="crumb">
           <span>Store254</span>
           <b>/</b>
-          <strong>Platform Command Center</strong>
+          <strong id="admin-page-crumb">Overview</strong>
         </div>
         <div class="topbar-actions">
           <a href="#billing-settings" class="daraja-status" id="topbar-daraja-pill" title="Jump to Billing &amp; Daraja">Daraja</a>
@@ -78,7 +78,9 @@
       </nav>
 
       <div class="page-wrap">
-        <section id="overview" class="welcome-row">
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <section id="overview" data-admin-page aria-label="Overview">
+        <div class="welcome-row">
           <div>
             <p class="eyebrow">STORE254 SUPER ADMIN</p>
             <h1>Platform Overview <span>✳</span></h1>
@@ -88,9 +90,7 @@
             <span>View marketplace</span>
             <i data-lucide="arrow-up-right"></i>
           </a>
-        </section>
-
-        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        </div>
 
         <section class="metric-grid" aria-label="Marketplace overview">
           <article class="metric-card metric-total">
@@ -186,7 +186,9 @@
           </div>
         </section>
 
-        <section id="businesses" class="business-section">
+        </section>
+
+        <section id="businesses" data-admin-page hidden class="business-section">
           <div class="section-heading">
             <div>
               <p class="eyebrow">THE STORE DIRECTORY</p>
@@ -263,12 +265,12 @@
           <p class="table-footnote"><span class="secure-dot"></span> Subdomain edits take effect immediately across Cloudflare edge routing. Permanent deletions remove database records and uploaded R2 media.</p>
         </section>
 
-        <section id="product-comparisons" class="business-section comparison-admin-section">
+        <section id="product-comparisons" data-admin-page hidden class="business-section comparison-admin-section">
           <div class="section-heading">
             <div>
               <p class="eyebrow">MARKETPLACE EDITORIAL</p>
-              <h2>Product Comparisons</h2>
-              <p class="section-subtitle">Manage posted comparison products, benchmark prices, categories, and verified seller offers. Store254 does not process these purchases.</p>
+              <h2 id="comparison-page-heading" tabindex="-1">Product catalog</h2>
+              <p id="comparison-page-summary" class="section-subtitle">Manage comparison products, benchmark prices, and seller offers.</p>
             </div>
             <div class="section-heading-actions">
               <button id="comparison-refresh-button" class="modal-btn secondary btn-with-icon" type="button"><i data-lucide="rotate-cw"></i><span>Refresh</span></button>
@@ -276,6 +278,22 @@
             </div>
           </div>
 
+          <nav id="comparison-page-nav" class="comparison-subtabs" aria-label="Comparison pages">
+            <a class="comparison-subtab" href="#product-comparisons" data-comparison-page-link="catalog">Catalog <span id="comparison-count" class="comparison-subtab-badge">—</span></a>
+            <a class="comparison-subtab" href="#product-comparisons/submissions" data-comparison-page-link="submissions">Price submissions</a>
+            <a class="comparison-subtab" href="#product-comparisons/categories" data-comparison-page-link="categories">Categories <span id="comparison-category-count" class="comparison-subtab-badge">0</span></a>
+            <a class="comparison-subtab" href="#product-comparisons/tools" data-comparison-page-link="tools">Import &amp; connections</a>
+          </nav>
+
+          <div id="comparison-panel-submissions" class="comparison-panel" hidden>
+            <div class="comparison-section-card"><h3>Store price submissions</h3><p>Check the seller, product page, condition and delivery details before approving a price.</p><div id="comparison-submissions-list" aria-live="polite">Open comparisons to load submissions.</div></div>
+          </div>
+          <div id="comparison-panel-tools" class="comparison-panel admin-comparison-tools" hidden>
+            <div class="comparison-section-card"><h3>AI agent connection</h3><p>Connect an MCP client to research products and submit drafts or prices for review. Photos and publishing remain manual.</p><p>Remote MCP endpoint: <code>https://store254.co.ke/api/platform/mcp</code> (OAuth).</p><p><a href="/api/platform/agent-oauth/connections" target="_blank" rel="noopener noreferrer">Manage agent connections</a></p><a class="modal-btn secondary" href="./assets/downloads/store254-mcp-connector.zip" download>Download MCP connector</a><p>Extract the connector and follow its README to connect your AI client.</p></div>
+            <div class="comparison-section-card"><h3>Import products from JSON</h3><p>Preview a research file and import products as drafts for review.</p><label><span>JSON file</span><input id="comparison-import-file" type="file" accept=".json,application/json"></label><button id="comparison-import-button" type="button" class="modal-btn primary" disabled>Import drafts</button><p id="comparison-import-status" role="status" aria-live="polite">Choose a JSON file to preview.</p></div>
+          </div>
+
+          <div id="comparison-panel-catalog" class="comparison-panel">
           <div class="comparison-kpi-grid" aria-label="Comparison product metrics">
             <article class="comparison-kpi-card">
               <span class="comparison-kpi-icon"><i data-lucide="package"></i></span>
@@ -311,35 +329,11 @@
             </article>
           </div>
 
-          <div class="comparison-section-card"><h3>Store price submissions</h3><p>Check the seller, product page, condition and delivery details before approving a price.</p><div id="comparison-submissions-list" aria-live="polite">Open comparisons to load submissions.</div></div>
 
-          <div class="comparison-section-card"><h3>AI agent connection</h3><p>Connect an MCP client to research products and submit drafts or prices for review. Photos and publishing remain manual.</p><p>Remote MCP endpoint: <code>https://store254.co.ke/api/platform/mcp</code> (OAuth).</p><p><a href="/api/platform/agent-oauth/connections" target="_blank" rel="noopener noreferrer">Manage agent connections</a></p><a class="modal-btn secondary" href="./assets/downloads/store254-mcp-connector.zip" download>Download MCP connector</a><p>Extract the connector and follow its README to connect your AI client.</p></div>
-
-          <div class="comparison-section-card"><h3>Import products from JSON</h3><p>Preview a research file and import products as drafts for review.</p><label><span>JSON file</span><input id="comparison-import-file" type="file" accept=".json,application/json"></label><button id="comparison-import-button" type="button" class="modal-btn primary" disabled>Import drafts</button><p id="comparison-import-status" role="status" aria-live="polite">Choose a JSON file to preview.</p></div>
-
-          <div class="comparison-subtabs" role="tablist" aria-label="Comparison workspace tabs">
-            <button type="button" class="comparison-subtab is-active" role="tab" aria-selected="true" aria-controls="comparison-panel-catalog" data-comparison-tab="catalog">
-              <i data-lucide="layout-grid"></i>
-              <span>Posted Products</span>
-              <span id="comparison-count" class="comparison-subtab-badge">—</span>
-            </button>
-            <button type="button" class="comparison-subtab" role="tab" aria-selected="false" aria-controls="comparison-panel-editor" data-comparison-tab="editor">
-              <i data-lucide="square-pen"></i>
-              <span id="comparison-editor-tab-label">Add Product</span>
-            </button>
-            <button type="button" class="comparison-subtab" role="tab" aria-selected="false" aria-controls="comparison-panel-categories" data-comparison-tab="categories">
-              <i data-lucide="sliders-horizontal"></i>
-              <span>Categories &amp; Filters</span>
-              <span id="comparison-category-count" class="comparison-subtab-badge">0</span>
-            </button>
-          </div>
-
-          <!-- Panel 1: Posted Products Catalog -->
-          <div id="comparison-panel-catalog" class="comparison-panel" role="tabpanel">
             <div class="comparison-toolbar">
               <label class="search-box">
                 <i data-lucide="search" class="search-icon"></i>
-                <input id="comparison-search" type="search" placeholder="Search posted products, sellers, category, or town…" autocomplete="off">
+                <input id="comparison-search" type="search" aria-label="Search comparison products" placeholder="Search products, sellers, categories, or towns…" autocomplete="off">
               </label>
               <div class="comparison-toolbar-right">
                 <select id="comparison-filter-category" class="category-select" aria-label="Filter comparison products by category">
@@ -352,10 +346,6 @@
                   <option value="PRICE_DESC">Highest best price</option>
                   <option value="TITLE_ASC">Title A–Z</option>
                 </select>
-                <div class="view-toggle-group" role="group" aria-label="Switch comparison catalog view">
-                  <button type="button" class="view-toggle-btn is-active" data-comparison-view="grid" aria-label="Card grid view" title="Grid view"><i data-lucide="layout-grid"></i></button>
-                  <button type="button" class="view-toggle-btn" data-comparison-view="list" aria-label="Compact list view" title="List view"><i data-lucide="list"></i></button>
-                </div>
               </div>
             </div>
 
@@ -370,13 +360,15 @@
               <span id="comparison-visible-count" class="result-count">Loading products…</span>
             </div>
 
-            <div id="comparison-admin-list" class="comparison-admin-list">
+            <div id="comparison-admin-list" class="comparison-admin-list admin-table-host">
               <p class="table-message">Loading comparison products…</p>
             </div>
           </div>
 
           <!-- Panel 2: Create / Edit Comparison Product -->
-          <div id="comparison-panel-editor" class="comparison-panel" role="tabpanel" hidden>
+          <div id="comparison-panel-editor" class="comparison-panel" hidden>
+            <div class="admin-editor-back"><a href="#product-comparisons">← Back to catalog</a></div>
+            <p id="comparison-editor-route-status" class="table-message" role="status" hidden></p>
             <div id="comparison-editing-banner" class="comparison-editor-banner" hidden>
               <div><strong id="comparison-editing-banner-text">Editing product</strong> — update details below and save changes.</div>
               <div class="section-heading-actions">
@@ -479,7 +471,7 @@
           </div>
 
           <!-- Panel 3: Categories & Filters -->
-          <div id="comparison-panel-categories" class="comparison-panel" role="tabpanel" hidden>
+          <div id="comparison-panel-categories" class="comparison-panel" hidden>
             <div class="comparison-categories-layout">
               <form id="comparison-category-form" class="comparison-section-card">
                 <div class="comparison-card-head">
@@ -523,7 +515,7 @@
           </div>
         </section>
 
-        <section id="location-management" class="business-section comparison-admin-section comparison-location-manager">
+        <section id="location-management" data-admin-page hidden class="business-section comparison-admin-section comparison-location-manager">
           <div class="section-heading">
             <div><p class="eyebrow">SHOPPER LOCATION DIRECTORY</p><h2>Manage locations</h2><p class="section-subtitle">Edit a saved town or shopping area, or add one for comparison offers and shopper location filters.</p></div>
             <button id="comparison-location-new" class="modal-btn primary btn-with-icon" type="button"><i data-lucide="plus"></i><span>New location</span></button>
@@ -543,7 +535,7 @@
           </div>
         </section>
 
-        <section id="copyright-takedowns" class="business-section">
+        <section id="copyright-takedowns" data-admin-page hidden class="business-section">
           <div class="section-heading">
             <div>
               <p class="eyebrow">IP &amp; COPYRIGHT COMPLIANCE</p>
@@ -591,7 +583,7 @@
           </div>
         </section>
 
-        <section id="billing-settings" class="business-section platform-billing-section">
+        <section id="billing-settings" data-admin-page hidden class="business-section platform-billing-section">
           <div class="section-heading">
             <div>
               <p class="eyebrow">MERCHANT SUBSCRIPTIONS</p>

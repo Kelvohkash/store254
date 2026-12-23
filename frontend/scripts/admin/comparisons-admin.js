@@ -10,15 +10,19 @@
   let managedLocations = [];
   let offerLocationListIndex = 0;
   let comparisonImageUpload = Promise.resolve(true);
-  let activeTab = "catalog";
+
   let selectedStatus = "ALL";
   let selectedCategory = "ALL";
   let selectedSort = "UPDATED_DESC";
-  let viewMode = "grid";
-  try {
-    const savedView = window.localStorage.getItem("store254_comp_view_mode");
-    if (savedView === "list" || savedView === "grid") viewMode = savedView;
-  } catch { /* ignore storage errors */ }
+  let catalogPage = 1;
+  const pageSize = 20;
+  const comparisonBase = "#product-comparisons";
+  let dataReady = false;
+  let categoriesReady = false;
+  let dataError = "";
+  let editorKey = null;
+  let currentRoute;
+  let loadingComparisonAdmin;
 
   const errorEl = document.getElementById("comparison-form-error");
   const input = (id) => document.getElementById(id);
@@ -59,32 +63,64 @@
     if (window.lucide?.createIcons) window.lucide.createIcons();
   }
 
-  function switchComparisonTab(tab, options = {}) {
-    activeTab = ["catalog", "editor", "categories"].includes(tab) ? tab : "catalog";
-    document.querySelectorAll("[data-comparison-tab]").forEach((btn) => {
-      const isMatch = btn.dataset.comparisonTab === activeTab;
-      btn.classList.toggle("is-active", isMatch);
-      btn.setAttribute("aria-selected", String(isMatch));
-    });
-    const panels = {
-      catalog: input("comparison-panel-catalog"),
-      editor: input("comparison-panel-editor"),
-      categories: input("comparison-panel-categories"),
-    };
-    Object.entries(panels).forEach(([key, panel]) => {
-      if (panel) panel.hidden = key !== activeTab;
-    });
-    if (options.scrollToSection) {
-      input("product-comparisons")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    refreshIcons();
+
+  function openComparisonPage(path = "") {
+    const target = comparisonBase + path;
+    if (window.location.hash !== target) window.location.hash = target;
   }
 
-  function syncViewModeUI() {
-    listEl.classList.toggle("is-list-view", viewMode === "list");
-    document.querySelectorAll("[data-comparison-view]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.comparisonView === viewMode);
+  function applyComparisonRoute() {
+    const hash = window.location.hash;
+    const inside = hash === comparisonBase || hash.startsWith(comparisonBase + "/");
+    const route = inside ? hash.slice(comparisonBase.length) : "";
+    const editMatch = /^\/edit\/([^/]+)$/.exec(route);
+    const isNew = route === "/new";
+    const tab = editMatch || isNew ? "editor"
+      : route === "/submissions" ? "submissions"
+      : route === "/categories" ? "categories"
+      : route === "/tools" ? "tools" : "catalog";
+    ["catalog", "editor", "submissions", "categories", "tools"].forEach((name) => {
+      input(`comparison-panel-${name}`).hidden = tab !== name;
     });
+    input("comparison-page-nav").hidden = tab === "editor";
+    input("comparison-new-button").hidden = tab !== "catalog";
+    input("comparison-refresh-button").hidden = tab === "editor";
+    document.querySelectorAll("[data-comparison-page-link]").forEach((link) => {
+      const active = link.dataset.comparisonPageLink === tab;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    const heading = input("comparison-page-heading");
+    heading.textContent = { catalog: "Product catalog", editor: isNew ? "Add product" : "Edit product",
+      submissions: "Seller price submissions", categories: "Categories & filters", tools: "Import & agent connections" }[tab];
+    setText("comparison-page-summary", { catalog: "Manage comparison products, benchmark prices, and seller offers.",
+      editor: "Update this item's details, photos, and seller offers.",
+      submissions: "Verify seller prices before they appear on live comparisons.",
+      categories: "Organize the catalog and define shopper filters.",
+      tools: "Import draft products or manage your agent connections." }[tab]);
+    if (tab !== "editor") {
+      editorKey = null;
+    } else {
+      const notice = input("comparison-editor-route-status");
+      let id;
+      try { id = editMatch ? decodeURIComponent(editMatch[1]) : null; } catch { id = ""; }
+      const product = id ? products.find((item) => item.id === id) : null;
+      const copy = !dataReady || !categoriesReady ? (dataError || "Loading the product editor…")
+        : (!isNew && !product) ? "This product could not be found. Return to the catalog and choose an item." : "";
+      notice.hidden = !copy;
+      notice.textContent = copy;
+      form.hidden = Boolean(copy);
+      if (copy) {
+        input("comparison-editing-banner").hidden = true;
+      } else if (editorKey !== route) {
+        editorKey = route;
+        if (product) editProduct(product);
+        else resetForm();
+      }
+    }
+    if (inside && currentRoute !== undefined && currentRoute !== hash) heading.focus({ preventScroll: true });
+    currentRoute = hash;
   }
 
   function updateComparisonStats() {
@@ -452,137 +488,53 @@
     });
   }
 
-  function renderOfferMiniRow(offer) {
-    const typeLabel = offer.offerType === "ONLINE" ? "Online" : offer.offerType === "PHYSICAL" ? "Shop" : "Both";
-    const typeClass = offer.offerType === "ONLINE" ? "is-online" : offer.offerType === "PHYSICAL" ? "is-physical" : "";
-    const locParts = offer.coverage === "LOCAL"
-      ? [offer.locationName, offer.countyName].filter(Boolean).join(", ")
-      : "Country wide";
-    const safeLink = safeHttpUrl(offer.productUrl);
-    const telHref = typeof sanitizeTelHref === "function" ? sanitizeTelHref(offer.contactPhone) : "";
-    return `
-      <div class="comparison-offer-mini-row">
-        <span class="comparison-offer-mini-name" title="${escapeHtml(offer.sellerName)}">${escapeHtml(offer.sellerName)}</span>
-        <span class="comparison-offer-mini-price">${escapeHtml(money(offer.price))}</span>
-        <div class="comparison-offer-mini-meta">
-          <span>Condition: ${escapeHtml(offer.condition || "UNSPECIFIED")} · Delivery: ${offer.delivery === "YES" ? "Available" : offer.delivery === "NO" ? "Not available" : "Unspecified"}</span>
-          <span class="offer-type-dot ${typeClass}">${typeLabel}</span>
-          <span>${escapeHtml(locParts || "Country wide")}</span>
-          ${safeLink ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">Link ↗</a>` : ""}
-          ${telHref ? `<a href="${escapeHtml(telHref)}">${escapeHtml(offer.contactPhone)}</a>` : (offer.contactPhone ? `<span>${escapeHtml(offer.contactPhone)}</span>` : "")}
-        </div>
-      </div>
-    `;
-  }
 
-  function productCardMarkup(product, categoryMap) {
-    const images = readComparisonImages(product);
-    const image = images[0] ? safeImage(images[0]) : "";
+  function productRowMarkup(product, categoryMap) {
     const offers = Array.isArray(product.offers) ? product.offers : [];
-    const prices = offers.map((o) => Number(o.price) || 0).filter((v) => v > 0);
-    const lowest = prices.length ? Math.min(...prices) : 0;
-    const highest = prices.length ? Math.max(...prices) : 0;
-    const market = Number(product.marketPrice) || 0;
+    const prices = offers.map((offer) => Number(offer.price)).filter((price) => price > 0);
+    const best = prices.length ? money(Math.min(...prices)) : "—";
     const status = ["PUBLISHED", "DRAFT", "ARCHIVED"].includes(product.status) ? product.status : "DRAFT";
     const statusLabel = { PUBLISHED: "Published", DRAFT: "Draft", ARCHIVED: "Archived" }[status];
-    const catName = categoryMap.get(product.categoryId) || "Uncategorized";
-    const liveUrl = status === "PUBLISHED" && product.slug ? `/compare/${encodeURIComponent(product.slug)}` : "";
-
-    let diffHtml = "";
-    if (lowest > 0 && market > 0) {
-      const pct = Math.round(((market - lowest) / market) * 100);
-      if (pct > 0) diffHtml = `<span class="price-diff-pill is-below">↓ ${pct}% below market</span>`;
-      else if (pct < 0) diffHtml = `<span class="price-diff-pill is-above">↑ ${Math.abs(pct)}% above market</span>`;
-      else diffHtml = `<span class="price-diff-pill is-even">At benchmark</span>`;
-    }
-
-    const rangeText = highest > lowest
-      ? `Range: ${escapeHtml(money(lowest))} – ${escapeHtml(money(highest))}
-      : offers.length > 0 ? ${offers.length} seller${offers.length === 1 ? "" : "s"} listed` : "No seller offers yet";
-
-    const priceBoxHtml = `
-      <div class="comparison-price-box">
-        <div class="comparison-best-price">
-          <small>${offers.length ? "Best seller price" : "Seller pricing"}</small>
-          <strong>${lowest > 0 ? escapeHtml(money(lowest)) : "No offers"}</strong>
-        </div>
-        <div class="comparison-market-price">
-          <small>Market benchmark</small>
-          <span class="${lowest > 0 && market > lowest ? "" : "no-strike"}">${market > 0 ? escapeHtml(money(market)) : "—"}</span>
-        </div>
-        <div class="comparison-diff-row">
-          <span>${rangeText}</span>
-          ${diffHtml}
-        </div>
-      </div>
-    `;
-
-    const offersSummaryHtml = offers.length > 0
-      ? `<div class="comparison-offers-summary">
-          <details class="comparison-offers-details">
-            <summary>
-              <span class="offers-sum-left"><i data-lucide="store"></i>${offers.length} seller offer${offers.length === 1 ? "" : "s"}</span>
-              <i data-lucide="chevron-down" class="offers-chevron"></i>
-            </summary>
-            <div class="comparison-offers-mini-list">
-              ${offers.map(renderOfferMiniRow).join("")}
-            </div>
-          </details>
-        </div>`
-      : `<div class="comparison-offers-summary"><div style="font-size:.68rem;color:var(--text-subtle);padding:.35rem .6rem;border:1px dashed #d5e1d9;border-radius:.6rem;text-align:center;">No sellers added — add an offer to publish</div></div>`;
-
-    const toggleTarget = status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-    const toggleLabel = status === "PUBLISHED" ? "Unpublish" : "Publish";
-    const toggleTitle = status === "PUBLISHED" ? "Move to Draft" : "Publish live";
-
+    const category = categoryMap.get(product.categoryId) || "Uncategorized";
+    const editUrl = comparisonBase + "/edit/" + encodeURIComponent(product.id);
+    const liveUrl = status === "PUBLISHED" && product.slug ? "/compare/" + encodeURIComponent(product.slug) : "";
+    const imageUrl = readComparisonImages(product)[0];
+    const image = imageUrl ? safeImage(imageUrl) : "";
+    const title = escapeHtml(product.title);
     return `
-      <article class="comparison-post-card">
-        <div class="comparison-post-media">
-          ${image
-            ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.title)}" loading="lazy">`
-            : `<div class="comparison-post-media-placeholder"><i data-lucide="image-off"></i><span>No photo</span></div>`}
-          <div class="comparison-media-top-badges">
-            <span class="status-badge status-${status.toLowerCase()}"><i class="status-dot"></i>${statusLabel}</span>
-            ${product.isFeatured ? '<span class="comparison-featured-chip"><i data-lucide="star"></i>Featured</span>' : ""}
+      <tr>
+        <th scope="row">
+          <a class="admin-product-title" href="${escapeHtml(editUrl)}">
+            ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : '<span class="admin-product-thumb-empty" aria-hidden="true"><i data-lucide="image"></i></span>'}
+            <span>${title}</span>
+          </a>
+        </th>
+        <td>${escapeHtml(category)}</td>
+        <td><span class="status-badge status-${status.toLowerCase()}"><i class="status-dot"></i>${statusLabel}</span>
+          ${product.isFeatured ? '<span class="admin-product-featured">Featured</span>' : ""}</td>
+        <td class="admin-product-price">${escapeHtml(best)}</td>
+        <td>${offers.length}</td>
+        <td>${escapeHtml(formatDate(product.updatedAt || product.createdAt))}</td>
+        <td>
+          <div class="admin-product-actions">
+            <a class="row-action is-billing" href="${escapeHtml(editUrl)}" aria-label="Edit ${title}">Edit</a>
+            ${liveUrl ? `<a class="row-action is-link" href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener" aria-label="View live: ${title}">View</a>` : ""}
+            <button type="button" class="row-action ${status === "PUBLISHED" ? "is-subtle" : "is-approve"}"
+              data-comparison-toggle-status="${escapeHtml(product.id)}" data-target-status="${status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${status === "PUBLISHED" ? "Unpublish" : "Publish"}</button>
+            <button type="button" class="row-action is-delete" data-comparison-delete="${escapeHtml(product.id)}" aria-label="Delete ${title}" title="Delete product"><i data-lucide="trash-2"></i></button>
           </div>
-          ${images.length > 1 ? `<span class="comparison-photo-count"><i data-lucide="images"></i>${images.length}</span>` : ""}
-        </div>
-
-        <div class="comparison-post-body">
-          <div class="comparison-post-header">
-            <div class="comparison-post-meta-top">
-              <span class="comparison-category-pill">${escapeHtml(catName)}</span>
-              ${viewMode === "list" ? `<span class="status-badge status-${status.toLowerCase()}"><i class="status-dot"></i>${statusLabel}</span>` : ""}
-              ${viewMode === "list" && product.isFeatured ? '<span class="comparison-featured-chip"><i data-lucide="star"></i>Featured</span>' : ""}
-            </div>
-            <h4 class="comparison-post-title">
-              ${liveUrl ? `<a href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener">${escapeHtml(product.title)}</a>` : escapeHtml(product.title)}
-            </h4>
-            ${product.description ? `<p class="comparison-post-desc">${escapeHtml(product.description)}</p>` : ""}
-          </div>
-
-          ${priceBoxHtml}
-          ${offersSummaryHtml}
-        </div>
-
-        <div class="comparison-post-footer">
-          <span class="comparison-post-date">Updated ${escapeHtml(formatDate(product.updatedAt || product.createdAt))}</span>
-          <div class="comparison-post-actions">
-            ${liveUrl ? `<a class="row-action is-link" href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener" title="Open live comparison page" aria-label="Open live comparison page"><i data-lucide="external-link"></i></a>` : ""}
-            <button type="button" class="row-action ${status === "PUBLISHED" ? "is-subtle" : "is-approve"}" data-comparison-toggle-status="${escapeHtml(product.id)}" data-target-status="${toggleTarget}" title="${toggleTitle}">${toggleLabel}</button>
-            <button type="button" class="row-action is-billing" data-comparison-edit="${escapeHtml(product.id)}" title="Edit product"><i data-lucide="pencil"></i><span>Edit</span></button>
-            <button type="button" class="row-action is-delete" data-comparison-delete="${escapeHtml(product.id)}" aria-label="Delete ${escapeHtml(product.title)}" title="Delete product"><i data-lucide="trash-2"></i></button>
-          </div>
-        </div>
-      </article>
-    `;
+        </td>
+      </tr>`;
   }
 
   function renderProducts() {
     updateComparisonStats();
-    syncViewModeUI();
     const visible = getFilteredAndSortedProducts();
-    setText("comparison-visible-count", `${visible.length} of ${products.length} posted`);
+    const pages = Math.max(1, Math.ceil(visible.length / pageSize));
+    catalogPage = Math.min(Math.max(catalogPage, 1), pages);
+    const start = (catalogPage - 1) * pageSize;
+    setText("comparison-visible-count", visible.length
+      ? `${start + 1}–${Math.min(start + pageSize, visible.length)} of ${visible.length} matching` : "0 matching");
 
     if (!products.length) {
       listEl.innerHTML = `
@@ -611,7 +563,20 @@
     }
 
     const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
-    listEl.innerHTML = visible.map((product) => productCardMarkup(product, categoryMap)).join("");
+    listEl.innerHTML = `
+      <div class="admin-product-table-scroll" tabindex="0" role="region" aria-label="Scrollable comparison product table">
+        <table class="admin-product-table">
+          <caption class="admin-table-sr-only">Comparison products</caption>
+          <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Status</th>
+            <th scope="col">Best price</th><th scope="col">Offers</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+          <tbody>${visible.slice(start, start + pageSize).map((product) => productRowMarkup(product, categoryMap)).join("")}</tbody>
+        </table>
+      </div>
+      <nav class="admin-table-pagination" aria-label="Catalog pagination">
+        <button type="button" class="modal-btn secondary" data-catalog-step="-1" ${catalogPage === 1 ? "disabled" : ""}>Previous</button>
+        <span aria-live="polite">Page ${catalogPage} of ${pages}</span>
+        <button type="button" class="modal-btn secondary" data-catalog-step="1" ${catalogPage === pages ? "disabled" : ""}>Next</button>
+      </nav>`;
     refreshIcons();
   }
 
@@ -799,7 +764,7 @@
     if (!product.offers?.length) addOffer();
     errorEl.hidden = true;
     updateOfferEditorLabels();
-    switchComparisonTab("editor", { scrollToSection: true });
+    refreshIcons();
   }
 
   async function toggleProductStatus(product, targetStatus, button) {
@@ -820,7 +785,7 @@
     }));
     if (targetStatus === "PUBLISHED" && cleanOffers.length === 0) {
       showAdminToast("Add at least one seller offer before publishing.", true);
-      editProduct(product);
+      openComparisonPage("/edit/" + encodeURIComponent(product.id));
       return;
     }
     let attributes = {};
@@ -899,25 +864,55 @@
       return;
     }
     showAdminToast("Submission reviewed.");
-    await loadComparisonAdmin();
+    await loadComparisonSubmissions();
+    const latest = await platformApiFetch("/comparisons");
+    if (latest.ok && Array.isArray(latest.data.data)) {
+      products = latest.data.data;
+      renderProducts();
+    }
   });
 
-  async function loadComparisonAdmin() {
 
-    listEl.innerHTML = '<p class="table-message" style="grid-column:1/-1;">Loading comparison products…</p>';
-    const result = await platformApiFetch("/comparisons");
-    if (!result.ok || !Array.isArray(result.data.data)) {
-      if (result.status === 401) window.location.replace("./super-admin-login.html");
-      throw new Error(result.data.error?.message || "Could not load comparison products.");
-    }
-    products = result.data.data;
-    await loadComparisonSubmissions();
-    await ensureComparisonCounties();
-    const categoryResult = await platformApiFetch("/comparison-categories");
-    if (categoryResult.ok && Array.isArray(categoryResult.data.data)) categories = categoryResult.data.data;
-    renderCategories();
-    renderProducts();
-    if (input("comparison-location-search")?.value.trim()) await loadManagedComparisonLocations(input("comparison-location-search").value);
+  function loadComparisonAdmin() {
+    if (loadingComparisonAdmin) return loadingComparisonAdmin;
+    loadingComparisonAdmin = (async () => {
+      void loadComparisonSubmissions().catch(() => {
+        input("comparison-submissions-list").textContent = "Could not load submissions. Refresh to try again.";
+      });
+      if (!dataReady) listEl.innerHTML = '<p class="table-message">Loading comparison products…</p>';
+      try {
+        const [result, categoryResult] = await Promise.all([
+          platformApiFetch("/comparisons"), platformApiFetch("/comparison-categories"), ensureComparisonCounties(),
+        ]);
+        if (!result.ok || !Array.isArray(result.data.data)) {
+          if (result.status === 401) window.location.replace("./super-admin-login.html");
+          throw new Error(result.data.error?.message || "Could not load comparison products.");
+        }
+        products = result.data.data;
+        dataReady = true;
+        if (categoryResult.ok && Array.isArray(categoryResult.data.data)) {
+          categories = categoryResult.data.data;
+          categoriesReady = true;
+          dataError = "";
+        } else {
+          dataError = "Could not load comparison categories. Use the top-bar refresh to try again.";
+        }
+        renderCategories();
+        renderProducts();
+        applyComparisonRoute();
+        const query = input("comparison-location-search")?.value.trim();
+        if (query) await loadManagedComparisonLocations(query);
+      } catch (error) {
+        dataError = error.message || "Could not load the catalog. Refresh to try again.";
+        if (!dataReady) {
+          listEl.innerHTML = '<p class="table-message">Could not load the catalog. Use Refresh to retry.</p>';
+          setText("comparison-visible-count", "Unavailable");
+        }
+        applyComparisonRoute();
+        throw error;
+      }
+    })().finally(() => { loadingComparisonAdmin = null; });
+    return loadingComparisonAdmin;
   }
 
   async function uploadComparisonImages(fileInput) {
@@ -958,33 +953,28 @@
   }
 
   // ── Event Bindings ──
-  document.querySelectorAll("[data-comparison-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => switchComparisonTab(btn.dataset.comparisonTab));
-  });
-
   document.querySelectorAll("[data-comparison-status]").forEach((tab) => {
     tab.addEventListener("click", () => {
       selectedStatus = tab.dataset.comparisonStatus || "ALL";
+      catalogPage = 1;
       document.querySelectorAll("[data-comparison-status]").forEach((other) => other.classList.toggle("is-selected", other === tab));
       renderProducts();
     });
   });
 
-  document.querySelectorAll("[data-comparison-view]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      viewMode = btn.dataset.comparisonView === "list" ? "list" : "grid";
-      try { window.localStorage.setItem("store254_comp_view_mode", viewMode); } catch { /* ignore */ }
-      renderProducts();
-    });
-  });
 
-  input("comparison-search")?.addEventListener("input", renderProducts);
+  input("comparison-search")?.addEventListener("input", () => {
+    catalogPage = 1;
+    renderProducts();
+  });
   input("comparison-filter-category")?.addEventListener("change", (event) => {
     selectedCategory = event.currentTarget.value || "ALL";
+    catalogPage = 1;
     renderProducts();
   });
   input("comparison-sort")?.addEventListener("change", (event) => {
     selectedSort = event.currentTarget.value || "UPDATED_DESC";
+    catalogPage = 1;
     renderProducts();
   });
 
@@ -1001,25 +991,17 @@
     }
   });
 
-  input("comparison-new-button")?.addEventListener("click", () => {
-    resetForm();
-    switchComparisonTab("editor", { scrollToSection: true });
-    input("comparison-name")?.focus();
+
+  input("comparison-new-button")?.addEventListener("click", () => openComparisonPage("/new"));
+  input("overview-new-comparison-btn")?.addEventListener("click", () => openComparisonPage("/new"));
+  input("overview-view-comparisons-btn")?.addEventListener("click", () => openComparisonPage());
+  input("comparison-back-to-list-btn")?.addEventListener("click", () => openComparisonPage());
+  input("comparison-cancel-edit-button")?.addEventListener("click", () => openComparisonPage());
+  input("comparison-reset-button")?.addEventListener("click", () => {
+    const product = products.find((item) => item.id === input("comparison-id").value);
+    if (product) editProduct(product);
+    else resetForm();
   });
-  input("overview-new-comparison-btn")?.addEventListener("click", () => {
-    resetForm();
-    switchComparisonTab("editor", { scrollToSection: true });
-    input("comparison-name")?.focus();
-  });
-  input("overview-view-comparisons-btn")?.addEventListener("click", () => {
-    switchComparisonTab("catalog");
-  });
-  input("comparison-back-to-list-btn")?.addEventListener("click", () => switchComparisonTab("catalog", { scrollToSection: true }));
-  input("comparison-cancel-edit-button")?.addEventListener("click", () => {
-    resetForm();
-    switchComparisonTab("catalog", { scrollToSection: true });
-  });
-  input("comparison-reset-button")?.addEventListener("click", resetForm);
   input("comparison-market-price")?.addEventListener("input", updateEditorPricePreview);
 
   form.addEventListener("submit", async (event) => {
@@ -1052,10 +1034,9 @@
         body: JSON.stringify(payload),
       });
       if (!result.ok || !result.data.success) throw new Error(result.data.error?.message || "Could not save this product.");
-      await loadComparisonAdmin();
-      resetForm();
-      switchComparisonTab("catalog", { scrollToSection: true });
-      showAdminToast(id ? "Comparison product updated." : "Comparison product posted.");
+      openComparisonPage();
+      showAdminToast(id ? "Comparison product updated." : "Comparison product saved.");
+      await loadComparisonAdmin().catch(() => showAdminToast("Saved, but the catalog could not be refreshed.", true));
     } catch (error) {
       errorEl.textContent = error.message || "Could not save this product.";
       errorEl.hidden = false;
@@ -1262,15 +1243,24 @@
 
   // Posted comparison products delegation
   listEl.addEventListener("click", async (event) => {
+    const step = event.target.closest("[data-catalog-step]");
+    if (step) {
+      const direction = Number(step.dataset.catalogStep);
+      catalogPage += direction;
+      renderProducts();
+      const next = listEl.querySelector(`[data-catalog-step="${direction}"]:not(:disabled)`)
+        || listEl.querySelector("[data-catalog-step]:not(:disabled)");
+      next?.focus({ preventScroll: true });
+      return;
+    }
     if (event.target.closest("[data-empty-add-product]")) {
-      resetForm();
-      switchComparisonTab("editor", { scrollToSection: true });
-      input("comparison-name")?.focus();
+      openComparisonPage("/new");
       return;
     }
     if (event.target.closest("[data-empty-clear-filters]")) {
       selectedStatus = "ALL";
       selectedCategory = "ALL";
+      catalogPage = 1;
       if (input("comparison-search")) input("comparison-search").value = "";
       if (input("comparison-filter-category")) input("comparison-filter-category").value = "ALL";
       document.querySelectorAll("[data-comparison-status]").forEach((btn) => btn.classList.toggle("is-selected", btn.dataset.comparisonStatus === "ALL"));
@@ -1282,12 +1272,6 @@
       const product = products.find((item) => item.id === toggleBtn.dataset.comparisonToggleStatus);
       const targetStatus = toggleBtn.dataset.targetStatus;
       if (product && targetStatus) await toggleProductStatus(product, targetStatus, toggleBtn);
-      return;
-    }
-    const edit = event.target.closest("[data-comparison-edit]");
-    if (edit) {
-      const product = products.find((item) => item.id === edit.dataset.comparisonEdit);
-      if (product) editProduct(product);
       return;
     }
     const remove = event.target.closest("[data-comparison-delete]");
@@ -1309,5 +1293,6 @@
   window.loadComparisonAdmin = loadComparisonAdmin;
   resetForm();
   resetCategoryForm();
-  syncViewModeUI();
+  window.addEventListener("hashchange", applyComparisonRoute);
+  applyComparisonRoute();
 })();
