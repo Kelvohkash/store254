@@ -11,6 +11,8 @@ export interface ComparisonOfferPayload {
   coverage?: string;
   countyId?: string | null;
   constituencyId?: string | null;
+  wardId?: string | null;
+  wardName?: string | null;
   locationId?: string | null;
   areaLatitude?: number | null;
   areaLongitude?: number | null;
@@ -170,7 +172,7 @@ function getOfferTypeMeta(offerType: unknown): { label: string; filterKey: strin
 
 function buildOfferLocationText(offer: ComparisonOfferPayload): string {
   if (offer.coverage === "LOCAL") {
-    const area = [offer.countyName, offer.constituencyName, offer.locationName].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+    const area = [offer.countyName, offer.constituencyName, offer.wardName ? offer.wardName+" Ward" : "", offer.locationName].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
     return area || offer.address || "Local store";
   }
   return "Country wide";
@@ -431,7 +433,7 @@ export function buildComparisonNotFoundHtml(isUnavailable = false): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <style>${COMPARISON_PAGE_STYLES}</style>
+  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v4"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
   <header class="cmp-header">
@@ -489,7 +491,7 @@ export function buildComparisonPageHtml(
       coverage: String(offer.coverage || "GLOBAL").toUpperCase(),
       constituencyName: offer.constituencyName ? String(offer.constituencyName).trim() : "",
       countyName: offer.countyName ? String(offer.countyName).trim() : "",
-      countyId: String(offer.countyId || ""), constituencyId: String(offer.constituencyId || ""), locationId: String(offer.locationId || ""),
+      countyId: String(offer.countyId || ""), constituencyId: String(offer.constituencyId || ""), locationId: String(offer.locationId || ""), wardId:String(offer.wardId||""), wardName:String(offer.wardName||""),
       areaLatitude: typeof offer.areaLatitude === "number" && Number.isFinite(offer.areaLatitude) && Math.abs(offer.areaLatitude) <= 90 ? offer.areaLatitude : null,
       areaLongitude: typeof offer.areaLongitude === "number" && Number.isFinite(offer.areaLongitude) && Math.abs(offer.areaLongitude) <= 180 ? offer.areaLongitude : null,
       locationName: offer.locationName ? String(offer.locationName).trim() : "",
@@ -578,7 +580,7 @@ export function buildComparisonPageHtml(
           ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(offer.areaLatitude + "," + offer.areaLongitude) : "";
 
         return `
-        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-town="${escapeHtml(offer.locationId)}">
+        <article class="cmp-offer-card${isBest ? " is-best" : ""}" data-offer-type="${escapeHtml(typeMeta.filterKey)}" data-offer-price="${offer.price}" data-offer-name="${escapeHtml(offer.sellerName.toLowerCase())}" data-coverage="${escapeHtml(offer.coverage)}" data-county="${escapeHtml(offer.countyId)}" data-constituency="${escapeHtml(offer.constituencyId)}" data-ward="${escapeHtml(offer.wardId)}" data-town="${escapeHtml(offer.locationId)}">
           <div class="cmp-seller-block">
             <span class="cmp-seller-avatar" aria-hidden="true">${escapeHtml(offer.sellerName.slice(0, 1).toUpperCase() || "S")}</span>
             <div class="cmp-seller-info">
@@ -785,10 +787,8 @@ export function buildComparisonPageHtml(
         <label>Seller type <select name="offerType"><option value="ONLINE">Online store</option><option value="PHYSICAL">Physical shop</option><option value="BOTH">Online and physical</option></select></label>
         <label>Product page URL <input name="productUrl" type="url" required maxlength="2048"></label>
         <div id="cmp-shop-fields" hidden>
-          <label>County <select name="countyId"><option value="">Choose a county</option></select></label>
-          <label>Constituency <select name="constituencyId"><option value="">Any constituency</option></select></label>
-          <label>Search town or shopping centre <input type="search" id="cmp-location-query" maxlength="100" placeholder="e.g. CBD" autocomplete="off"></label>
-          <label>Mapped town / shopping centre <select name="locationId"><option value="">Choose a centre (optional)</option></select></label>
+          <div class="location-typeahead"><label for="cmp-location-query">Find your shop county, constituency, ward or centre</label><input type="search" id="cmp-location-query" role="combobox" aria-autocomplete="list" aria-controls="cmp-location-results" aria-expanded="false" maxlength="80" placeholder="e.g. Muranga or CBD" autocomplete="off"><div class="location-results" id="cmp-location-results" role="listbox" aria-label="Matching shop locations" hidden></div><p id="cmp-location-status" class="location-search-status" role="status">Select a matching place. Choose a mapped centre for nearby and ward searches.</p></div>
+          <input type="hidden" name="countyId"><input type="hidden" name="constituencyId"><input type="hidden" name="wardId"><input type="hidden" name="locationId">
           <label>Other area name (if not listed) <input name="locationName" maxlength="100" placeholder="e.g. Starehe, CBD"></label>
           <label>Shop address <input name="address" maxlength="240"></label>
           <label>Shop phone <input name="contactPhone" type="tel" maxlength="32"></label>
@@ -825,6 +825,7 @@ export function buildComparisonPageHtml(
   </div>
   <div id="cmp-toast" class="cmp-toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="/scripts/kenya-location-search.js?v=20261223-v4"></script>
   <script>
   (() => {
     const mainImg = document.getElementById("cmp-main-img");
@@ -884,53 +885,18 @@ export function buildComparisonPageHtml(
     if (location.hash === "#submit-price" && submissionDetails) submissionDetails.open = true;
     document.getElementById("cmp-add-price")?.addEventListener("click", () => { if (submissionDetails) submissionDetails.open = true; });
     const submissionForm = document.getElementById("cmp-submission-form");
-    let townRequest=0, constituencyRequest=0, locationTimer;
-    const updateTownList = async () => {
-      if (!submissionForm) return;
-      const id=++townRequest, county=submissionForm.elements.namedItem("countyId").value;
-      const constituency=submissionForm.elements.namedItem("constituencyId").value;
-      const select=submissionForm.elements.namedItem("locationId"); select.replaceChildren(new Option("Choose a centre (optional)",""));
-      if (!county) return;
-      const qs=new URLSearchParams({countyId:county,q:document.getElementById("cmp-location-query").value.trim(),limit:"50"});
-      if(constituency)qs.set("constituencyId",constituency);
-      try{
-        const response=await fetch("/api/platform/locations/towns?"+qs),data=await response.json();
-        if(id!==townRequest||!response.ok)return;
-        (data.locations||[]).forEach(item=>select.add(new Option(item.name+" ("+item.constituencyName+")",item.id)));
-      }catch{}
-    };
-    const updateConstituencies = async () => {
-      if(!submissionForm)return;
-      const id=++constituencyRequest, county=submissionForm.elements.namedItem("countyId").value;
-      const select=submissionForm.elements.namedItem("constituencyId");select.replaceChildren(new Option("Any constituency",""));
-      document.getElementById("cmp-location-query").value="";
-      void updateTownList();
-      if(!county)return;
-      try{const response=await fetch("/api/platform/locations/constituencies?countyId="+encodeURIComponent(county)),data=await response.json();
-        if(id===constituencyRequest&&response.ok)(data.constituencies||[]).forEach(item=>select.add(new Option(item.name,item.id)));
-      }catch{}
-    };
-    submissionForm?.elements.namedItem("countyId").addEventListener("change",updateConstituencies);
-    submissionForm?.elements.namedItem("constituencyId").addEventListener("change",()=>void updateTownList());
-    document.getElementById("cmp-location-query")?.addEventListener("input",()=>{clearTimeout(locationTimer);locationTimer=setTimeout(updateTownList,250);});
-    const updateSubmissionType = async () => {
-      if (!submissionForm) return;
-      const type = submissionForm.elements.namedItem("offerType").value;
-      const shop = document.getElementById("cmp-shop-fields");
-      const county = submissionForm.elements.namedItem("countyId");
-      shop.hidden = type === "ONLINE";
-      county.required = !shop.hidden;
-      submissionForm.elements.namedItem("productUrl").required = type !== "PHYSICAL";
-      if (!shop.hidden && county.options.length === 1) {
-        try {
-          const response = await fetch("/api/platform/locations/counties");
-          const data = await response.json();
-          if (!response.ok || !Array.isArray(data.counties)) throw new Error("County list unavailable");
-          data.counties.forEach(item => county.add(new Option(item.name, item.id)));
-        } catch { document.getElementById("cmp-submission-result").textContent = "Could not load counties. Select the seller type again to retry."; }
+    const clearShopLocation=()=>{if(!submissionForm)return;for(const field of ["countyId","constituencyId","wardId","locationId"])submissionForm.elements.namedItem(field).value="";};
+    const shopPicker=submissionForm&&globalThis.Store254LocationSearch?.create({
+      input:document.getElementById("cmp-location-query"),list:document.getElementById("cmp-location-results"),status:document.getElementById("cmp-location-status"),
+      onEdit:clearShopLocation,onSelect:item=>{
+        clearShopLocation();submissionForm.elements.namedItem("countyId").value=item.countyId||"";
+        submissionForm.elements.namedItem("constituencyId").value=item.constituencyId||"";
+        submissionForm.elements.namedItem("wardId").value=item.wardId||"";
+        if(!["COUNTY","CONSTITUENCY","WARD"].includes(item.type))submissionForm.elements.namedItem("locationId").value=item.id;
       }
-    };
-    submissionForm?.elements.namedItem("offerType").addEventListener("change", updateSubmissionType);
+    });
+    const updateSubmissionType=()=>{if(!submissionForm)return;const type=submissionForm.elements.namedItem("offerType").value;document.getElementById("cmp-shop-fields").hidden=type==="ONLINE";submissionForm.elements.namedItem("productUrl").required=type!=="PHYSICAL";};
+    submissionForm?.elements.namedItem("offerType").addEventListener("change",updateSubmissionType);
     submissionForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const result = document.getElementById("cmp-submission-result");
@@ -941,10 +907,12 @@ export function buildComparisonPageHtml(
         delete fields.countyId;
         delete fields.constituencyId;
         delete fields.locationId;
+        delete fields.wardId;
         delete fields.locationName;
         delete fields.address;
         delete fields.contactPhone;
       }
+      if(fields.offerType!=="ONLINE"&&!fields.countyId){result.textContent="Choose a county or mapped shop location from the suggestions.";return;}
       button.disabled = true;
       result.textContent = "Submitting…";
       try {
@@ -953,8 +921,8 @@ export function buildComparisonPageHtml(
         });
         if (!response.ok) throw new Error("Submission failed");
         submissionForm.reset();
-        void updateConstituencies();
-        void updateSubmissionType();
+        shopPicker?.clear();
+        updateSubmissionType();
         result.textContent = "Submitted for review. Your price is not live yet.";
       } catch {
         result.textContent = "Could not submit your price. Check your details and try again.";
@@ -967,7 +935,7 @@ export function buildComparisonPageHtml(
     const filterBtns = Array.from(document.querySelectorAll("[data-filter-type]"));
     let activeType = "ALL";
     const scope = new URLSearchParams(location.search);
-    let scopedCounty=scope.get("county")||"",scopedConstituency=scope.get("constituency")||"",scopedTown=scope.get("town")||"";
+    let scopedCounty=scope.get("county")||"",scopedConstituency=scope.get("constituency")||"",scopedWard=scope.get("ward")||"",scopedTown=scope.get("town")||"";
     let includeNational=scope.get("nationwide")!=="0",ringMap=new Map(),originName="",stage=0,rippleStatus="",loadingRipple=Boolean(scopedTown);
     const requestedStage=scope.get("ripple")==="exact"?0:scope.has("ring")?Math.min(6,Math.max(0,Number(scope.get("ring"))||0)):scope.get("nearby")==="1"?6:0;
     const stageNames=["Exact centre","8 nearest linked centres","Constituency & local hubs","Regional trading towns","Major national hubs","Nationwide dispatch","Location not mapped"];
@@ -981,6 +949,7 @@ export function buildComparisonPageHtml(
       if(!scopedCounty)return true;
       if(scopedTown){const info=ringInfo(card);return info.ring<=stage&&(includeNational||info.ring!==5);}
       if(card.dataset.coverage!=="LOCAL")return includeNational;
+      if(scopedWard)return card.dataset.ward===scopedWard;
       if(scopedConstituency)return card.dataset.constituency===scopedConstituency;
       return card.dataset.county===scopedCounty;
     };
@@ -998,7 +967,7 @@ export function buildComparisonPageHtml(
         loadingRipple=false;applyOfferView();
       }
     };
-    document.getElementById("cmp-clear-area")?.addEventListener("click",()=>{scopedCounty="";scopedConstituency="";scopedTown="";ringMap.clear();loadingRipple=false;areaFilter.hidden=true;const nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=true;if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";}applyOfferView();});
+    document.getElementById("cmp-clear-area")?.addEventListener("click",()=>{scopedCounty="";scopedConstituency="";scopedWard="";scopedTown="";ringMap.clear();loadingRipple=false;areaFilter.hidden=true;const nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=true;if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";}applyOfferView();});
 
     const applyOfferView = () => {
       if (!list) return;
@@ -1019,7 +988,7 @@ export function buildComparisonPageHtml(
         const label=card.querySelector("[data-ripple-label]");if(label){label.hidden=!scopedTown||loadingRipple;if(scopedTown&&!loadingRipple)label.textContent=ringLabel(ringInfo(card));}
         list.appendChild(card);
       });
-      if(scopedCounty){if(loadingRipple)areaLabel.textContent="Loading connected centres...";else if(rippleStatus)areaLabel.textContent=rippleStatus;else if(cards.every(card=>card.hidden))areaLabel.textContent="No matching sellers in this area. Try all Kenya sellers.";else areaLabel.textContent=scopedTown?("Smart Ripple from "+(originName||"your selected centre")+" through "+stageNames[stage]+". Prices above cover all Kenya."):("Showing offers matching your selected area"+(includeNational?" plus nationwide offers.":".")+" Prices above cover all Kenya.");}
+      if(scopedCounty){if(loadingRipple)areaLabel.textContent="Loading connected centres...";else if(rippleStatus)areaLabel.textContent=rippleStatus;else if(cards.every(card=>card.hidden))areaLabel.textContent="No matching sellers in this area. Try all Kenya sellers.";else areaLabel.textContent=scopedTown?("Smart Ripple from "+(originName||"your selected centre")+" through "+stageNames[stage]+". Prices above cover all Kenya."):("Showing offers matching your selected area"+(includeNational?" plus nationwide offers.":".")+(scopedWard?" Ward matches refer to uniquely mapped centre points, not exact shop pins.":"")+" Prices above cover all Kenya.");}
     };
 
     filterBtns.forEach((btn) => {

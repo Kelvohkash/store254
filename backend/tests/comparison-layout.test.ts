@@ -27,6 +27,8 @@ describe("comparison layout", () => {
     expect(html).toContain("query=-1.28%2C36.82");
     expect(html.match(/View mapped area \(not shop pin\)/g)).toHaveLength(1);
     expect(html).toContain('name="locationId"');
+    expect(html).toContain('id="cmp-location-query" role="combobox"');
+    expect(html).not.toContain('<select name="countyId"');
     expect(html).toContain('id="cmp-clear-area"');
   });
 

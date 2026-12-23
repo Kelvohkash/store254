@@ -267,6 +267,11 @@ export function getStaticLocationById(locationId: string): StaticKenyaLocation |
   return _byId!.get(locationId);
 }
 
+export function getStaticCommercialLocations(): readonly StaticKenyaLocation[] {
+  ensureHydrated();
+  return _allLocations!;
+}
+
 export function searchStaticTowns(params: {
   countyId?: string;
   constituencyId?: string;

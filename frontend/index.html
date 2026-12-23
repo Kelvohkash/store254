@@ -12,8 +12,10 @@
 <meta property="og:url" content="https://store254.co.ke/">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/assets/store254Icon.webp"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Store254","url":"https://store254.co.ke/"}</script>
-<link rel="stylesheet" href="/styles/price-marketplace.css?v=20261223-v3">
-<script src="/scripts/price-marketplace.js?v=20261223-v3" defer></script>
+<link rel="stylesheet" href="/styles/price-marketplace.css?v=20261223-v4">
+<link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v4">
+<script src="/scripts/kenya-location-search.js?v=20261223-v4" defer></script>
+<script src="/scripts/price-marketplace.js?v=20261223-v4" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -25,7 +27,7 @@
 <main class="shell">
  <section class="hero" aria-labelledby="main-title">
   <span class="eyebrow"><span class="dot"></span> Kenya's price marketplace</span>
-  <h1 id="main-title">One product. Many sellers.<br> <span>Find the better deal.</span></h1>
+  <h1 id="main-title"><span>Find the better deals.</span></h1>
   <p>Compare listed prices across Kenya or find shops near you. Buy directly from the seller you choose.</p>
   <form id="search-form" role="search">
    <label class="searchbox"><span aria-hidden="true">⌕</span><input type="search" id="query" aria-label="Search products by name or model" placeholder="Search by product, brand or model…" autocomplete="off"></label>
@@ -39,11 +41,7 @@
   <p class="coverage-label" id="coverage-label">Kenya's connected town and shopping centre network</p>
   <div class="location-panel" id="location-panel" aria-label="Find products near you" hidden>
    <button type="button" class="button secondary" id="near-me">Use my location (GPS)</button>
-   <label class="scope">County <select id="county" aria-label="Search area"><option value="">All Kenya</option></select></label>
-   <label class="scope" id="constituency-wrap" hidden>Constituency <select id="constituency"><option value="">All constituencies</option></select></label>
-   <label class="scope" id="town-query-wrap" hidden>Town / shopping centre <input type="search" id="town-query" placeholder="Search names" autocomplete="off"></label>
-   <label class="scope" id="town-wrap" hidden>Choose centre <select id="town"><option value="">Any centre</option></select></label>
-
+   <div class="location-typeahead"><label for="location-query">Find a county, constituency, ward, town or shopping centre</label><input id="location-query" type="search" role="combobox" aria-autocomplete="list" aria-controls="location-results" aria-expanded="false" placeholder="Type a place, e.g. Mu or Kenol" maxlength="80" autocomplete="off"><div class="location-results" id="location-results" role="listbox" aria-label="Matching locations" hidden></div><p id="location-search-status" class="location-search-status" role="status" aria-live="polite">Type at least 2 characters.</p></div>
    <p id="location-status" role="status" class="muted">All Kenya. Choose an area to compare nearby sellers.</p>
   </div>
   <div class="ripple-scope"><label class="scope" id="ripple-mode-wrap" hidden>Search reach <select id="ripple-mode"><option value="auto">Smart Ripple (automatic)</option><option value="exact">Only this centre</option><option value="full">All connected stages</option></select></label><label class="scope" id="national-wrap" hidden><input type="checkbox" id="national" checked> Include nationwide offers</label></div>

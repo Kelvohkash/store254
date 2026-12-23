@@ -1,16 +1,17 @@
 (() => {
  const $ = id => document.getElementById(id);
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
- const state={products:[],categories:[],category:"",query:"",county:"",constituency:"",town:null,ripple:new Map(),rings:[],directLinks:[],rippleLoading:false,rippleError:false,mode:"auto",stage:0,includeNational:true,shown:24,sort:"recommended",loaded:false};
+ const state={products:[],categories:[],category:"",query:"",county:"",constituency:"",ward:"",scopePlace:null,town:null,ripple:new Map(),rings:[],directLinks:[],rippleLoading:false,rippleError:false,mode:"auto",stage:0,includeNational:true,shown:24,sort:"recommended",loaded:false};
  const norm=x=>String(x??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const clean=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim();
  const money=n=>"KES "+Number(n).toLocaleString("en-KE");
  const safeUrl=x=>{try{const u=new URL(x,location.origin);return ["https:","http:"].includes(u.protocol)?u.href:"";}catch{return "";}};
  const slugUrl=p=>"/compare/"+encodeURIComponent(p.slug);
- function scopedUrl(p){const qs=new URLSearchParams();if(state.county)qs.set("county",state.county);if(state.constituency)qs.set("constituency",state.constituency);if(state.town){qs.set("town",state.town.id);qs.set("ripple",state.mode);qs.set("ring",String(state.stage));}if(!state.includeNational)qs.set("nationwide","0");return slugUrl(p)+(qs.size?"?"+qs:"");}
+ function scopedUrl(p){const qs=new URLSearchParams();if(state.county)qs.set("county",state.county);if(state.constituency)qs.set("constituency",state.constituency);if(state.ward)qs.set("ward",state.ward);if(state.town){qs.set("town",state.town.id);qs.set("ripple",state.mode);qs.set("ring",String(state.stage));}if(!state.includeNational)qs.set("nationwide","0");return slugUrl(p)+(qs.size?"?"+qs:"");}
  function localMatch(o){
   if(o.coverage!=="LOCAL")return false;
   if(state.town)return o.locationId===state.town.id;
+  if(state.ward)return o.wardId===state.ward;
   if(state.constituency)return o.constituencyId===state.constituency;
   return !state.county||o.countyId===state.county;
  }
@@ -75,7 +76,7 @@
   media.href=scopedUrl(p);media.setAttribute("aria-label","View "+p.title);
   const imgUrl=imageFor(p);const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
   if(imgUrl&&imgUrl!==location.origin+"/"){
-   const img=el("img");img.src=imgUrl;img.loading="lazy";img.alt=p.title;img.addEventListener("error",()=>media.replaceChildren(placeholder()),{once:true});media.append(img);
+   const img=el("img");img.loading="lazy";img.alt=p.title;img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>media.replaceChildren(placeholder()),{once:true});img.src=imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(money(row.min)));
@@ -92,8 +93,8 @@
   const rows=matchProducts(state.query,category);
   if(state.sort==="low")rows.sort((a,b)=>a.min-b.min);if(state.sort==="high")rows.sort((a,b)=>b.min-a.min);if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||a.min-b.min);
   const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy","false");
-  const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.constituency?$("constituency").selectedOptions[0]?.textContent:($("county").selectedOptions[0]?.textContent||"All Kenya");
-  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope;
+  const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
+  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (uniquely mapped centre points within the source ward; not shop pins)":"");
   if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong","No matching products yet."),el("p","Try another model, category or location."));grid.append(empty);}
   else for(const row of rows.slice(0,state.shown))grid.append(makeCard(row));
   $("more").hidden=rows.length<=state.shown;
@@ -117,29 +118,15 @@
  }
 
  async function locationData(path){const r=await fetch("/api/platform/locations/"+path),d=await r.json();if(!r.ok)throw Error(d.error||"Location search unavailable");return d;}
- function selectOptions(id,entries,firstLabel){const empty=el("option",firstLabel);empty.value="";$(id).replaceChildren(empty,...entries.map(item=>{const o=el("option",item.name+(id==="town"&&item.constituencyName?" ("+item.constituencyName+")":""));o.value=item.id;return o;}));}
- let townEntries=[],townLoad=0,constituencyLoad=0,nearbyLoad=0,townTimer,geoLoad=0;
+ let nearbyLoad=0,geoLoad=0;
+ const picker=Store254LocationSearch.create({input:$("location-query"),list:$("location-results"),status:$("location-search-status"),onSelect:item=>void chooseLocation(item)});
  function locationControls(){
-  $("constituency-wrap").hidden=!state.county;$("town-query-wrap").hidden=!state.county;$("town-wrap").hidden=!state.county;
   $("national-wrap").hidden=!state.county;$("ripple-mode-wrap").hidden=!state.town;$("ripple-trail").hidden=!state.town;
   $("national").disabled=Boolean(state.town&&state.mode==="exact");
   $("all-kenya-scope").setAttribute("aria-pressed",String(!state.county));$("nearby-scope").setAttribute("aria-pressed",String(Boolean(state.county)));
-  $("nearby-scope").textContent=state.town?"Near "+state.town.name:"Near me";
+  $("nearby-scope").textContent=state.scopePlace?"Near "+Store254LocationSearch.label(state.scopePlace):"Near me";
   const nearest=$("sort").querySelector('[value="nearest"]');if(nearest)nearest.disabled=!state.town;
   if(!state.town&&state.sort==="nearest"){state.sort="recommended";$("sort").value="recommended";}
- }
- async function fetchCounties(){try{const d=await locationData("counties");if(!Array.isArray(d.counties))throw Error();for(const c of d.counties){const o=el("option",c.name);o.value=c.id;$("county").append(o);}}catch{$("location-status").textContent="County lookup unavailable. All Kenya search still works."}}
- async function loadConstituencies(preselect=""){
-  const load=++constituencyLoad;
-  selectOptions("constituency",[],"All constituencies");if(!state.county)return;
-  try{const d=await locationData("constituencies?countyId="+encodeURIComponent(state.county));if(load!==constituencyLoad)return;selectOptions("constituency",d.constituencies||[],"All constituencies");if(preselect){$("constituency").value=preselect;state.constituency=$("constituency").value;}}
-  catch{if(load===constituencyLoad)$("location-status").textContent="Constituencies unavailable. County search still works.";}
- }
- async function loadTowns(selected=null){
-  const load=++townLoad;if(!state.county){townEntries=[];selectOptions("town",[],"Any centre");return;}
-  const qs=new URLSearchParams({countyId:state.county,q:$("town-query").value.trim(),limit:"50"});if(state.constituency)qs.set("constituencyId",state.constituency);
-  try{const d=await locationData("towns?"+qs);if(load!==townLoad)return;townEntries=Array.isArray(d.locations)?d.locations:[];if(selected&&!townEntries.some(t=>t.id===selected.id))townEntries.unshift(selected);selectOptions("town",townEntries,"Any centre");if(selected)$("town").value=selected.id;}
-  catch{if(load===townLoad){townEntries=selected?[selected]:[];selectOptions("town",townEntries,"Any centre");if(selected)$("town").value=selected.id;$("location-status").textContent="Centres unavailable. You can still search the county.";}}
  }
  async function setTown(item,mode="auto"){
   state.town=item||null;state.ripple.clear();state.directLinks=[];state.rippleError=false;state.mode=mode;$("ripple-mode").value=mode;
@@ -149,14 +136,20 @@
   try{const res=await fetch("/api/platform/comparisons/ripple?locationId="+encodeURIComponent(item.id)),d=await res.json();if(!res.ok||!d.success||d.data?.origin?.id!==item.id)throw Error();if(load!==nearbyLoad)return;
    state.ripple=new Map((d.data.locations||[]).map(n=>[n.id,n]));state.rings=d.data.rings||[];state.directLinks=d.data.directLinks||[];state.rippleLoading=false;
    if(!d.data.origin.mapped)$("location-status").textContent="This centre's precise coordinates have not been verified. Other unmapped sellers are listed without distances.";
-   try{if(typeof localStorage!=="undefined")localStorage.setItem("store254_buyer_centre_v2",JSON.stringify({id:item.id,name:item.name,countyId:state.county,constituencyId:state.constituency}));}catch{}
+   saveLocation(item);
    $("location-panel").hidden=true; $("change-location").hidden=false;render();
   }catch{if(load!==nearbyLoad)return;state.rippleLoading=false;state.rippleError=true;render();}
  }
- async function areaChanged(countyChanged){
-  geoLoad++;state.county=$("county").value;state.constituency=countyChanged?"":$("constituency").value;state.town=null;state.ripple.clear();state.rippleLoading=false;state.rippleError=false;++nearbyLoad;state.mode="auto";$("town-query").value="";state.shown=24;
-  locationControls();render();$("location-status").textContent=state.county?"Choose a constituency or search for a town to narrow local offers.":"All Kenya. Choose an area to compare nearby sellers.";
-  if(countyChanged)await loadConstituencies();await loadTowns();
+ function saveLocation(item){try{if(typeof localStorage!=="undefined"){const {id,name,type,countyId,countyName,constituencyId,constituencyName,wardId,wardName}=item;localStorage.setItem("store254_buyer_centre_v2",JSON.stringify({id,name,type,countyId,countyName,constituencyId,constituencyName,wardId,wardName}));}}catch{}}
+ async function chooseLocation(item){
+  geoLoad++;state.scopePlace=item||null;state.county=item?.countyId||"";state.constituency=item?.constituencyId||"";state.ward=item?.type==="WARD"?item.id:"";
+  state.town=null;state.ripple.clear();state.rippleLoading=false;state.rippleError=false;state.mode="auto";state.stage=0;state.shown=24;++nearbyLoad;
+  picker.set(item);locationControls();
+  if(item&&!["COUNTY","CONSTITUENCY","WARD"].includes(item.type)){await setTown(item,"auto");return;}
+  $("location-panel").hidden=true;$("change-location").hidden=!item;
+  if(item){saveLocation(item);$("location-status").textContent=item.type==="WARD"?"Ward matches use uniquely mapped centre points within the source ward polygons. They are not exact shop pins.":"Showing sellers with a mapped location in "+Store254LocationSearch.label(item)+".";}
+  else {$("location-status").textContent="All Kenya. Choose a place to compare nearby sellers.";}
+  render();
  }
  async function locateVisitor(){
   if(typeof navigator==="undefined"||!navigator.geolocation){$("location-status").textContent="GPS is not available. Choose a county and town manually.";return;}
@@ -167,15 +160,11 @@
    if(latitude< -5.1||latitude>5.5||longitude<33.7||longitude>42.2)throw Error("Outside Kenya");
    const d=await locationData("nearest?lat="+latitude.toFixed(3)+"&lng="+longitude.toFixed(3));if(load!==geoLoad)return;
    const item=d.location;if(!item?.id||Number(item.distanceKm)>35)throw Error("No nearby centre");
-   await fetchCountiesIfMissing(item.countyId);if(load!==geoLoad)return;
-   $("county").value=item.countyId;if($("county").value!==item.countyId)throw Error("No county");
-   state.county=item.countyId;state.constituency=item.constituencyId;locationControls();await loadConstituencies(item.constituencyId);if(load!==geoLoad)return;
-   $("town-query").value=item.name;await loadTowns(item);if(load!==geoLoad)return;
-   await setTown(item,"auto");
+   await chooseLocation({...item,type:item.kind||"TOWN"});
   }catch{if(load===geoLoad)$("location-status").textContent="Couldn't determine your nearby centre. Select a county, constituency or town manually.";}
   finally{button.disabled=false;}
  }
- async function fetchCountiesIfMissing(id){if(!Array.from($("county").options).some(o=>o.value===id))await fetchCounties();}
+
 
  async function fetchCatalog(){
   const products=new Map();let page=1;
@@ -209,16 +198,13 @@
  $("search-form").addEventListener("submit",e=>{e.preventDefault();state.query=$("query").value.trim();state.shown=24;render();$("catalog").scrollIntoView({block:"start"});});
  $("query").addEventListener("input",()=>{if(!$("query").value){state.query="";state.shown=24;render();}});
  for(const b of document.querySelectorAll("[data-query]"))b.addEventListener("click",()=>{state.category="";state.query=b.dataset.query;$("query").value=state.query;state.shown=24;renderCategories();render();$("catalog").scrollIntoView({block:"start"});});
- $("county").addEventListener("change",()=>void areaChanged(true));
- $("constituency").addEventListener("change",()=>void areaChanged(false));
- $("town-query").addEventListener("input",()=>{geoLoad++;clearTimeout(townTimer);townTimer=setTimeout(()=>void loadTowns(state.town),250);});
- $("town").addEventListener("change",()=>void setTown(townEntries.find(t=>t.id===$("town").value),"auto"));
+
  $("ripple-mode").addEventListener("change",()=>{state.mode=$("ripple-mode").value;locationControls();state.shown=24;render();});
  $("national").addEventListener("change",()=>{state.includeNational=$("national").checked;state.shown=24;render();});
  $("near-me").addEventListener("click",()=>void locateVisitor());
  $("nearby-scope").addEventListener("click",()=>void showNearby());
- $("change-location").addEventListener("click",()=>{$("location-panel").hidden=!$("location-panel").hidden;});
- $("all-kenya-scope").addEventListener("click",()=>{$("county").value="";$("location-panel").hidden=true;$("change-location").hidden=true;void areaChanged(true);});
+ $("change-location").addEventListener("click",()=>{$("location-panel").hidden=!$("location-panel").hidden;if(!$("location-panel").hidden)picker.focus();});
+ $("all-kenya-scope").addEventListener("click",()=>void chooseLocation(null));
  $("sort").addEventListener("change",()=>{state.sort=$("sort").value;render();});
  $("more").addEventListener("click",()=>{state.shown+=24;render();});
  $("seller-find").addEventListener("click",sellerFind);
@@ -227,14 +213,11 @@
  $("report-form").addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,status=$("report-status"),btn=form.querySelector("button[type=submit]");const data=Object.fromEntries(new FormData(form));data.goodFaithConfirmed=true;data.targetType="ITEM_IMAGE";btn.disabled=true;status.textContent="Submitting report…";try{const r=await fetch("/api/platform/copyright-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error?.message||"Could not submit the report.");form.reset();status.textContent="Report received. Store254 will review it.";}catch(e){status.textContent=e.message||"Could not submit.";}finally{btn.disabled=false;}});
  state.query=new URLSearchParams(location.search).get("q")||"";$("query").value=state.query;
  async function showNearby(){
-  $("location-panel").hidden=false;$("change-location").hidden=false;if(state.county)return;
-  try{if(typeof localStorage==="undefined")return;const saved=JSON.parse(localStorage.getItem("store254_buyer_centre_v2")||"null");if(!saved?.id||!saved.countyId)return;
-    await fetchCountiesIfMissing(saved.countyId);$("county").value=saved.countyId;if(!$("county").value)return;
-    state.county=saved.countyId;state.constituency=saved.constituencyId||"";locationControls();await loadConstituencies(state.constituency);$("town-query").value=saved.name;await loadTowns(saved);await setTown(saved);
-  }catch{}
+  $("location-panel").hidden=false;$("change-location").hidden=false;picker.focus();if(state.county)return;
+  try{if(typeof localStorage==="undefined")return;const saved=JSON.parse(localStorage.getItem("store254_buyer_centre_v2")||"null");if(!saved?.id||!saved.countyId)return;await chooseLocation({...saved,type:saved.type||"TOWN"});}catch{}
  }
  async function coverage(){try{const d=await locationData("stats");if(!Number.isFinite(d.counties)||!Number.isFinite(d.constituencies))return;
   const towns=d.locations??d.totalLocations??d.towns, links=d.neighbors??d.neighborLinks??d.links??d.neighborEdges;
   const fmt=x=>Number(x).toLocaleString("en-KE");$("coverage-label").textContent=[fmt(d.counties)+" counties",fmt(d.constituencies)+" constituencies",Number.isFinite(towns)?fmt(towns)+" connected centres":"",Number.isFinite(links)?fmt(links)+" mapped links":""].filter(Boolean).join(" | ");}catch{}}
- void fetchCategories();void fetchCounties();void fetchCatalog();void coverage();
+ void fetchCategories();void fetchCatalog();void coverage();
 })();

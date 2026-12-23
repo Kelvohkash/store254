@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { and, asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, like, ne } from "drizzle-orm";
+import { normalizePlace, searchLocationSuggestions, wardCoverage, type LocationSearchResult } from "./location-search";
 import type { AppEnv } from "../../types/context";
 import { createDb } from "../../db";
 import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
@@ -32,6 +33,28 @@ import {
 } from "./kenya-static-data";
 
 export const locationsRouter = new Hono<AppEnv>();
+
+// One public typeahead for county, constituency, ward and commercial centre.
+locationsRouter.get("/search", async c=>{
+ const raw=c.req.query("q")?.trim()||"";
+ if(raw.length>80)return c.json({error:"Location query is too long."},400);
+ const q=normalizePlace(raw);
+ if(q.length<2)return c.json({results:[],wardCoverage});
+ let extra:LocationSearchResult[]=[];
+ if(c.env?.DB){
+  try{
+   const token=q.split(" ")[0];
+   const db=createDb(c.env.DB);
+   const rows=await db.select({id:kenyaLocations.id,name:kenyaLocations.name,type:kenyaLocations.kind,countyId:kenyaLocations.countyId,countyName:kenyaCounties.name,constituencyId:kenyaLocations.constituencyId,constituencyName:kenyaConstituencies.name})
+    .from(kenyaLocations).innerJoin(kenyaCounties,eq(kenyaLocations.countyId,kenyaCounties.id))
+    .innerJoin(kenyaConstituencies,eq(kenyaLocations.constituencyId,kenyaConstituencies.id))
+    .where(and(ne(kenyaLocations.source,"GEONAMES"),like(kenyaLocations.name,"%"+token+"%"))).limit(30);
+   extra=rows;
+  }catch{/* The existing static centre graph remains searchable during DB maintenance. */}
+ }
+ c.header("Cache-Control","public, max-age=120");
+ return c.json({results:searchLocationSuggestions(raw,extra),wardCoverage});
+});
 
 const googleAutocompleteSchema = z.object({
   query: z.string().trim().min(2, "Enter at least 2 characters").max(100),

@@ -21,7 +21,8 @@ describe("product-first Store254",()=>{
     const response=await frontendWorker.fetch(new Request("https://store254.co.ke/"),env());
     expect(response.status).toBe(200);
     const body=await response.text();
-    expect(body).toContain("One product. Many sellers.");
+    expect(body).toContain("Find the better deals.");
+    expect(body).not.toContain("One product. Many sellers.");
     expect(body).toContain('href="/compare/example-television"');
     expect(body).toContain("From KES 12,500");
     expect(body).toContain('id="request-form"');

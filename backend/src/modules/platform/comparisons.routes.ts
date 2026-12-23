@@ -10,6 +10,8 @@ import { generateUUID } from "../../security/crypto";
 import { getStaticCountyById, getStaticLocationById, getStaticLocationStats, findStaticNeighborsForLocation } from "./kenya-static-data";
 import { resolveOriginContext, classifyLocationIntoRing, RIPPLE_RING_DEFINITIONS } from "./search.service";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
+import { getWardByLocationId, getMappedWard } from "./location-search";
+import { getStaticConstituencies } from "./kenya-static-data";
 import { AppError } from "../../security/error-handler";
 import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 
@@ -32,7 +34,9 @@ async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: st
     // locations can be seeded from constituency centroids, so omit their coordinates.
     const matchedPlace = Boolean(placeCountyId && placeCountyId === offer.countyId);
     const mappedArea = matchedPlace && (areaSource === "GEONAMES" || areaSource === "GOOGLE_MAPS");
-    return { ...offer, constituencyName: matchedPlace ? constituencyName : null,
+    const ward = mappedArea ? getWardByLocationId(offer.locationId) : undefined;
+    const matchedWard = ward && ward.countyId === offer.countyId && ward.constituencyId === constituencyId;
+    return { ...offer, wardId: matchedWard ? ward.id : null, wardName: matchedWard ? ward.name : null, constituencyName: matchedPlace ? constituencyName : null,
       constituencyId: matchedPlace ? constituencyId : null, locationId: matchedPlace ? offer.locationId : null,
       locationName: matchedPlace ? placeName : offer.locationName,
       areaLatitude: mappedArea ? areaLatitude : null, areaLongitude: mappedArea ? areaLongitude : null };
@@ -151,6 +155,7 @@ const submissionSchema = z.object({
   productUrl: z.string().trim().max(2048).optional(),
   countyId: z.string().trim().max(64).optional(),
   constituencyId: z.string().trim().max(64).optional(),
+  wardId: z.string().trim().max(100).optional(),
   locationId: z.string().trim().max(64).optional(),
   locationName: z.string().trim().max(100).optional(),
   address: z.string().trim().max(240).optional(),
@@ -170,16 +175,19 @@ comparisonsRouter.post("/:productId/submissions", zValidator("json", submissionS
   const local = fields.offerType !== "ONLINE";
   const county = local && fields.countyId ? getStaticCountyById(fields.countyId) : undefined;
   if (local && !county) return c.json({ success: false, error: { message: "Choose a county for the shop." } }, 400);
+  const constituency = local&&fields.constituencyId ? getStaticConstituencies(county!.id).find(x=>x.id===fields.constituencyId) : undefined;
+  const ward = local&&fields.wardId ? getMappedWard(fields.wardId) : undefined;
+  if(local&&fields.wardId&&(!ward||ward.countyId!==county!.id||(fields.constituencyId&&ward.constituencyId!==fields.constituencyId)))return c.json({success:false,error:{message:"Choose a mapped ward within the selected county and constituency."}},400);
   let mappedPlace: { id: string; name: string; constituencyId: string } | undefined;
   if (local && fields.locationId) {
     [mappedPlace] = await db.select({ id: kenyaLocations.id, name: kenyaLocations.name, constituencyId: kenyaLocations.constituencyId })
       .from(kenyaLocations).where(and(eq(kenyaLocations.id, fields.locationId), eq(kenyaLocations.countyId, county!.id))).limit(1);
-    if (!mappedPlace || (fields.constituencyId && fields.constituencyId !== mappedPlace.constituencyId)) {
+    if (!mappedPlace || (fields.constituencyId && fields.constituencyId !== mappedPlace.constituencyId) || (ward && (getWardByLocationId(mappedPlace.id)?.id !== ward.id))) {
       return c.json({ success: false, error: { message: "Choose a town or centre within the selected area." } }, 400);
     }
   }
   const offer = comparisonOfferSchema.safeParse({ ...fields, coverage: local ? "LOCAL" : "GLOBAL", countyId: county?.id, countyName: county?.name,
-    locationId: mappedPlace?.id, locationName: local ? mappedPlace?.name || fields.locationName : undefined,
+    locationId: mappedPlace?.id, locationName: local ? mappedPlace?.name || (ward ? ward.name+" Ward" : constituency?.name || fields.locationName) : undefined,
     address: local ? fields.address : undefined, contactPhone: local ? fields.contactPhone : undefined });
   if (!offer.success) return c.json({ success: false, error: { message: "Check the product URL and shop contact details." } }, 400);
   await db.insert(comparisonSubmissions).values({
