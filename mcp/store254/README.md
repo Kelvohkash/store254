@@ -38,3 +38,10 @@ credentials to third-party or hosted agents.
 The backend uses a dedicated OAUTH_KV binding for OAuth registrations and
 grants. OAuth tokens are scoped to the remote MCP resource, expire, and can be
 revoked independently of the Super Admin session.
+
+### Seller matching and editorial skills
+
+- `skills/store254-find-seller-offers`: append verified offers to an exact existing draft, or submit prices for review on published comparisons. Existing offers are retained.
+- `skills/store254-manufacturer-images-and-publishing`: append up to five verified, permitted manufacturer links to a draft, and publish an explicitly authorized product by ID.
+
+Existing agent connections keep their draft permissions. Image linking and publishing require a fresh OAuth grant requesting both `store254:comparisons:draft` and `store254:comparisons:publish` and explicit publisher consent in Store254. Rescan the connected tools after authorization. Neither installing a skill nor enabling publishing changes any catalog records.

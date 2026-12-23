@@ -21,6 +21,7 @@ export const comparisonProducts = sqliteTable(
     attributes: text("attributes").notNull().default("{}"),
     imageUrl: text("image_url"),
     imageUrls: text("image_urls").notNull().default("[]"),
+    agentImageSources: text("agent_image_sources").notNull().default("[]"),
     marketPrice: integer("market_price"),
     status: text("status", { enum: ["DRAFT", "PUBLISHED", "ARCHIVED"] })
       .notNull()

@@ -58,7 +58,8 @@ describe("Store254 comparison MCP", () => {
 
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
-      "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql"]) {
+      "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
+      "0023_comparison_agent_image_sources.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });
@@ -94,7 +95,7 @@ describe("Store254 comparison MCP", () => {
     const row = sqlite.prepare("SELECT id FROM comparison_products LIMIT 1").get() as { id: string };
     sqlite.prepare("UPDATE comparison_products SET status = 'PUBLISHED' WHERE id = ?").run(row.id);
     const submitted = await rpc("tools/call", { name: "submit_seller_prices", arguments: {
-      productId: row.id, contactEmail: "review@example.com", offers: [offer],
+      productId: row.id, contactEmail: "review@example.com", offers: [{ ...offer, sellerName: "Another listing" }],
     } });
     expect(submitted.result.structuredContent.status).toBe("PENDING");
     const status = await rpc("tools/call", { name: "get_review_status", arguments: {
@@ -102,6 +103,27 @@ describe("Store254 comparison MCP", () => {
     } });
     expect(status.result.structuredContent.submission.status).toBe("PENDING");
     expect(sqlite.prepare("SELECT count(*) AS count FROM comparison_offers").get()).toEqual({ count: 1 });
+    const repeated = await rpc("tools/call", { name: "submit_seller_prices", arguments: {
+      productId: row.id, contactEmail: "review@example.com",
+      offers: [{ ...offer, sellerName: "Another listing", productUrl: offer.productUrl + "?utm_medium=test#tracking" }],
+    } });
+    expect(repeated.result.structuredContent).toEqual({status:"NO_NEW_OFFERS", submissionIds: [], skipped: 1});
+  });
+
+  it("appends verified sellers to a draft, skips retries, and does not replace other offers", async () => {
+    const offers = Array.from({ length: 10 }, (_, i) => ({ ...offer, sellerName: "Shop " + i, productUrl: "https://example.com/tv/" + i }));
+    const created = await rpc("tools/call", { name: "create_product_drafts", arguments: {
+      products: [{ title: "Ten-seller fixture", description: "Draft fixture", offers }],
+    } });
+    const productId = created.result.structuredContent.results[0].productId;
+    const extra = { ...offer, sellerName: "Fixture extra", productUrl: "https://example.co.ke/item?sku=7" };
+    const append = (values: unknown[]) => rpc("tools/call", { name: "add_draft_seller_offers", arguments: { productId, offers: values } });
+    expect((await append([extra, ...offers])).result.structuredContent).toMatchObject({ skipped: 10, addedOfferIds: [expect.any(String)] });
+    expect((await append([{ ...extra, productUrl: extra.productUrl + "&utm_campaign=test#id" }])).result.structuredContent)
+      .toMatchObject({ skipped: 1, addedOfferIds: [] });
+    const details = await rpc("tools/call", { name: "get_product", arguments: { productId } });
+    expect(details.result.structuredContent.product.offers).toHaveLength(11);
+    expect(details.result.structuredContent.product.status).toBe("DRAFT");
   });
 });
 
@@ -150,13 +172,14 @@ describe("Store254 remote MCP connection", () => {
   });
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
-      "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql"]) {
+      "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
+      "0023_comparison_agent_image_sources.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });
   afterAll(() => sqlite.close());
 
-  it("connects through OAuth with approval, writes an unpublished draft and revokes access", async () => {
+  it.each([false, true])("exchanges and revokes an OAuth connection (publishing=%s)", async (publisher) => {
     const missing = await mcp("initialize");
     expect(missing.status).toBe(401);
     expect(missing.headers.get("WWW-Authenticate")).toContain("resource_metadata");
@@ -177,7 +200,8 @@ describe("Store254 remote MCP connection", () => {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     const challenge = btoa(String.fromCharCode(...digest)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     const query = new URLSearchParams({ client_id: client.client_id, redirect_uri: redirectUri, response_type: "code",
-      scope: "store254:comparisons:draft offline_access", state: "test-state", resource: endpoint,
+      scope: "store254:comparisons:draft offline_access" + (publisher ? " store254:comparisons:publish" : ""),
+      state: "test-state", resource: endpoint,
       code_challenge: challenge, code_challenge_method: "S256" });
     const signedOut = await send(authorize + "?" + query);
     expect(await signedOut.text()).toContain("Continue on Store254");
@@ -185,6 +209,15 @@ describe("Store254 remote MCP connection", () => {
     const admin = await sign({ sub: "super-admin", role: "SUPER_ADMIN", iss: "store254-platform",
       aud: "store254-platform-admin", iat: now, exp: now + 300 }, adminSecret, "HS256");
     const adminCookie = "__Host-store254_admin_session=" + admin;
+    if (publisher) {
+      const firstConsent = await send(authorize + "?" + query, { headers: { Cookie: adminCookie } });
+      const firstHandle = (await firstConsent.text()).match(/name="handle" value="([^"]+)"/)?.[1];
+      expect(firstHandle).toBeTruthy();
+      const firstCookie = firstConsent.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+      const noConsent = await send(authorize, oauthForm({ handle: firstHandle!, decision: "approve" }, adminCookie + "; " + firstCookie));
+      expect(noConsent.status).toBe(400);
+      expect(await noConsent.text()).toContain("Publishing access was not approved");
+    }
     const consent = await send(authorize + "?" + query, { headers: { Cookie: adminCookie } });
     expect(consent.status).toBe(200);
     const content = await consent.text();
@@ -194,7 +227,10 @@ describe("Store254 remote MCP connection", () => {
     const cookie = consent.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
     expect(handle).toBeTruthy();
     expect(cookie).toContain("__Host-store254-agent-");
-    const approval = await send(authorize, oauthForm({ handle: handle!, decision: "approve" }, adminCookie + "; " + cookie));
+    if (publisher) expect(content).toContain('name="allowPublishing"');
+    else expect(content).not.toContain('name="allowPublishing"');
+    const approval = await send(authorize, oauthForm({ handle: handle!, decision: "approve",
+      ...(publisher ? { allowPublishing: "yes" } : {}) }, adminCookie + "; " + cookie));
     expect(approval.status).toBe(303);
     const redirect = new URL(approval.headers.get("Location")!);
     expect(redirect.origin + redirect.pathname).toBe(redirectUri);
@@ -206,14 +242,44 @@ describe("Store254 remote MCP connection", () => {
     expect(refresh_token).toBeTruthy();
     const tools = await (await mcp("tools/list", access_token)).json() as { result: { tools: { name: string }[] } };
     expect(tools.result.tools.map(t => t.name)).toContain("create_product_drafts");
-    expect(tools.result.tools.every(t => !/publish|delete/.test(t.name))).toBe(true);
+    expect(tools.result.tools.some(t => t.name === "publish_comparison_product")).toBe(publisher);
+    expect(tools.result.tools.some(t => t.name === "add_draft_images")).toBe(publisher);
+    const title = publisher ? "Remote Publisher TV" : "Remote Draft TV";
     const draftResponse = await mcp("tools/call", access_token, { name: "create_product_drafts", arguments: {
-      products: [{ title: "Remote Test TV", description: "Synthetic test only",
+      products: [{ title, description: "Synthetic test only",
         offers: [{ sellerName: "Example", price: 12000, offerType: "ONLINE", coverage: "GLOBAL",
           productUrl: "https://example.com/tv" }] }],
     } });
-    expect(await draftResponse.json()).toMatchObject({ result: { structuredContent: { results: [{ outcome: "DRAFT_CREATED" }] } } });
-    expect(sqlite.prepare("SELECT title, status FROM comparison_products").get()).toMatchObject({ title: "Remote Test TV", status: "DRAFT" });
+    const draft = await draftResponse.json() as any;
+    expect(draft).toMatchObject({ result: { structuredContent: { results: [{ outcome: "DRAFT_CREATED" }] } } });
+    const productId = draft.result.structuredContent.results[0].productId;
+    const data = () => sqlite.prepare("SELECT title, status, image_urls, agent_image_sources FROM comparison_products WHERE id=?").get(productId);
+    expect(data()).toMatchObject({ title, status: "DRAFT" });
+    const call = async (name: string, args: Record<string, unknown>) =>
+      await (await mcp("tools/call", access_token, { name, arguments: { productId, ...args } })).json() as any;
+    const asset = { imageUrl: "https://images.samsung.com/fixture.png",
+      manufacturerPage: "https://www.samsung.com/fixture",
+      rightsUrl: "https://www.samsung.com/fixture-use", licenseBasis: "MANUFACTURER_REUSE_TERMS" };
+    if (!publisher) {
+      expect((await call("add_draft_images",{images:[asset]})).error.code).toBe(-32003);
+      expect((await call("publish_comparison_product",{confirmPublish:true})).error.code).toBe(-32003);
+      expect(data()).toMatchObject({status:"DRAFT", image_urls:"[]"});
+    } else {
+      expect((await call("add_draft_images",{images:[{...asset,imageUrl:"https://samsung.com.example.net/fixture.png"}]})).result.isError).toBe(true);
+      sqlite.prepare("UPDATE comparison_products SET image_url='/api/media/platform/comparison-owned.webp', image_urls=? WHERE id=?")
+        .run(JSON.stringify(["/api/media/platform/comparison-owned.webp"]), productId);
+      expect((await call("add_draft_images",{images:[asset,{...asset,imageUrl:"https://images.samsung.com/back.png"}]})).result.structuredContent)
+        .toMatchObject({ status:"DRAFT", imagesAdded:2, imageCount:3 });
+      expect((await call("add_draft_images",{images:[asset]})).result.structuredContent).toMatchObject({ imagesAdded:0, imageCount:3 });
+      expect(data()).toMatchObject({status:"DRAFT",image_urls:JSON.stringify(["/api/media/platform/comparison-owned.webp",asset.imageUrl,"https://images.samsung.com/back.png"])});
+      expect((await call("publish_comparison_product",{})).result.isError).toBe(true);
+      sqlite.prepare("INSERT INTO comparison_products (id,title,slug,created_at,updated_at) VALUES (?,?,?,?,?)")
+        .run("empty-fixture","Empty","empty-fixture",1,1);
+      expect((await call("publish_comparison_product",{productId:"empty-fixture",confirmPublish:true})).result.isError).toBe(true);
+      expect((await call("publish_comparison_product",{confirmPublish:true})).result.structuredContent).toMatchObject({status:"PUBLISHED"});
+      expect((await call("publish_comparison_product",{confirmPublish:true})).result.structuredContent).toMatchObject({alreadyPublished:true});
+      expect(data()).toMatchObject({status:"PUBLISHED"});
+    }
     const connections = origin + "/api/platform/agent-oauth/connections";
     const listing = await send(connections, { headers: { Cookie: adminCookie } });
     const grant = (await listing.text()).match(/name="grant" value="([^"]+)"/)?.[1];

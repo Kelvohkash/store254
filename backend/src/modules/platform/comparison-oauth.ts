@@ -3,7 +3,7 @@ import type { OAuthHelpers, OAuthResourceAuth } from "@cloudflare/workers-oauth-
 import { Hono } from "hono";
 import type { AppEnv } from "../../types/context";
 import { readPlatformAdminSession } from "./admin.routes";
-import { handleComparisonMcp } from "./comparison-mcp";
+import { comparisonMcpHandler, handleComparisonMcp } from "./comparison-mcp";
 
 const origin = "https://store254.co.ke";
 export const comparisonMcpPath = "/api/platform/mcp";
@@ -13,6 +13,9 @@ const tokenPath = "/api/platform/agent-oauth/token";
 const registrationPath = "/api/platform/agent-oauth/register";
 const connectionsPath = "/api/platform/agent-oauth/connections";
 const scope = "store254:comparisons:draft";
+const publishScope = "store254:comparisons:publish";
+const supportedScopes = [scope, publishScope, "offline_access"];
+const validScopes = (requested: string[]) => requested.every((item) => supportedScopes.includes(item));
 export const comparisonOAuthPaths = [
   comparisonMcpPath, authorizePath, tokenPath, registrationPath, connectionsPath,
   "/.well-known/oauth-authorization-server",
@@ -23,6 +26,8 @@ export const comparisonOAuthPaths = [
 type OAuthEnv = AppEnv["Bindings"] & { OAUTH_PROVIDER?: OAuthHelpers };
 const rpc = new Hono<AppEnv>();
 rpc.post(comparisonMcpPath, handleComparisonMcp);
+const publisherRpc = new Hono<AppEnv>();
+publisherRpc.post(comparisonMcpPath, comparisonMcpHandler(true));
 
 function escape(value: string): string {
   return value.replace(/[&<>"']/g, character => "&#" + character.charCodeAt(0) + ";");
@@ -78,13 +83,14 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
       const entries = grants.items.map(grant => {
         const name = typeof grant.metadata?.name === "string" ? grant.metadata.name : grant.clientId;
         const destination = typeof grant.metadata?.destination === "string" ? grant.metadata.destination : "unavailable";
+        const permission = grant.metadata?.canPublish === true ? "Drafts, images and publishing" : "Drafts and price review";
         return '<li><strong>' + escape(name) + '</strong> &middot; ' + escape(destination)
-          + '<form method="post" action="' + connectionsPath + '"><input type="hidden" name="grant" value="'
+          + ' &middot; ' + permission + '<form method="post" action="' + connectionsPath + '"><input type="hidden" name="grant" value="'
           + escape(grant.id) + '"><button type="submit">Revoke access</button></form></li>';
       }).join("");
       const next = grants.cursor
         ? '<p><a href="' + connectionsPath + '?cursor=' + encodeURIComponent(grants.cursor) + '">Next page</a></p>' : "";
-      return page("Store254 agent connections", "<p>These connections can create comparison drafts and submit seller prices for review.</p>"
+      return page("Store254 agent connections", "<p>Publishing access is listed separately and can be revoked.</p>"
         + (entries ? "<ul>" + entries + "</ul>" : "<p>No agent connections yet.</p>") + next);
     }
     if (url.pathname !== authorizePath) return new Response(null, { status: 404 });
@@ -93,9 +99,10 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
       const auth = await oauth.parseAuthRequest(request);
       if (auth.codeChallengeMethod !== "S256" || !auth.codeChallenge)
         return page("Authorization could not start", "<p>This client must use PKCE with S256.</p>", 400);
-      if (auth.scope.some(s => s !== scope && s !== "offline_access"))
+      if (!validScopes(auth.scope))
         return page("Authorization could not start", "<p>This client requested unsupported access.</p>", 400);
       const details = await oauth.describeConsent(auth);
+      const wantsPublish = auth.scope.includes(publishScope);
       const consent = await oauth.beginConsent(auth);
       return page("Authorize a Store254 agent",
         "<p><strong>" + escape(details.clientName) + "</strong> requests access. "
@@ -104,10 +111,14 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
         + "</p><p>Access will be sent to <strong>" + escape(details.redirectHost) + "</strong>.</p>"
         + (details.redirectIsLoopback ? "<p>Continue only if you just started this connection in a local app.</p>" : "")
         + "<ul><li>Search comparison products and check submissions.</li><li>Create and update unpublished drafts.</li>"
-        + "<li>Submit seller prices for manual review.</li></ul><p>This does not grant access to publish products, manage stores or change payments.</p>"
-        + "<p>Access can be renewed for up to 30 days. You can revoke it in Super Admin.</p>"
+        + "<li>Submit seller prices for manual review.</li></ul>"
+        + (wantsPublish ? "<p><strong>Requested publishing access</strong>: attach approved manufacturer image links to drafts and put comparison products on the public Store254 website.</p>"
+          : "<p>This connection cannot publish products or add images.</p>")
+        + "<p>It cannot manage stores or change payments. Access can be renewed for up to 30 days or revoked in Super Admin.</p>"
         + '<form method="post" action="' + authorizePath + '"><input type="hidden" name="handle" value="'
-        + escape(consent.handle) + '"><button name="decision" value="approve">Allow draft and review access</button> '
+        + escape(consent.handle) + '">'
+        + (wantsPublish ? '<p><label><input type="checkbox" name="allowPublishing" value="yes"> I approve image and public publishing access for this agent.</label></p>' : "")
+        + '<button name="decision" value="approve">' + (wantsPublish ? "Allow selected access" : "Allow draft and review access") + '</button> '
         + '<button name="decision" value="deny">Deny</button></form>', 200, consent.headers);
     }
 
@@ -123,12 +134,18 @@ async function handleConsent(request: Request, env: OAuthEnv): Promise<Response>
       return page("Invalid consent request", "<p>Start the connection again from your agent.</p>", 400);
 
     const approved = await oauth.approveConsent(request, handle);
+    if (!validScopes(approved.request.scope))
+      return page("Invalid consent request", "<p>Start the connection again from your agent.</p>", 400);
+    const canPublish = approved.request.scope.includes(publishScope);
+    if (canPublish && form.get("allowPublishing") !== "yes")
+      return page("Publishing access was not approved", "<p>Start authorization again and explicitly approve publishing if you want it enabled.</p>", 400);
     const details = await oauth.describeConsent(approved.request);
-    const granted = approved.request.scope.includes("offline_access") ? [scope, "offline_access"] : [scope];
+    const granted = [scope, ...(canPublish ? [publishScope] : []),
+      ...(approved.request.scope.includes("offline_access") ? ["offline_access"] : [])];
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, userId: session.id, scope: granted,
       props: { purpose: "comparison-agent" },
-      metadata: { name: details.clientName, destination: details.redirectHost },
+      metadata: { name: details.clientName, destination: details.redirectHost, canPublish },
     });
     approved.headers.set("Location", redirectTo);
     approved.headers.set("Cache-Control", "no-store");
@@ -149,7 +166,7 @@ export const comparisonOAuth = new OAuthProvider<OAuthEnv>({
   clientRegistrationEndpoint: registrationPath,
   clientIdMetadataDocumentEnabled: false,
   resourceMetadata: { resource },
-  scopesSupported: [scope, "offline_access"],
+  scopesSupported: supportedScopes,
   requiredScopes: [scope],
   accessTokenTTL: 900,
   refreshTokenTTL: 30 * 24 * 60 * 60,
@@ -166,7 +183,8 @@ export const comparisonOAuth = new OAuthProvider<OAuthEnv>({
       if (requestOrigin && requestOrigin !== origin) return new Response(null, { status: 403 });
       if ((request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json")
         return new Response(null, { status: 415 });
-      return rpc.fetch(request, env, ctx);
+      const target = auth.scope.includes(publishScope) ? publisherRpc : rpc;
+      return target.fetch(request, env, ctx);
     },
   },
 });

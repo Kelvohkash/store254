@@ -5,6 +5,7 @@ import { comparisonOffers, comparisonProducts, comparisonSubmissions } from "../
 import { generateUUID } from "../../security/crypto";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { getStaticCounties } from "./kenya-static-data";
+import { activeImageSources, draftImageSchema, storedImageUrls } from "./comparison-agent-media";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -53,6 +54,12 @@ export const agentTools = [
       offers: z.array(agentOfferSchema).min(1).max(30) }).strict() },
   { name: "get_review_status", description: "Check the review status of a submitted seller price.",
     schema: z.object({ submissionId: z.string().min(1).max(64) }).strict() },
+  { name: "add_draft_seller_offers", description: "Append verified exact-model seller offers to an existing draft without changing its current offers.",
+    schema: z.object({ productId: z.string().min(1).max(64), offers: z.array(agentOfferSchema).min(1).max(30) }).strict() },
+  { name: "add_draft_images", description: "Append explicitly reusable official manufacturer images to a draft. Requires publishing scope. Never uploads images or replaces existing photos.",
+    schema: draftImageSchema },
+  { name: "publish_comparison_product", description: "Make one exact comparison draft public. Only use after the user explicitly authorizes publishing that item. Requires publishing scope.",
+    schema: z.object({ productId: z.string().min(1).max(64), confirmPublish: z.literal(true) }).strict() },
 ] as const;
 
 function offerValues(productId: string, offer: z.output<typeof agentOfferSchema>, sortOrder: number) {
@@ -64,7 +71,28 @@ function offerValues(productId: string, offer: z.output<typeof agentOfferSchema>
     delivery: offer.delivery, condition: offer.condition, sortOrder, createdAt: now, updatedAt: now };
 }
 
-export async function callAgentTool(db: Db, name: string, raw: unknown): Promise<unknown> {
+type AgentOffer = z.output<typeof agentOfferSchema>;
+
+function sellerListingKey(offer: { sellerName: string; productUrl: string | null }, price?: number): string {
+  let link = offer.productUrl || "";
+  try {
+    const url = new URL(link);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()])
+      if (/^utm_/i.test(key) || /^(?:fbclid|gclid|srsltid)$/i.test(key)) url.searchParams.delete(key);
+    url.searchParams.sort();
+    link = url.href.replace(/\/(?=\?|$)/, "");
+  } catch { /* Legacy offline listings may have no URL. */ }
+  const seller = offer.sellerName.trim().replace(/\s+/g, " ").toLowerCase();
+  return JSON.stringify(price === undefined ? [seller, link] : [seller, link, price]);
+}
+
+async function newOfferId(prefix: string, productId: string, key: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([productId, key])));
+  return prefix + [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, "0")).join("").slice(0, 48);
+}
+
+export async function callAgentTool(db: Db, name: string, raw: unknown, canPublish = false): Promise<unknown> {
   switch (name) {
     case "search_products": {
       const { query, limit } = agentTools[0].schema.parse(raw);
@@ -80,8 +108,10 @@ export async function callAgentTool(db: Db, name: string, raw: unknown): Promise
       if (!product) throw new Error("Product not found.");
       const offers = await db.select().from(comparisonOffers).where(eq(comparisonOffers.productId, productId))
         .orderBy(asc(comparisonOffers.sortOrder));
-      const { imageUrl, imageUrls, ...details } = product;
-      return { product: { ...details, offers } };
+      const { imageUrl, imageUrls, agentImageSources, ...details } = product;
+      const images = storedImageUrls(imageUrls, imageUrl);
+      return { product: { ...details, imageCount: images.length,
+        ...(canPublish ? { imageUrls: images, imageSources: activeImageSources(agentImageSources, images) } : {}), offers } };
     }
     case "create_product_drafts": {
       const { products } = agentTools[2].schema.parse(raw);
@@ -97,7 +127,7 @@ export async function callAgentTool(db: Db, name: string, raw: unknown): Promise
         await db.batch([
           db.insert(comparisonProducts).values({ id, title: product.title, description: product.description, slug,
             status: "DRAFT", isFeatured: false, createdAt: now, updatedAt: now }),
-          db.insert(comparisonOffers).values(product.offers.map((offer, index) => offerValues(id, offer, index))),
+          ...product.offers.map((offer, index) => db.insert(comparisonOffers).values(offerValues(id, offer, index))),
         ]);
         results.push({ title: product.title, outcome: "DRAFT_CREATED", productId: id });
         } catch {
@@ -121,11 +151,33 @@ export async function callAgentTool(db: Db, name: string, raw: unknown): Promise
       const [product] = await db.select({ status: comparisonProducts.status }).from(comparisonProducts)
         .where(eq(comparisonProducts.id, productId)).limit(1);
       if (product?.status !== "PUBLISHED") throw new Error("A published product is required for price review.");
-      const ids = offers.map(() => generateUUID());
-      await db.insert(comparisonSubmissions).values(offers.map((offer, index) => ({
-        id: ids[index], productId, offerData: JSON.stringify(offer), contactEmail, status: "PENDING" as const,
-      })));
-      return { status: "PENDING", submissionIds: ids };
+      const existing = await db.select().from(comparisonOffers).where(eq(comparisonOffers.productId, productId));
+      const pending = await db.select({ offerData: comparisonSubmissions.offerData }).from(comparisonSubmissions)
+        .where(and(eq(comparisonSubmissions.productId, productId), eq(comparisonSubmissions.status, "PENDING")));
+      const seen = new Set(existing.map((offer) => sellerListingKey(offer, offer.price)));
+      for (const row of pending) {
+        try {
+          const offer = JSON.parse(row.offerData) as AgentOffer;
+          seen.add(sellerListingKey({ sellerName: offer.sellerName, productUrl: offer.productUrl || null }, offer.price));
+        } catch { /* Ignore unreadable older submission metadata. */ }
+      }
+      const ids = [];
+      let skipped = 0;
+      const timestamp = Math.floor(Date.now() / 1000);
+      for (const offer of offers) {
+        const key = sellerListingKey({ sellerName: offer.sellerName, productUrl: offer.productUrl || null }, offer.price);
+        if (seen.has(key)) { skipped++; continue; }
+        seen.add(key);
+        const id = await newOfferId("agent-price-", productId, key);
+        const result = await db.run(sql`INSERT INTO comparison_submissions
+          (id, product_id, offer_data, contact_email, status, created_at)
+          SELECT ${id}, ${productId}, ${JSON.stringify(offer)}, ${contactEmail}, 'PENDING', ${timestamp}
+          WHERE EXISTS (SELECT 1 FROM comparison_products WHERE id = ${productId} AND status = 'PUBLISHED')
+          ON CONFLICT(id) DO NOTHING`);
+        if (result.meta.changes) ids.push(id);
+        else skipped++;
+      }
+      return { status: ids.length ? "PENDING" : "NO_NEW_OFFERS", submissionIds: ids, skipped };
     }
     case "get_review_status": {
       const { submissionId } = agentTools[5].schema.parse(raw);
@@ -134,6 +186,76 @@ export async function callAgentTool(db: Db, name: string, raw: unknown): Promise
         .from(comparisonSubmissions).where(eq(comparisonSubmissions.id, submissionId)).limit(1);
       if (!submission) throw new Error("Submission not found.");
       return { submission };
+    }
+    case "add_draft_seller_offers": {
+      const { productId, offers } = agentTools[6].schema.parse(raw);
+      const [product] = await db.select({ status: comparisonProducts.status }).from(comparisonProducts)
+        .where(eq(comparisonProducts.id, productId)).limit(1);
+      if (product?.status !== "DRAFT") throw new Error("Draft not found or product is no longer a draft.");
+      const existing = await db.select().from(comparisonOffers).where(eq(comparisonOffers.productId, productId));
+      const seen = new Set(existing.map((offer) => sellerListingKey(offer)));
+      const added = [];
+      let skipped = 0;
+      const timestamp = Math.floor(Date.now() / 1000);
+      for (const offer of offers) {
+        const key = sellerListingKey({ sellerName: offer.sellerName, productUrl: offer.productUrl || null });
+        if (seen.has(key)) { skipped++; continue; }
+        seen.add(key);
+        const id = await newOfferId("agent-offer-", productId, key);
+        const v = offerValues(productId, offer, 0);
+        const result = await db.run(sql`INSERT INTO comparison_offers
+          (id, product_id, seller_name, price, offer_type, coverage, county_id, county_name,
+           location_name, product_url, address, contact_phone, delivery, condition, sort_order, created_at, updated_at)
+          SELECT ${id}, ${productId}, ${v.sellerName}, ${v.price}, ${v.offerType}, ${v.coverage}, ${v.countyId}, ${v.countyName},
+            ${v.locationName}, ${v.productUrl}, ${v.address}, ${v.contactPhone}, ${v.delivery}, ${v.condition},
+            (SELECT coalesce(max(sort_order), -1) + 1 FROM comparison_offers WHERE product_id = ${productId}),
+            ${timestamp}, ${timestamp}
+          WHERE EXISTS (SELECT 1 FROM comparison_products WHERE id = ${productId} AND status = 'DRAFT')
+           AND (SELECT count(*) FROM comparison_offers WHERE product_id = ${productId}) < 30
+          ON CONFLICT(id) DO NOTHING`);
+        if (result.meta.changes) added.push(id);
+        else skipped++;
+      }
+      return { productId, addedOfferIds: added, skipped };
+    }
+    case "add_draft_images": {
+      if (!canPublish) throw new Error("Publishing access is required for images.");
+      const { productId, images } = agentTools[7].schema.parse(raw);
+      const [product] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, productId)).limit(1);
+      if (product?.status !== "DRAFT") throw new Error("Draft not found or product is no longer a draft.");
+      const existing = storedImageUrls(product.imageUrls, product.imageUrl);
+      const seen = new Set(existing);
+      const additions = images.filter((item) => {
+        if (seen.has(item.imageUrl)) return false;
+        seen.add(item.imageUrl);
+        return true;
+      });
+      const combined = [...existing, ...additions.map((item) => item.imageUrl)];
+      if (combined.length > 5) throw new Error("A product can contain at most five images.");
+      if (additions.length) {
+        const [updated] = await db.update(comparisonProducts).set({ imageUrl: combined[0], imageUrls: JSON.stringify(combined),
+          agentImageSources: JSON.stringify([...activeImageSources(product.agentImageSources, existing), ...additions]), updatedAt: new Date(),
+        }).where(and(eq(comparisonProducts.id, productId), eq(comparisonProducts.status, "DRAFT"),
+          eq(comparisonProducts.imageUrls, product.imageUrls), sql`${comparisonProducts.imageUrl} IS ${product.imageUrl}`,
+          eq(comparisonProducts.agentImageSources, product.agentImageSources))).returning({ id: comparisonProducts.id });
+        if (!updated) throw new Error("The product images changed. Read the draft and retry.");
+      }
+      return { productId, status: "DRAFT", imagesAdded: additions.length, imageCount: combined.length };
+    }
+    case "publish_comparison_product": {
+      if (!canPublish) throw new Error("Publishing access is required.");
+      const { productId } = agentTools[8].schema.parse(raw);
+      const [updated] = await db.update(comparisonProducts).set({ status: "PUBLISHED", updatedAt: new Date() })
+        .where(and(eq(comparisonProducts.id, productId), eq(comparisonProducts.status, "DRAFT"),
+          sql`coalesce(${comparisonProducts.slug}, '') <> ''`,
+          sql`exists (select 1 from comparison_offers where product_id = ${productId})`))
+        .returning({ slug: comparisonProducts.slug });
+      if (updated?.slug) return { productId, status: "PUBLISHED", publicUrl: "https://store254.co.ke/compare/" + encodeURIComponent(updated.slug) };
+      const [existing] = await db.select({ status: comparisonProducts.status, slug: comparisonProducts.slug })
+        .from(comparisonProducts).where(eq(comparisonProducts.id, productId)).limit(1);
+      if (existing?.status === "PUBLISHED" && existing.slug)
+        return { productId, status: "PUBLISHED", alreadyPublished: true, publicUrl: "https://store254.co.ke/compare/" + encodeURIComponent(existing.slug) };
+      throw new Error("Only an unpublished draft with a public link and at least one seller offer can be published.");
     }
     default: throw new Error("Unknown tool.");
   }

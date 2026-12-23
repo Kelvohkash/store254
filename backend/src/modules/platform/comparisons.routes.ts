@@ -30,7 +30,8 @@ async function readProduct(c: Context<AppEnv>, slug: string) {
     .where(and(eq(comparisonProducts.status, "PUBLISHED"), eq(comparisonProducts.slug, slug))).limit(1);
   if (!product) return null;
   const offers = await readLocatedOffers(db, [product.id]);
-  return { ...product, offers };
+  const { agentImageSources: _provenance, ...publicProduct } = product;
+  return { ...publicProduct, offers };
 }
 
 comparisonsRouter.get("/slug/:slug", async (c) => {
@@ -64,7 +65,9 @@ comparisonsRouter.get("/", async (c) => {
   }
   return c.json({
     success: true,
-    data: products.map((product) => ({ ...product, offers: offersByProduct.get(product.id) || [] })),
+    data: products.map(({ agentImageSources: _provenance, ...product }) => ({
+      ...product, offers: offersByProduct.get(product.id) || [],
+    })),
     categories,
   });
 });

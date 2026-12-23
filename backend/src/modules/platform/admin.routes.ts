@@ -25,6 +25,7 @@ import { comparisonCategories, comparisonOffers, comparisonProducts, comparisonS
 import { handleComparisonMcp } from "./comparison-mcp";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { approveComparisonOffer } from "./comparison-approval";
+import { activeImageSources } from "./comparison-agent-media";
 import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
 import { linkNeighborsForNewLocation } from "./locations.service";
 import {
@@ -713,13 +714,14 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
   const db = createDb(c.env.DB);
   const id = c.req.param("id");
-  const [existing] = await db.select({ id: comparisonProducts.id, imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
+  const [existing] = await db.select({ id: comparisonProducts.id, imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls, agentImageSources: comparisonProducts.agentImageSources }).from(comparisonProducts).where(eq(comparisonProducts.id, id)).limit(1);
   if (!existing) throw new AppError("Comparison product not found.", 404, "COMPARISON_NOT_FOUND");
   const body = c.req.valid("json");
   const now = new Date();
   const submittedImages = Array.isArray(body.imageUrls) ? body.imageUrls : [];
   const nextImageUrls = submittedImages.length ? submittedImages : (body.imageUrl ? [body.imageUrl] : []);
-  await db.update(comparisonProducts).set({
+  const offers = comparisonOfferValues(id, Array.isArray(body.offers) ? body.offers : []);
+  await db.batch([db.update(comparisonProducts).set({
     title: body.title,
     description: body.description,
     slug: `${comparisonSlug(body.title)}-${id.slice(0, 8)}`,
@@ -727,14 +729,14 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
     attributes: JSON.stringify(body.attributes),
     imageUrl: nextImageUrls[0] || null,
     imageUrls: JSON.stringify(nextImageUrls),
+    agentImageSources: JSON.stringify(activeImageSources(existing.agentImageSources, nextImageUrls)),
     marketPrice: body.marketPrice ?? null,
     status: body.status,
     isFeatured: body.isFeatured,
     updatedAt: now,
-  }).where(eq(comparisonProducts.id, id));
-  await db.delete(comparisonOffers).where(eq(comparisonOffers.productId, id));
-  const offers = comparisonOfferValues(id, Array.isArray(body.offers) ? body.offers : []);
-  if (offers.length) await db.insert(comparisonOffers).values(offers);
+  }).where(eq(comparisonProducts.id, id)),
+  db.delete(comparisonOffers).where(eq(comparisonOffers.productId, id)),
+  ...offers.map((offer) => db.insert(comparisonOffers).values(offer))]);
   let previousImageUrls: string[] = [];
   try { previousImageUrls = JSON.parse(existing.imageUrls || "[]"); } catch { previousImageUrls = []; }
   if (!previousImageUrls.length && existing.imageUrl) previousImageUrls = [existing.imageUrl];

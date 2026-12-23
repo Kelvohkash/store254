@@ -28,26 +28,42 @@ const schemas: Record<string, unknown> = {
   submit_seller_prices: object({ productId: string(64), contactEmail: { type: "string", format: "email" },
     offers: array(offer, 30) }, ["productId", "contactEmail", "offers"]),
   get_review_status: object({ submissionId: string(64) }, ["submissionId"]),
+  add_draft_seller_offers: object({ productId: string(64), offers: array(offer, 30) }, ["productId", "offers"]),
+  add_draft_images: object({ productId: string(64), images: array(object({
+    imageUrl: string(2048), manufacturerPage: string(2048), rightsUrl: string(2048),
+    licenseBasis: { type: "string", enum: ["MANUFACTURER_REUSE_TERMS", "WRITTEN_PERMISSION", "OPEN_LICENSE"] },
+  }, ["imageUrl", "manufacturerPage", "rightsUrl", "licenseBasis"]), 5) }, ["productId", "images"]),
+  publish_comparison_product: object({ productId: string(64), confirmPublish: { type: "boolean", const: true } }, ["productId", "confirmPublish"]),
 };
-const toolPresentation: Record<string, { title: string; readOnlyHint: boolean }> = {
+const toolPresentation: Record<string, { title: string; readOnlyHint: boolean; destructiveHint?: boolean }> = {
   search_products: { title: "Search comparison products", readOnlyHint: true },
   get_product: { title: "Get comparison product", readOnlyHint: true },
   create_product_drafts: { title: "Create product drafts", readOnlyHint: false },
   update_product_draft: { title: "Update product draft", readOnlyHint: false },
   submit_seller_prices: { title: "Submit seller prices for review", readOnlyHint: false },
   get_review_status: { title: "Check price review status", readOnlyHint: true },
+  add_draft_seller_offers: { title: "Add seller offers to an existing draft", readOnlyHint: false },
+  add_draft_images: { title: "Add approved manufacturer images to a draft", readOnlyHint: false },
+  publish_comparison_product: { title: "Publish one Store254 comparison", readOnlyHint: false, destructiveHint: true },
 };
 const requestSchema = z.object({
   jsonrpc: z.literal("2.0"), id: z.union([z.string(), z.number()]).optional(),
   method: z.string(), params: z.record(z.unknown()).optional(),
 });
-const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. Submit new products as drafts with create_product_drafts. For existing published products, use submit_seller_prices only when the user provides a contact email for review. Ask the user before submitting if they have not requested submission. Publishing and photos remain manual in Super Admin.`;
+const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. Submit new products as drafts with create_product_drafts. Append verified missing offers to existing drafts with add_draft_seller_offers. For existing published products, use submit_seller_prices only with an approved contact email. Ask before submitting if the user has not requested submission. No images or publishing as part of this research workflow.`;
 
 function rpcError(id: string | number | undefined, code: number, message: string) {
   return { jsonrpc: "2.0", ...(id === undefined ? {} : { id }), error: { code, message } };
 }
 
-export async function handleComparisonMcp(c: Context<AppEnv>): Promise<Response> {
+const publisherTools = new Set(["add_draft_images", "publish_comparison_product"]);
+
+export function comparisonMcpHandler(canPublish = false) {
+  return (c: Context<AppEnv>) => handleRpc(c, canPublish);
+}
+export const handleComparisonMcp = comparisonMcpHandler();
+
+async function handleRpc(c: Context<AppEnv>, canPublish: boolean): Promise<Response> {
   if (!c.env?.DB) return c.json(rpcError(undefined, -32603, "Database unavailable."), 503);
   let raw: unknown;
   try { raw = await c.req.json(); } catch { return c.json(rpcError(undefined, -32700, "Parse error."), 400); }
@@ -65,26 +81,31 @@ export async function handleComparisonMcp(c: Context<AppEnv>): Promise<Response>
       const version = String(params.protocolVersion || "");
       result = { protocolVersion: supported.includes(version) ? version : supported[0],
         capabilities: { tools: {}, prompts: {} }, serverInfo: { name: "store254-comparisons", version: "1.0.0" },
-        instructions: "Research with your own browsing tools. Store254 tools create drafts or review submissions only. Never add images or publish." };
+        instructions: "Research with your own browsing tools and check the exact model and existing sellers. Seller prices for live products are queued for review. Only a separate publishing connection can add explicitly reusable manufacturer images to drafts or publish a specifically authorized item." };
       break;
     }
     case "ping": result = {}; break;
     case "tools/list":
-      result = { tools: agentTools.map(tool => ({ name: tool.name, title: toolPresentation[tool.name].title,
-        description: tool.description, inputSchema: schemas[tool.name],
-        annotations: { title: toolPresentation[tool.name].title, readOnlyHint: toolPresentation[tool.name].readOnlyHint } })) };
+      result = { tools: agentTools.filter(tool => canPublish || !publisherTools.has(tool.name))
+        .map(tool => ({ name: tool.name, title: toolPresentation[tool.name].title,
+          description: tool.description, inputSchema: schemas[tool.name],
+          annotations: { ...toolPresentation[tool.name] } })) };
       break;
     case "tools/call": {
       const name = String(params.name || "");
       if (!agentTools.some(tool => tool.name === name)) return c.json(rpcError(id, -32602, "Unknown tool."));
+      if (publisherTools.has(name) && !canPublish)
+        return c.json(rpcError(id, -32003, "This connection does not have Store254 publishing access."));
       try {
-        const data = await callAgentTool(createDb(c.env.DB), name, params.arguments ?? {});
+        const data = await callAgentTool(createDb(c.env.DB), name, params.arguments ?? {}, canPublish);
         result = { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
       } catch (error) {
         const message = error instanceof z.ZodError
           ? error.issues.map(issue => (issue.path.join(".") || "input") + ": " + issue.message).join("; ")
           : error instanceof Error && ["Product not found.", "Draft not found or product is no longer a draft.",
-              "A published product is required for price review.", "Submission not found."].includes(error.message)
+              "A published product is required for price review.", "Submission not found.",
+              "A product can contain at most five images.", "The product images changed. Read the draft and retry.",
+              "Only an unpublished draft with a public link and at least one seller offer can be published."].includes(error.message)
             ? error.message : "Could not complete the comparison operation.";
         result = { isError: true, content: [{ type: "text", text: message }] };
       }
