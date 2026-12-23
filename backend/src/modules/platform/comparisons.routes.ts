@@ -15,6 +15,21 @@ import { getStaticConstituencies } from "./kenya-static-data";
 import { AppError } from "../../security/error-handler";
 import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 
+import { activeImageSources, storedImageUrls } from "./comparison-agent-media";
+import { icecatFairUse, icecatImagePattern, icecatLicense, readIcecatPreviewImage } from "./comparison-icecat-preview";
+
+type ComparisonMediaRow = Pick<typeof comparisonProducts.$inferSelect,
+  "id" | "imageUrl" | "imageUrls" | "agentImageSources" | "brand" | "model">;
+
+function licensedGallerySources(product: ComparisonMediaRow) {
+  const existing = storedImageUrls(product.imageUrls, product.imageUrl);
+  return activeImageSources(product.agentImageSources, existing).filter(source =>
+    icecatImagePattern.exec(source.imageUrl)?.[1] === product.id &&
+    source.source === "Open Icecat" && source.license === icecatLicense &&
+    source.brand === product.brand && source.mpn === product.model &&
+    /^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(source.attribution));
+}
+
 export const comparisonsRouter = new Hono<AppEnv>();
 comparisonsRouter.route("/product-requests", comparisonProductRequestsRouter);
 
@@ -89,8 +104,32 @@ async function readProduct(c: Context<AppEnv>, slug: string) {
   if (!product) return null;
   const offers = await readLocatedOffers(db, [product.id]);
   const { agentImageSources: _provenance, canonicalKey: _canonical, ...publicProduct } = product;
-  return { ...publicProduct, offers };
+  const licensed = licensedGallerySources(product);
+  const images = storedImageUrls(product.imageUrls, product.imageUrl)
+    .filter(url => !icecatImagePattern.test(url) || licensed.some(source => source.imageUrl === url));
+  return { ...publicProduct, imageUrl: images[0] ?? null, imageUrls: JSON.stringify(images), offers,
+    icecatAttribution: [...new Set(licensed.map(source => String(source.attribution)))] };
 }
+
+// Every byte request rechecks publication and the exact approved stored reference.
+comparisonsRouter.get("/icecat-image/:id/:asset", async (c) => {
+  const denied = () => c.text("Image unavailable", 404, { "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex, nofollow, noai, noimageai" });
+  const match = icecatImagePattern.exec(new URL(c.req.url).pathname);
+  if (!match || !c.env?.DB || !c.env.MEDIA_BUCKET) return denied();
+  const [, id, assetId, hash] = match;
+  const [product] = await createDb(c.env.DB).select().from(comparisonProducts)
+    .where(and(eq(comparisonProducts.id, id), eq(comparisonProducts.status, "PUBLISHED"))).limit(1);
+  if (!product || !licensedGallerySources(product).some(source => source.imageUrl === match[0])) return denied();
+  const media = await readIcecatPreviewImage(c.env.MEDIA_BUCKET, product, assetId, hash);
+  if (!media) return denied();
+  return new Response(media.bytes, { headers: {
+    "Content-Type": media.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin", "X-Robots-Tag": "noindex, nofollow, noai, noimageai",
+    "Link": "<" + icecatLicense + '>; rel="license", <' + icecatFairUse + '>; rel="terms-of-service"',
+    "X-Image-Attribution": media.attribution,
+  } });
+});
 
 comparisonsRouter.get("/slug/:slug", async (c) => {
   const product = await readProduct(c, c.req.param("slug"));
@@ -140,9 +179,16 @@ comparisonsRouter.get("/", async (c) => {
   }
   return c.json({
     success: true,
-    data: products.map(({ agentImageSources: _provenance, canonicalKey: _canonical, ...product }) => ({
-      ...product, offers: offersByProduct.get(product.id) || [],
-    })),
+    // Keep the licensed image out of the ordinary image field. Only an
+    // attribution-aware card can opt in to a bundled image-and-credit pair.
+    data: products.map(({ agentImageSources, canonicalKey: _canonical, ...product }) => {
+      const images = storedImageUrls(product.imageUrls, product.imageUrl).filter(url => !icecatImagePattern.test(url));
+      const licensed = !images.length && c.req.query("licensedPhotos") === "1"
+        ? licensedGallerySources({ ...product, agentImageSources })[0] : undefined;
+      return { ...product, imageUrl: images[0] ?? null, imageUrls: JSON.stringify(images),
+        ...(licensed ? { icecatCard: { imageUrl: String(licensed.imageUrl), attribution: String(licensed.attribution) } } : {}),
+        offers: offersByProduct.get(product.id) || [] };
+    }),
     categories,
     ...(pagination ? { pagination } : {}),
   });

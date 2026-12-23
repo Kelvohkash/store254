@@ -9,7 +9,8 @@ async function fixture(mutator?: (manifest: any) => void, corrupt = false) {
   const key = prefix + "123-" + hash.slice(0,16) + ".jpg";
   const manifest = { brand: "Epson", mpn: "C11CJ67418", state: "PRIVATE_STAGING_NOT_APPROVED_FOR_PUBLICATION",
     source: "Open Icecat", license: "https://iceclog.com/open-content-license/",
-    assets: [{ assetId:"123", key, sha256:hash, bytes:8, type:"image/jpeg", private:false, main:true,position:1 }] };
+    fairUse: "https://iceclog.com/open-icecat-fair-use-policy/", disclaimer: "Content supplied as is without warranty.", attribution: "Database Right data-sheet 2026 Icecat. All rights reserved.",
+    assets: [{ assetId:"123", sourcePath:"https://images.icecat.biz/example.jpg", key, sha256:hash, bytes:8, type:"image/jpeg", private:false, main:true,position:1 }] };
   mutator?.(manifest);
   const calls:string[] = [];
   const bucket = {
@@ -28,7 +29,7 @@ describe("Icecat owner-only staged previews",()=>{
   it("matches the exact product and validates the image integrity", async()=>{
     const {bucket}=await fixture();
     expect((await readIcecatPreview(bucket,identity)).map(x=>x.assetId)).toEqual(["123"]);
-    expect(await readIcecatPreviewImage(bucket,identity,"cover")).toEqual({bytes,type:"image/jpeg"});
+    expect(await readIcecatPreviewImage(bucket,identity,"cover")).toEqual({bytes,type:"image/jpeg",attribution:"Database Right data-sheet 2026 Icecat. All rights reserved."});
     expect(await readIcecatPreviewImage(bucket,{...identity,model:"wrong"},"123")).toBeNull();
   });
   it("rejects cross-product object keys and private assets",async()=>{

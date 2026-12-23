@@ -39,6 +39,8 @@ const schemas: Record<string, unknown> = {
     imageUrl: string(2048), manufacturerPage: string(2048), rightsUrl: string(2048),
     licenseBasis: { type: "string", enum: ["MANUFACTURER_REUSE_TERMS", "WRITTEN_PERMISSION", "OPEN_LICENSE"] },
   }, ["imageUrl", "manufacturerPage", "rightsUrl", "licenseBasis"]), 5) }, ["productId", "images"]),
+  attach_icecat_gallery: object({ productId: string(64), brand: string(80), mpn: string(100, 2),
+    confirmDisplayRights: { type: "boolean", const: true } }, ["productId", "brand", "mpn", "confirmDisplayRights"]),
   publish_comparison_product: object({ productId: string(64), confirmPublish: { type: "boolean", const: true } }, ["productId", "confirmPublish"]),
 };
 const toolPresentation: Record<string, { title: string; readOnlyHint: boolean; destructiveHint?: boolean }> = {
@@ -50,6 +52,7 @@ const toolPresentation: Record<string, { title: string; readOnlyHint: boolean; d
   get_review_status: { title: "Check price review status", readOnlyHint: true },
   add_draft_seller_offers: { title: "Add seller offers to an existing draft", readOnlyHint: false },
   add_draft_images: { title: "Add approved manufacturer images to a draft", readOnlyHint: false },
+  attach_icecat_gallery: { title: "Attach licensed staged Open Icecat photos", readOnlyHint: false, destructiveHint: true },
   publish_comparison_product: { title: "Publish one Store254 comparison", readOnlyHint: false, destructiveHint: true },
 };
 const requestSchema = z.object({
@@ -62,7 +65,7 @@ function rpcError(id: string | number | undefined, code: number, message: string
   return { jsonrpc: "2.0", ...(id === undefined ? {} : { id }), error: { code, message } };
 }
 
-const publisherTools = new Set(["add_draft_images", "publish_comparison_product"]);
+const publisherTools = new Set(["add_draft_images", "attach_icecat_gallery", "publish_comparison_product"]);
 
 export function comparisonMcpHandler(canPublish = false) {
   return (c: Context<AppEnv>) => handleRpc(c, canPublish);
@@ -103,14 +106,15 @@ async function handleRpc(c: Context<AppEnv>, canPublish: boolean): Promise<Respo
       if (publisherTools.has(name) && !canPublish)
         return c.json(rpcError(id, -32003, "This connection does not have Store254 publishing access."));
       try {
-        const data = await callAgentTool(createDb(c.env.DB), name, params.arguments ?? {}, canPublish);
+        const data = await callAgentTool(createDb(c.env.DB), name, params.arguments ?? {}, canPublish, c.env.MEDIA_BUCKET);
         result = { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
       } catch (error) {
         const message = error instanceof z.ZodError
           ? error.issues.map(issue => (issue.path.join(".") || "input") + ": " + issue.message).join("; ")
           : error instanceof Error && ["Product not found.", "Draft not found or product is no longer a draft.",
               "A published product is required for price review.", "Submission not found.",
-              "A product can contain at most five images.", "The product images changed. Read the draft and retry.",
+              "The exact stored brand and manufacturer part number are required.", "Staged image storage is unavailable.",
+              "No eligible Open Icecat gallery is staged for this exact model.", "A product can contain at most five images.", "The product images changed. Read the draft and retry.",
               "Only an unpublished draft with a public link and at least one seller offer can be published."].includes(error.message)
             ? error.message : "Could not complete the comparison operation.";
         result = { isError: true, content: [{ type: "text", text: message }] };

@@ -37,6 +37,7 @@ export interface ComparisonProductPayload {
   slug?: string;
   imageUrl?: string | null;
   imageUrls?: string[] | string | null;
+  icecatAttribution?: string[];
   marketPrice?: number | string | null;
   attributes?: string | Record<string, unknown> | null;
   isFeatured?: boolean;
@@ -56,9 +57,12 @@ function sanitizeHttpUrl(raw: unknown): string {
   }
 }
 
+const isIcecatImage = (url: string) => /^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(url);
+
 function sanitizeImageUrl(raw: unknown): string {
   const value = String(raw || "").trim();
   if (!value || value.startsWith("//")) return "";
+  if (isIcecatImage(value)) return value;
   if (/^\/api\/media\/[^\s'"\\()\r\n]+$/i.test(value)) return value;
   return sanitizeHttpUrl(value);
 }
@@ -411,6 +415,9 @@ img{max-width:100%}
 .cmp-lightbox{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:1.25rem;background:rgba(10,24,17,.88);backdrop-filter:blur(8px)}
 .cmp-lightbox[hidden]{display:none!important}
 .cmp-lightbox img{max-width:min(94vw,1080px);max-height:86vh;border-radius:.85rem;background:#fff;object-fit:contain;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.cmp-license{font-size:.75rem;line-height:1.5;padding:.5rem;color:#263b2f;background:#f3f7f4;border-radius:.45rem}
+.cmp-license a{color:#115632;text-decoration:underline}
+.cmp-lightbox .cmp-license{max-width:min(94vw,1080px);margin-top:.35rem}
 .cmp-lightbox-close{position:fixed;top:1rem;right:1rem;width:2.6rem;height:2.6rem;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(15,35,25,.75);color:#fff;font-size:1.3rem;cursor:pointer;display:grid;place-items:center}
 
 /* Toast */
@@ -502,10 +509,15 @@ export function buildComparisonPageHtml(
   const title = escapeHtml(rawTitle);
   const canonicalUrl = `https://${PRIMARY_DOMAIN}/compare/${encodeURIComponent(slug)}`;
 
-  const productImages = normalizeImages(product);
+  const icecatCredits = (Array.isArray(product.icecatAttribution) ? product.icecatAttribution : [])
+    .filter(credit => typeof credit === "string" && /^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(credit));
+  const productImages = normalizeImages(product).filter(url => icecatCredits.length || !isIcecatImage(url));
+  const credit = productImages.some(isIcecatImage) ? `<div class="cmp-license">Open Icecat gallery photos. ${icecatCredits.map(escapeHtml).join(" ")} Supplied “as is” without warranty. <a href="https://iceclog.com/open-content-license/">Open Content License</a> · <a href="https://iceclog.com/open-icecat-fair-use-policy/">Fair Use Policy</a></div>` : "";
   const primaryImage = productImages[0] || "";
-  const ogImageUrl = primaryImage
-    ? primaryImage.startsWith("/") ? `https://${PRIMARY_DOMAIN}${primaryImage}` : primaryImage
+  const shareImages = productImages.filter(url => !isIcecatImage(url));
+  const shareImage = shareImages[0] || "";
+  const ogImageUrl = shareImage
+    ? shareImage.startsWith("/") ? `https://${PRIMARY_DOMAIN}${shareImage}` : shareImage
     : "";
   const ogImageMeta = ogImageUrl
     ? `<meta property="og:image" content="${escapeHtml(ogImageUrl)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImageUrl)}">`
@@ -677,8 +689,8 @@ export function buildComparisonPageHtml(
     name: rawTitle,
     description: rawMetaDesc,
     url: canonicalUrl,
-    ...(productImages.length
-      ? { image: productImages.map((src) => (src.startsWith("/") ? `https://${PRIMARY_DOMAIN}${src}` : src)) }
+    ...(shareImages.length
+      ? { image: shareImages.map((src) => (src.startsWith("/") ? `https://${PRIMARY_DOMAIN}${src}` : src)) }
       : {}),
     ...(structuredOffers.length > 1 ? {
       offers: { "@type": "AggregateOffer", priceCurrency: "KES", lowPrice: lowestPrice, highPrice: highestPrice,
@@ -786,7 +798,7 @@ export function buildComparisonPageHtml(
           ${fullSpecsSectionHtml ? `<a class="cmp-btn cmp-btn-secondary" href="#specifications">Product specs</a>` : ""}
         </div>
       </div>
-      ${productImages.length ? `<div class="cmp-card cmp-gallery-card">${galleryHtml}</div>` : ""}
+      ${productImages.length ? `<div class="cmp-card cmp-gallery-card">${galleryHtml}${credit}</div>` : ""}
     </section>
 
     <div class="cmp-detail-grid${fullSpecsSectionHtml ? " has-specs" : ""}">
@@ -875,7 +887,7 @@ export function buildComparisonPageHtml(
 
   <div id="cmp-lightbox" class="cmp-lightbox" role="dialog" aria-modal="true" aria-label="Full-size product photo" hidden>
     <button type="button" id="cmp-lightbox-close" class="cmp-lightbox-close" aria-label="Close photo">&times;</button>
-    <img id="cmp-lightbox-img" src="" alt="${title}">
+    <div><img id="cmp-lightbox-img" src="" alt="${title}">${credit}</div>
   </div>
   <div id="cmp-toast" class="cmp-toast" role="status" aria-live="polite" hidden></div>
 

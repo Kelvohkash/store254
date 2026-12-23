@@ -10,7 +10,7 @@ type OfferRow = {
 // Explicit reviewed retail hosts only. Marketplace search pages and unknown hosts are not fetched.
 const RETAIL_HOSTS = new Set([
   "overtech.co.ke", "skymall.co.ke", "kitalisuppliersltd.com", "benvicelectronics.net",
-  "vitron.ke", "digitalstore.co.ke", "phonepoint.co.ke", "shopit.co.ke",
+  "vitron.ke", "digitalstore.co.ke", "phonepoint.co.ke", // Shopit displays tax-exclusive and inclusive amounts; hold saved consumer prices until tax-aware parsing is supported.
   "nairobiappliances.co.ke", "jumbomart.co.ke", "urbanappliances.co.ke", "hotpoint.co.ke",
   "dinowelectronics.com", "opalnet.co.ke", "lgbypedaca.co.ke", "venstore.co.ke", "jumia.co.ke",
 ]);

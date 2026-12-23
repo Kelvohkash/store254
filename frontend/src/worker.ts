@@ -273,7 +273,7 @@ export default {
         })
       );
 
-      if (url.pathname.startsWith("/auth/")) {
+      if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/api/platform/comparisons/icecat-image/")) {
         return apiResponse;
       }
       // Allow Googlebot-Image on public product photos (/api/media/*) & cache immutable responses at edge.

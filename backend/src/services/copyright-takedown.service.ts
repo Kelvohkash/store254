@@ -1,4 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { comparisonProducts } from "../db/schema/price-comparisons";
+import { activeImageSources, storedImageUrls } from "../modules/platform/comparison-agent-media";
+import { icecatImagePattern, icecatRevocationKey } from "../modules/platform/comparison-icecat-preview";
+import { AppError } from "../security/error-handler";
 import type { Database } from "../db";
 import { tenants } from "../db/schema/tenants";
 import { items } from "../db/schema/items";
@@ -32,6 +36,9 @@ export function extractMediaReference(rawUrl: string): MediaReference {
     pathname = trimmed.split(/[?#]/)[0] || trimmed;
   }
 
+  if (icecatImagePattern.test(pathname) && (!/^https?:\/\//i.test(trimmed) || trimmed.startsWith("https://store254.co.ke/"))) {
+    return { normalizedMediaPath: pathname, r2Key: null, tenantIdFromUrl: null };
+  }
   const match = pathname.match(/^\/api\/media\/([^/]+)\/([^/?#]+)$/);
   if (!match) {
     return { normalizedMediaPath: null, r2Key: null, tenantIdFromUrl: null };
@@ -101,6 +108,32 @@ export async function executeImageTakedown(
     reportId?: string | null;
   }
 ): Promise<TakedownResult> {
+  const reference = options.reportedImageUrl.trim();
+  let path = reference.split(/[?#]/)[0];
+  if (/^https?:\/\//i.test(reference)) {
+    try {
+      const url = new URL(reference);
+      if (url.origin === "https://store254.co.ke") path = url.pathname;
+    } catch { /* Not a local comparison image reference. */ }
+  }
+  const licensed = icecatImagePattern.exec(path);
+  if (licensed) {
+    if (!mediaBucket) throw new AppError("Licensed image revocation storage is unavailable.", 503);
+    const [product] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, licensed[1])).limit(1);
+    const current = product ? storedImageUrls(product.imageUrls, product.imageUrl) : [];
+    const sources = product ? activeImageSources(product.agentImageSources, current) : [];
+    if (!product || !sources.some(src => src.imageUrl === path && src.source === "Open Icecat"))
+      throw new AppError("This licensed reference is not attached to the product.", 404);
+    // Block the exact image from being served or added again; keep the source
+    // object private pending any retention or provider requirements.
+    await mediaBucket.put(icecatRevocationKey(licensed[3]), "revoked", { httpMetadata: { cacheControl: "private, no-store" } });
+    const remaining = current.filter(url => url !== path);
+    const changed = await db.update(comparisonProducts).set({imageUrl: remaining[0] ?? null,
+      imageUrls: JSON.stringify(remaining), agentImageSources: JSON.stringify(sources.filter(src => src.imageUrl !== path)),
+      updatedAt: new Date()}).where(and(eq(comparisonProducts.id, product.id), eq(comparisonProducts.imageUrls, product.imageUrls),
+        eq(comparisonProducts.agentImageSources, product.agentImageSources))).returning({id: comparisonProducts.id});
+    return {tenantId:null, itemsUpdated:changed.length, settingsCleared:0, r2Deleted:false, r2Key:null, storeSuspended:false};
+  }
   const mediaRef = extractMediaReference(options.reportedImageUrl);
   let targetTenantId = options.tenantIdHint || mediaRef.tenantIdFromUrl || null;
 

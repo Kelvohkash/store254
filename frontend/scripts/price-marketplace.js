@@ -74,7 +74,11 @@
  function makeCard(row){
   const p=row.product,card=el("article",undefined,"product-card"),media=el("a",undefined,"product-media");
   media.href=scopedUrl(p);media.setAttribute("aria-label","View "+p.title);
-  const imgUrl=imageFor(p);const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
+  const licensed=p.icecatCard;
+  const hasLicensed=licensed&&/^\/api\/platform\/comparisons\/icecat-image\/[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}$/.test(licensed.imageUrl)
+   &&/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(licensed.attribution);
+  const ownImage=imageFor(p);const usesLicensed=hasLicensed&&(!ownImage||ownImage===location.origin+"/");
+  const imgUrl=usesLicensed?safeUrl(licensed.imageUrl):ownImage;const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
   if(imgUrl&&imgUrl!==location.origin+"/"){
    const img=el("img");img.loading="lazy";img.alt=p.title;img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>media.replaceChildren(placeholder()),{once:true});img.src=imgUrl;media.append(img);
   }else media.append(placeholder());
@@ -82,6 +86,12 @@
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No active prices":money(row.min)));
   const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s"),"product-meta");
   const visit=el("a","Compare sellers","button secondary");visit.href=scopedUrl(p);
+  if(usesLicensed){
+   const credit=el("div","Open Icecat photo. "+licensed.attribution+" Supplied as is, without warranty. ","product-meta");
+   const license=el("a","License");license.href="https://iceclog.com/open-content-license/";
+   const fairUse=el("a","Fair use");fairUse.href="https://iceclog.com/open-icecat-fair-use-policy/";
+   credit.append(license,document.createTextNode(" · "),fairUse);body.append(credit);
+  }
   body.append(cat,h,price,meta);
   if(state.town&&row.nearest){body.append(el("div",ringLabel(row.nearest),"product-meta location-badge"));if(row.nearest.ring<5&&row.offers[0]&&ringInfo(row.offers[0]).ring!==row.nearest.ring)body.append(el("div","Lowest price may be from a farther seller.","product-meta"));}
   else if(state.county)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
@@ -170,7 +180,7 @@
   const products=new Map();let page=1;
   try{
    for(;;){
-    const r=await fetch("/api/platform/comparisons?page="+page+"&limit=50"),d=await r.json();if(!r.ok||!d.success||!Array.isArray(d.data))throw Error();
+    const r=await fetch("/api/platform/comparisons?page="+page+"&limit=50&licensedPhotos=1"),d=await r.json();if(!r.ok||!d.success||!Array.isArray(d.data))throw Error();
     const categories=new Map((d.categories||[]).map(c=>[c.id,c.name]));
     for(const p of d.data){if(p.status==="PUBLISHED"&&/^[a-z0-9-]+$/i.test(String(p.slug||"")))products.set(p.id,{...p,categoryName:categories.get(p.categoryId)||"Product"});}
     if(!d.pagination?.hasMore||page>=100)break;

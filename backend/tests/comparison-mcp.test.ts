@@ -2,6 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { readFileSync } from "node:fs";
+import { callAgentTool } from "../src/modules/platform/comparison-agent.service";
+import { comparisonsRouter } from "../src/modules/platform/comparisons.routes";
+import { icecatFairUse, icecatLicense } from "../src/modules/platform/comparison-icecat-preview";
+import { createDb } from "../src/db";
+import { executeImageTakedown } from "../src/services/copyright-takedown.service";
 import { handleComparisonMcp } from "../src/modules/platform/comparison-mcp";
 import { comparisonOAuth } from "../src/modules/platform/comparison-oauth";
 import { sign } from "hono/jwt";
@@ -64,6 +69,75 @@ describe("Store254 comparison MCP", () => {
     }
   });
   afterAll(() => sqlite.close());
+
+  it("attaches verified Icecat references without public bytes before publication and revokes on removal", async () => {
+    const data = new Uint8Array([255, 216, 255, 224, 1, 2, 255, 217]);
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)))
+      .map(n => n.toString(16).padStart(2, "0")).join("");
+    const prefix = "icecat-staging/v1/testbrand/ab-42/";
+    const key = prefix + "123-" + hash.slice(0, 16) + ".jpg";
+    const manifestKey = prefix + "manifest-1760000000000.json";
+    const credit = "Database Right data-sheet 2026 Icecat. All rights reserved.";
+    const manifest = { brand: "TestBrand", mpn: "AB-42", source: "Open Icecat", license: icecatLicense, fairUse: icecatFairUse,
+      attribution: credit, disclaimer: "Content supplied as is without warranty.",
+      state: "PRIVATE_STAGING_NOT_APPROVED_FOR_PUBLICATION",
+      assets: [{ assetId: "123", key, sha256: hash, bytes: data.byteLength, type: "image/jpeg", main: true,
+        private: false, sourcePath: "https://images.icecat.biz/img/fixture.jpg" }] };
+    const meta = { size: data.byteLength, httpMetadata: { contentType: "image/jpeg" } };
+    const revoked = new Set<string>();
+    const bucket = {
+      async put(k: string) { revoked.add(k); },
+      async list(options: { prefix: string }) { return { objects: manifestKey.startsWith(options.prefix) ? [{ key: manifestKey, size: 1200 }] : [] }; },
+      async head(k: string) { return k === key ? meta : revoked.has(k) ? { size: 7 } : null; },
+      async get(k: string) { return k === manifestKey ? { async json() { return manifest; } }
+        : k === key ? { ...meta, async arrayBuffer() { return data.buffer; } } : null; },
+    } as unknown as R2Bucket;
+    sqlite.exec(readFileSync(new URL("../drizzle/0011_lying_speed.sql", import.meta.url), "utf8").split("ALTER TABLE")[0]);
+    const id = "icecat-fixture";
+    const owned = "/api/media/platform/comparison-owned.jpg";
+    sqlite.prepare("INSERT INTO comparison_products (id,title,slug,status,brand,model,image_url,image_urls,created_at,updated_at) values (?,?,?,'DRAFT',?,?,?,?,1,1)")
+      .run(id, "Icecat fixture TestBrand AB-42", "icecat-fixture", "TestBrand", "AB-42", owned, JSON.stringify([owned]));
+    const attach = { productId: id, brand: "testbrand", mpn: "ab-42", confirmDisplayRights: true };
+    const dbObject = createDb(db);
+    const attachCall = (raw: unknown, canPublish = true) => callAgentTool(dbObject, "attach_icecat_gallery", raw, canPublish, bucket);
+    const denied = await rpc("tools/call", { name: "attach_icecat_gallery", arguments: attach });
+    expect(denied.error.code).toBe(-32003);
+    await expect(attachCall(attach, false)).rejects.toThrow("Publishing access");
+    await expect(attachCall({ ...attach, mpn: "AB-43" })).rejects.toThrow("exact stored brand");
+    await expect(attachCall({ ...attach, confirmDisplayRights: false })).rejects.toThrow();
+    await expect(attachCall(attach)).resolves.toMatchObject({ imagesAdded: 1, imageCount: 2 });
+    await expect(attachCall(attach)).resolves.toMatchObject({ imagesAdded: 0, imageCount: 2 });
+    const row = sqlite.prepare("SELECT image_url, image_urls FROM comparison_products WHERE id=?").get(id) as any;
+    const [, licensed] = JSON.parse(row.image_urls);
+    expect(row.image_url).toBe(owned);
+    const authorizedRead = await callAgentTool(dbObject, "get_product", { productId: id }, true, bucket) as any;
+    expect(authorizedRead.product.imageUrls).toEqual([owned]);
+    const publicApp = new Hono<AppEnv>();
+    publicApp.route("/api/platform/comparisons", comparisonsRouter);
+    const request = (path: string) => publicApp.request(path, {}, { DB: db, MEDIA_BUCKET: bucket });
+    expect((await request(licensed)).status).toBe(404);
+    sqlite.prepare("UPDATE comparison_products SET status='PUBLISHED' WHERE id=?").run(id);
+    const image = await request(licensed);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("Cache-Control")).toBe("no-store");
+    expect(image.headers.get("X-Robots-Tag")).toContain("noimageai");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(data);
+    expect((await request(licensed.replace(hash, "0".repeat(64)))).status).toBe(404);
+    const detail = await (await request("/api/platform/comparisons/slug/icecat-fixture")).json() as any;
+    expect(detail.data.icecatAttribution).toEqual([credit]);
+    expect(JSON.parse(detail.data.imageUrls)).toEqual([owned, licensed]);
+    const catalog = await (await request("/api/platform/comparisons")).json() as any;
+    expect(JSON.parse(catalog.data.find((p: any) => p.id === id).imageUrls)).toEqual([owned]);
+    sqlite.prepare("UPDATE comparison_products SET image_url=?, image_urls=? WHERE id=?").run(licensed, JSON.stringify([licensed]), id);
+    const creditedCatalog = await (await request("/api/platform/comparisons?licensedPhotos=1")).json() as any;
+    expect(creditedCatalog.data.find((p: any) => p.id === id).icecatCard).toEqual({ imageUrl: licensed, attribution: credit });
+    const removed = await executeImageTakedown(dbObject, bucket, { reportedImageUrl: "https://store254.co.ke" + licensed });
+    expect(removed.itemsUpdated).toBe(1);
+    expect(removed.r2Deleted).toBe(false);
+    expect((await request(licensed)).status).toBe(404);
+    await expect(attachCall(attach)).rejects.toThrow("No eligible Open Icecat gallery");
+    sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(id);
+  });
 
   it("advertises tools and creates image-free drafts", async () => {
     const init = await rpc("initialize", { protocolVersion: "2025-11-25" });

@@ -29,8 +29,8 @@ import { approveComparisonOffer } from "./comparison-approval";
 import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate,
   hasComparisonIdentityInput, normalizedComparisonTitle, validateComparisonIdentity } from "./comparison-identity";
 import { adminComparisonProductRequestsRouter } from "./comparison-product-requests.routes";
-import { activeImageSources } from "./comparison-agent-media";
-import { readIcecatPreview, readIcecatPreviewImage } from "./comparison-icecat-preview";
+import { activeImageSources, storedImageUrls } from "./comparison-agent-media";
+import { icecatImagePattern, readIcecatPreview, readIcecatPreviewImage } from "./comparison-icecat-preview";
 import { kenyaCounties, kenyaConstituencies, kenyaLocations } from "../../db/schema/kenya-locations";
 import { linkNeighborsForNewLocation } from "./locations.service";
 import {
@@ -101,7 +101,7 @@ const comparisonProductSchema = z.object({
   for (const imageUrl of imageUrls) {
     const uploadedComparisonImage = comparisonMediaKey(imageUrl);
     try {
-      if (!uploadedComparisonImage) {
+      if (!uploadedComparisonImage && !icecatImagePattern.test(imageUrl)) {
         const url = new URL(imageUrl);
         if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe protocol");
       }
@@ -747,6 +747,8 @@ platformAdminRouter.post("/comparisons", zValidator("json", comparisonProductSch
   const id = generateUUID();
   const now = new Date();
   const imageUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
+  if ([...imageUrls, body.imageUrl ?? ""].some(url => icecatImagePattern.test(url)))
+    throw new AppError("Attach staged Open Icecat photos through the authorized publisher tool.", 400);
   const offersInput = Array.isArray(body.offers) ? body.offers : [];
   const identity = comparisonIdentityValues(body);
   const duplicate = await findComparisonDuplicate(db, body.title, identity.canonicalKey);
@@ -803,6 +805,9 @@ platformAdminRouter.patch("/comparisons/:id", zValidator("json", comparisonProdu
   const now = new Date();
   const submittedImages = Array.isArray(body.imageUrls) ? body.imageUrls : [];
   const nextImageUrls = submittedImages.length ? submittedImages : (body.imageUrl ? [body.imageUrl] : []);
+  if (nextImageUrls.some(url => icecatImagePattern.test(url) && (identityChanged ||
+      !storedImageUrls(existing.imageUrls, existing.imageUrl).includes(url))))
+    throw new AppError("Existing Open Icecat photos may be removed, but not moved to a different model or added manually.", 400);
   const offers = comparisonOfferValues(id, Array.isArray(body.offers) ? body.offers : []);
   try {
     await db.batch([db.update(comparisonProducts).set({

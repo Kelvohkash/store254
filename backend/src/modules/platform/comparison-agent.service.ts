@@ -8,6 +8,8 @@ import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplic
 import { getStaticCounties } from "./kenya-static-data";
 import { activeImageSources, draftImageSchema, storedImageUrls } from "./comparison-agent-media";
 
+import { icecatImagePath, icecatImagePattern, icecatLicense, readIcecatPreview } from "./comparison-icecat-preview";
+
 type Db = ReturnType<typeof createDb>;
 
 const agentOfferSchema = z.object({
@@ -64,6 +66,9 @@ export const agentTools = [
     schema: draftImageSchema },
   { name: "publish_comparison_product", description: "Make one exact comparison draft public. Only use after the user explicitly authorizes publishing that item. Requires publishing scope.",
     schema: z.object({ productId: z.string().min(1).max(64), confirmPublish: z.literal(true) }).strict() },
+  { name: "attach_icecat_gallery", description: "Attach privately staged Open Icecat images for the exact existing brand and full manufacturer MPN, without replacing any original photos. Use only with documented public display rights and permission to attach these images. Does not publish a draft. Never use Icecat assets as AI input.",
+    schema: z.object({ productId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), brand: z.string().trim().min(1).max(80),
+      mpn: z.string().trim().min(2).max(100), confirmDisplayRights: z.literal(true) }).strict() },
 ] as const;
 
 function offerValues(productId: string, offer: z.output<typeof agentOfferSchema>, sortOrder: number) {
@@ -97,7 +102,7 @@ async function newOfferId(prefix: string, productId: string, key: string) {
   return prefix + [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, "0")).join("").slice(0, 48);
 }
 
-export async function callAgentTool(db: Db, name: string, raw: unknown, canPublish = false): Promise<unknown> {
+export async function callAgentTool(db: Db, name: string, raw: unknown, canPublish = false, mediaBucket?: R2Bucket): Promise<unknown> {
   switch (name) {
     case "search_products": {
       const { query, limit } = agentTools[0].schema.parse(raw);
@@ -116,8 +121,9 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
         .orderBy(asc(comparisonOffers.sortOrder));
       const { imageUrl, imageUrls, agentImageSources, canonicalKey: _canonical, ...details } = product;
       const images = storedImageUrls(imageUrls, imageUrl);
-      return { product: { ...details, imageCount: images.length,
-        ...(canPublish ? { imageUrls: images, imageSources: activeImageSources(agentImageSources, images) } : {}), offers } };
+      const nonIcecatImages = images.filter(url => !icecatImagePattern.test(url));
+      return { product: { ...details, imageCount: images.length, licensedGalleryImageCount: images.length - nonIcecatImages.length,
+        ...(canPublish ? { imageUrls: nonIcecatImages, imageSources: activeImageSources(agentImageSources, nonIcecatImages) } : {}), offers } };
     }
     case "create_product_drafts": {
       const { products } = agentTools[2].schema.parse(raw);
@@ -249,6 +255,32 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
         if (!updated) throw new Error("The product images changed. Read the draft and retry.");
       }
       return { productId, status: "DRAFT", imagesAdded: additions.length, imageCount: combined.length };
+    }
+    case "attach_icecat_gallery": {
+      if (!canPublish) throw new Error("Publishing access is required for images.");
+      const { productId, brand, mpn } = agentTools[9].schema.parse(raw);
+      const [product] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, productId)).limit(1);
+      if (!product || product.status === "ARCHIVED" || !product.brand || !product.model ||
+          brand.toLowerCase() !== product.brand.toLowerCase() || mpn.toUpperCase() !== product.model.toUpperCase())
+        throw new Error("The exact stored brand and manufacturer part number are required.");
+      if (!mediaBucket) throw new Error("Staged image storage is unavailable.");
+      const assets = await readIcecatPreview(mediaBucket, product);
+      if (!assets.length) throw new Error("No eligible Open Icecat gallery is staged for this exact model.");
+      const existing = storedImageUrls(product.imageUrls, product.imageUrl);
+      const additions = assets.map(asset => ({ imageUrl: icecatImagePath(productId, asset), source: "Open Icecat",
+        license: icecatLicense, attribution: asset.attribution, brand: product.brand, mpn: product.model }))
+        .filter(asset => !existing.includes(asset.imageUrl)).slice(0, Math.max(0, 5 - existing.length));
+      const combined = [...existing, ...additions.map(asset => asset.imageUrl)];
+      if (additions.length) {
+        const [updated] = await db.update(comparisonProducts).set({ imageUrl: combined[0], imageUrls: JSON.stringify(combined),
+          agentImageSources: JSON.stringify([...activeImageSources(product.agentImageSources, existing), ...additions]), updatedAt: new Date(),
+        }).where(and(eq(comparisonProducts.id, productId), eq(comparisonProducts.status, product.status),
+          eq(comparisonProducts.brand, product.brand), eq(comparisonProducts.model, product.model),
+          eq(comparisonProducts.imageUrls, product.imageUrls), sql`${comparisonProducts.imageUrl} IS ${product.imageUrl}`,
+          eq(comparisonProducts.agentImageSources, product.agentImageSources))).returning({ id: comparisonProducts.id });
+        if (!updated) throw new Error("The product images changed. Read the draft and retry.");
+      }
+      return { productId, status: product.status, imagesAdded: additions.length, imageCount: combined.length };
     }
     case "publish_comparison_product": {
       if (!canPublish) throw new Error("Publishing access is required.");

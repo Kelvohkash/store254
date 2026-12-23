@@ -24,6 +24,7 @@ describe("automatic price refresh",()=>{
   });
   it("only fetches reviewed HTTPS retail hosts and honors robots without following cross-domain redirects",async()=>{
     expect(approvedUrl("http://overtech.co.ke/product/tv")).toBeNull();
+    expect(approvedUrl("https://shopit.co.ke/epson-l3250-a4-wi-fi-aio-color-ink-tank-printer.html")).toBeNull(); // Do not replace a verified VAT-inclusive price with an ambiguous tax basis.
     for(const url of ["https://127.0.0.1/product/tv","https://overtech.co.ke.evil.example/item","https://x@overtech.co.ke/item","https://www.jumia.co.ke/slp/tv"]) expect(approvedUrl(url)).toBeNull();
     expect(robotsAllows("User-agent: *\nDisallow: /private\nAllow: /private/public","/private/public")).toBe(true);
     expect(robotsAllows("User-agent: *\nDisallow: /","/product/tv")).toBe(false);
