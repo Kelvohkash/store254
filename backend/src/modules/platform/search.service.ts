@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, inArray, lte, ne, notLike, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, inArray, lte, ne, notLike, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import * as schema from "../../db/schema";
 import {
@@ -12,6 +12,7 @@ import {
   tenants,
 } from "../../db/schema";
 import { haversineKm } from "./locations.service";
+import marketplaceCategories from "../../../../frontend/scripts/storefront/marketplace-categories.json";
 import {
   findStaticNearestLocation,
   findStaticNeighborsForLocation,
@@ -26,6 +27,7 @@ export type SearchSortMode = "smart" | "nearest" | "relevance" | "price_asc" | "
 
 export interface RippleSearchParams {
   q?: string;
+  category?: string;
   locationId?: string;
   countyId?: string;
   lat?: number;
@@ -38,6 +40,17 @@ export interface RippleSearchParams {
   minResults?: number;
   expand?: "auto" | "full";
   limit?: number;
+}
+
+export function marketplaceCategoryCondition(category?: string) {
+  const choice = marketplaceCategories.find((entry) => entry.id === category);
+  if (!choice) return undefined;
+  if (category === "services") return eq(items.itemType, "SERVICE");
+  let normalized = sql`lower(' ' || coalesce(${items.title}, '') || ' ' || coalesce(${categories.name}, '') || ' ')`;
+  for (const punctuation of ["-", "_", "/", "(", ")", ".", ",", ":"]) {
+    normalized = sql`replace(${normalized}, ${sql.raw("'" + punctuation + "'")}, ' ')`;
+  }
+  return or(...choice.terms.map(term => sql`${normalized} LIKE ${"%" + " " + term + " " + "%"}`));
 }
 
 const STOP_WORDS = new Set([
@@ -777,6 +790,7 @@ async function fetchCandidatesByFts(
         eq(tenants.status, "ACTIVE"),
         notLike(tenants.id, "tenant-demo-%"),
         filters.itemType ? eq(items.itemType, filters.itemType) : undefined,
+        marketplaceCategoryCondition(filters.category),
         typeof filters.minPrice === "number" ? gte(items.basePrice, filters.minPrice) : undefined,
         typeof filters.maxPrice === "number" ? lte(items.basePrice, filters.maxPrice) : undefined,
         filters.inStockOnly
@@ -800,6 +814,7 @@ async function fetchPublishedCatalogPool(
     eq(tenants.status, "ACTIVE"),
     notLike(tenants.id, "tenant-demo-%"),
     filters.itemType ? eq(items.itemType, filters.itemType) : undefined,
+        marketplaceCategoryCondition(filters.category),
     typeof filters.minPrice === "number" ? gte(items.basePrice, filters.minPrice) : undefined,
     typeof filters.maxPrice === "number" ? lte(items.basePrice, filters.maxPrice) : undefined,
     filters.inStockOnly

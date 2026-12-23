@@ -11,12 +11,70 @@
   let activeItemType = "";
   let inStockOnly = false;
   let currentSort = "smart";
+  let globalBrowse = true;
+  let activeCategory = "";
+  let globalCategories = [];
+  let suggestionVersion = 0;
   let lastQuery = "";
   const catalogPageSize = 24;
   let shownCount = catalogPageSize;
   let mixedResults = [];
   let comparisonCache = { until: 0, dataset: null };
   let comparisonRequest = null;
+
+  function syncMarketplaceScope() {
+    document.getElementById("marketplace-global-scope")?.setAttribute("aria-pressed", String(globalBrowse || !selectedBuyerLocation));
+    document.getElementById("marketplace-nearby-scope")?.setAttribute("aria-pressed", String(!globalBrowse && Boolean(selectedBuyerLocation)));
+    const label = document.getElementById("marketplace-nearby-label");
+    if (label) label.textContent = selectedBuyerLocation?.locationName || "Near me";
+  }
+
+  function categoryMatches(row, category) {
+    if (!category) return true;
+    if (category.id === "services") return row.itemType === "SERVICE";
+    const text = " " + [row.title, row.categoryName].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    return category.terms.some((term) => text.includes(" " + term + " "));
+  }
+
+  async function loadGlobalCategories() {
+    const host = document.getElementById("marketplace-category-grid");
+    if (!host) return;
+    try {
+      const response = await fetch("/scripts/storefront/marketplace-categories.json");
+      if (!response.ok) throw Error("Categories unavailable");
+      const entries = await response.json();
+      globalCategories = Array.isArray(entries) ? entries : [];
+      for (const entry of [{id:"", label:"All listings", icon:"layout-grid"}, ...globalCategories]) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "marketplace-category-card";
+        button.dataset.marketplaceCategory = entry.id;
+        button.setAttribute("aria-pressed", String(entry.id === activeCategory));
+        const icon = document.createElement("i"); icon.dataset.lucide = entry.icon;
+        const label = document.createElement("span"); label.textContent = entry.label;
+        button.append(icon, label);
+        button.addEventListener("click", () => window.setMarketplaceCategory(entry.id));
+        host.append(button);
+      }
+      if (typeof renderIcons === "function") renderIcons();
+    } catch { host.textContent = "Categories are temporarily unavailable. You can still search above."; }
+  }
+
+  window.setMarketplaceGlobalScope = function () {
+    globalBrowse = true; expandFullSearch = false; syncMarketplaceScope();
+    window.runMarketplaceProductSearch();
+  };
+  window.chooseMarketplaceNearbyScope = function () {
+    if (typeof window.openBuyerWelcomeModal === "function") window.openBuyerWelcomeModal(2);
+  };
+  window.setMarketplaceCategory = function (categoryId) {
+    activeCategory = globalCategories.some((entry) => entry.id === categoryId) ? categoryId : "";
+    document.querySelectorAll("[data-marketplace-category]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.marketplaceCategory === activeCategory)));
+    activeItemType = ""; inStockOnly = false; globalBrowse = true; expandFullSearch = false;
+    document.querySelectorAll("[data-marketplace-type-btn]").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.marketplaceTypeBtn === ""));
+    const stock = document.getElementById("marketplace-instock-toggle");
+    stock?.classList.remove("is-active"); stock?.setAttribute("aria-pressed", "false");
+    syncMarketplaceScope(); return window.runMarketplaceProductSearch("");
+  };
 
   async function readComparisons() {
     if (comparisonCache.dataset && Date.now() < comparisonCache.until) return comparisonCache.dataset;
@@ -34,9 +92,9 @@
     return comparisonRequest;
   }
 
-  function comparisonRows(dataset, query, buyer) {
+  function comparisonRows(dataset, query, buyer, category) {
     const normalize = (text) => String(text || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const words = normalize(query).match(/[a-z0-9]+/g) || [];
+    const words = (normalize(query).match(/[a-z0-9]+/g) || []).map((word) => ({tvs:"tv",televisions:"television"}[word] || word));
     const catNames = new Map(dataset.categories.map((category) => [category.id, category.name]));
     return dataset.data.flatMap((product) => {
       if (product.status !== "PUBLISHED" || !/^[a-z0-9-]+$/i.test(String(product.slug || ""))) return [];
@@ -44,7 +102,8 @@
       const eligible = sourceOffers.filter((offer) => {
         if (!Number.isFinite(Number(offer.price)) || Number(offer.price) <= 0) return false;
         if (offer.coverage !== "LOCAL") return true;
-        if (!buyer?.countyId || buyer.countyId !== offer.countyId) return false;
+        if (!buyer) return true;
+        if (!buyer.countyId || buyer.countyId !== offer.countyId) return false;
         if (offer.locationId && buyer.locationId) return offer.locationId === buyer.locationId;
         if (!offer.locationId && offer.locationName && buyer.locationName)
           return normalize(offer.locationName) === normalize(buyer.locationName);
@@ -53,10 +112,11 @@
       const best = eligible[0];
       if (!best) return [];
       const categoryName = catNames.get(product.categoryId) || "Product";
+      if (!categoryMatches({title:product.title,categoryName,itemType:"PHYSICAL"}, category)) return [];
       const target = normalize([product.title, product.description, product.slug, product.attributes, categoryName,
         ...eligible.map((offer) => offer.sellerName)].join(" "));
       const compactTitle = normalize(product.title).replace(/[^a-z0-9]+/g, "");
-      if (!words.every((word) => target.includes(word) || (word.length > 2 && compactTitle.includes(word)))) return [];
+      if (!words.every((word) => target.includes(word) || (word === "television" && /\btvs?\b/.test(target)) || (word === "tv" && /\btelevisions?\b/.test(target)) || (word.length > 2 && compactTitle.includes(word)))) return [];
       let images = [];
       try {
         const raw = typeof product.imageUrls === "string" ? JSON.parse(product.imageUrls) : product.imageUrls;
@@ -104,7 +164,7 @@
       const raw = localStorage.getItem(BUYER_LOC_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && (parsed.locationId || (typeof parsed.lat === "number" && typeof parsed.lng === "number"))
+      return parsed && (parsed.locationId || parsed.countyId || (typeof parsed.lat === "number" && typeof parsed.lng === "number"))
         ? parsed
         : null;
     } catch {
@@ -114,11 +174,13 @@
 
   function saveBuyerLocation(loc) {
     selectedBuyerLocation = loc;
+    globalBrowse = !loc;
     try {
       if (loc) localStorage.setItem(BUYER_LOC_KEY, JSON.stringify(loc));
       else localStorage.removeItem(BUYER_LOC_KEY);
     } catch {}
     syncLocationPillUI();
+    syncMarketplaceScope();
     window.dispatchEvent(new CustomEvent("store254:buyer-location-changed", { detail: loc }));
   }
 
@@ -305,6 +367,7 @@
 
   window.selectMarketplaceBuyerLocation = function selectMarketplaceBuyerLocation(loc) {
     if (!loc || (!loc.id && !loc.locationId && !loc.countyId)) return;
+    globalBrowse = false;
     saveBuyerLocation({
       locationId: loc.locationId || loc.id || null,
       locationName: loc.locationName || loc.name || "",
@@ -318,6 +381,7 @@
   };
 
   window.clearMarketplaceBuyerLocation = function clearMarketplaceBuyerLocation() {
+    globalBrowse = true;
     saveBuyerLocation(null);
     expandFullSearch = false;
     window.runMarketplaceProductSearch();
@@ -434,6 +498,7 @@
     if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", !val || !val.trim());
 
     clearTimeout(suggestTimer);
+    const requestVersion = ++suggestionVersion;
     const sugBox = document.getElementById("marketplace-suggest-dropdown");
     const q = String(val || "").trim();
     if (q.length < 2) {
@@ -446,7 +511,7 @@
 
     suggestTimer = setTimeout(async () => {
       const res = await apiFetch(`/api/platform/search/suggest?q=${encodeURIComponent(q)}&limit=6`);
-      if (!sugBox) return;
+      if (!sugBox || requestVersion !== suggestionVersion) return;
       const suggestions = res.ok && Array.isArray(res.data?.suggestions) ? res.data.suggestions : [];
       const stores = res.ok && Array.isArray(res.data?.stores) ? res.data.stores : [];
       if (suggestions.length === 0 && stores.length === 0) {
@@ -652,16 +717,15 @@
     }
     const q = (input?.value || "").trim();
     lastQuery = q;
+    clearTimeout(suggestTimer);
+    suggestionVersion++;
+    if (opts?.userInitiated) expandFullSearch = false;
 
     const sugBox = document.getElementById("marketplace-suggest-dropdown");
     if (sugBox) sugBox.classList.add("hidden");
 
-    if (opts?.userInitiated && !selectedBuyerLocation) {
-      if (typeof window.openBuyerWelcomeModal === "function") {
-        window.openBuyerWelcomeModal(2);
-      }
-      return;
-    }
+    const buyer = globalBrowse ? null : selectedBuyerLocation;
+    const category = globalCategories.find((entry) => entry.id === activeCategory);
 
     const resultsWrap = document.getElementById("marketplace-search-results-wrap");
     const gridEl = document.getElementById("marketplace-search-results");
@@ -670,6 +734,7 @@
     if (!gridEl || !resultsWrap) return;
 
     resultsWrap.classList.remove("hidden");
+    if (statusEl) statusEl.textContent = "Searching listings…";
     document.getElementById("marketplace-show-more-btn")?.classList.add("hidden");
     gridEl.innerHTML = Array.from({ length: 4 }, () => `
       <div class="marketplace-result-skeleton animate-pulse">
@@ -682,22 +747,23 @@
     if (searchAbortCtrl) searchAbortCtrl.abort();
     searchAbortCtrl = new AbortController();
     const signal = searchAbortCtrl.signal;
-    const allowComparisons = !inStockOnly && (!activeItemType || activeItemType === "PHYSICAL");
+    const allowComparisons = category?.id !== "services" && !inStockOnly && (!activeItemType || activeItemType === "PHYSICAL");
 
     const params = new URLSearchParams();
     if (q) params.set("q", q);
-    if (selectedBuyerLocation?.locationId) params.set("locationId", selectedBuyerLocation.locationId);
-    else if (selectedBuyerLocation?.countyId) params.set("countyId", selectedBuyerLocation.countyId);
-    else if (typeof selectedBuyerLocation?.lat === "number" && typeof selectedBuyerLocation?.lng === "number") {
-      params.set("lat", String(selectedBuyerLocation.lat));
-      params.set("lng", String(selectedBuyerLocation.lng));
+    if (category) params.set("category", category.id);
+    if (buyer?.locationId) params.set("locationId", buyer.locationId);
+    else if (buyer?.countyId) params.set("countyId", buyer.countyId);
+    else if (typeof buyer?.lat === "number" && typeof buyer?.lng === "number") {
+      params.set("lat", String(buyer.lat));
+      params.set("lng", String(buyer.lng));
     }
     if (activeItemType) params.set("itemType", activeItemType);
     if (inStockOnly) params.set("inStockOnly", "true");
     if (currentSort) params.set("sort", currentSort);
     if (expandFullSearch) params.set("expand", "full");
     params.set("minResults", "8");
-    params.set("limit", "24");
+    params.set("limit", "60");
 
     try {
       const [res, comparisons] = await Promise.all([
@@ -706,9 +772,10 @@
         allowComparisons ? readComparisons() : Promise.resolve({ data: [], categories: [] }),
       ]);
       if (signal.aborted) return;
-      const payload = res?.ok && res.data?.success ? res.data : {};
+      const regularLoaded = Boolean(res?.ok && res.data?.success);
+      const payload = regularLoaded ? res.data : {};
       const summary = payload.rippleSummary || {};
-      if (summary.origin?.name && selectedBuyerLocation && !selectedBuyerLocation.locationId) {
+      if (summary.origin?.name && buyer && !buyer.locationId) {
         saveBuyerLocation({
           locationId: summary.origin.id,
           locationName: summary.origin.name,
@@ -719,16 +786,18 @@
       }
 
       const regular = Array.isArray(payload.results) ? payload.results : [];
-      const itemsList = mixMarketplaceRows(regular, comparisonRows(comparisons, q, selectedBuyerLocation), currentSort);
+      const itemsList = mixMarketplaceRows(regular, comparisonRows(comparisons, q, buyer, category), currentSort);
+      if (!regularLoaded && !itemsList.length) throw Error("Search temporarily unavailable");
       if (statusEl) {
         const count = itemsList.length;
-        const locPart = selectedBuyerLocation?.locationName
-          ? ` near ${selectedBuyerLocation.locationName}`
-          : "";
+        const locPart = buyer?.locationName ? " near " + buyer.locationName : " across Kenya";
+        const label = category ? " in " + category.label : "";
+        const searchLabel = q ? " for “" + q + "”" : "";
         statusEl.textContent =
           count > 0
-            ? `${count} item${count === 1 ? "" : "s"}${locPart}`
-            : `Product not found${locPart}`;
+            ? count + (count === 1 ? " listing" : " listings") + searchLabel + label + locPart
+            : "No matching listings" + searchLabel + label + locPart;
+        if (!regularLoaded) statusEl.textContent += " (other listings temporarily unavailable)";
       }
 
       // Did-you-mean banner
@@ -756,7 +825,8 @@
       }
 
       if (itemsList.length === 0) {
-        gridEl.innerHTML = renderOnboardingEmptyProductsState(q, selectedBuyerLocation);
+        mixedResults = [];
+        gridEl.innerHTML = renderOnboardingEmptyProductsState(q || category?.label, buyer);
         if (typeof renderIcons === "function") renderIcons();
         return;
       }
@@ -768,10 +838,10 @@
     } catch (err) {
       if (signal.aborted || err?.name === "AbortError") return;
       if (statusEl) {
-        const locPart = selectedBuyerLocation?.locationName ? ` near ${selectedBuyerLocation.locationName}` : "";
-        statusEl.textContent = `Product not found${locPart}`;
+        statusEl.textContent = "Search could not load. Please try again.";
       }
-      gridEl.innerHTML = renderOnboardingEmptyProductsState(q, selectedBuyerLocation);
+      mixedResults = [];
+      gridEl.innerHTML = '<div class="col-span-full text-center py-6 text-sm text-slate-600">Could not load listings. Try searching again.</div>';
       if (typeof renderIcons === "function") renderIcons();
     }
   };
@@ -873,6 +943,8 @@
   window.addEventListener("DOMContentLoaded", () => {
     selectedBuyerLocation = loadSavedBuyerLocation();
     syncLocationPillUI();
+    syncMarketplaceScope();
+    void loadGlobalCategories();
     document.getElementById("marketplace-show-more-btn")?.addEventListener("click", () => {
       shownCount += catalogPageSize;
       renderMixedMarketplaceGrid();

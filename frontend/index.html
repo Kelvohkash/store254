@@ -445,6 +445,16 @@
         </div>
       </div>
 
+      <section class="marketplace-category-section" aria-labelledby="marketplace-category-title">
+        <div class="marketplace-category-heading">
+          <h2 id="marketplace-category-title">Browse categories</h2>
+          <div class="marketplace-search-scope" role="group" aria-label="Search area">
+            <button id="marketplace-global-scope" type="button" onclick="setMarketplaceGlobalScope()" aria-pressed="true"><i data-lucide="globe-2"></i> All Kenya</button>
+            <button id="marketplace-nearby-scope" type="button" onclick="chooseMarketplaceNearbyScope()" aria-pressed="false"><i data-lucide="map-pin"></i> <span id="marketplace-nearby-label">Near me</span></button>
+          </div>
+        </div>
+        <div id="marketplace-category-grid" class="marketplace-category-grid" role="group" aria-label="Marketplace categories"></div>
+      </section>
       <div id="marketplace-search-results-wrap" class="hidden mt-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="space-y-0.5">

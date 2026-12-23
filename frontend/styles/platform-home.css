@@ -1366,3 +1366,16 @@ html[data-platform-view="stores"] #platform-stores-section .platform-intro h1 {
 /* Square product photos on comparison cards. */
 .comparison-product-image-frame{aspect-ratio:1;display:block;position:relative;overflow:hidden}
 .comparison-product-image-frame .comparison-product-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+.marketplace-category-section{margin-top:1rem;padding:.8rem .9rem;background:#fff;border:1px solid #e2e8e4;border-radius:1rem}
+.marketplace-category-heading{display:flex;gap:.65rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:.7rem}
+.marketplace-category-heading h2{font-weight:800;font-size:.95rem;color:#123b26;margin:0}
+.marketplace-category-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem}
+.marketplace-category-card{display:flex;align-items:center;justify-content:center;gap:.35rem;min-width:0;min-height:3.1rem;padding:.45rem .3rem;border:1px solid #dce6df;border-radius:.7rem;background:#f8faf9;color:#234435;font-weight:750;font-size:.76rem;text-align:center;line-height:1.2;cursor:pointer}
+.marketplace-category-card svg,.marketplace-search-scope svg{width:1.05rem;height:1.05rem;flex:none;color:#087a46}
+.marketplace-category-card:hover,.marketplace-category-card[aria-pressed="true"],.marketplace-search-scope button[aria-pressed="true"]{border-color:#13824e;background:#e7f7ed;color:#075b37}
+.marketplace-search-scope{display:flex;flex-wrap:wrap;gap:.3rem}
+.marketplace-search-scope button{display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .6rem;border:1px solid #dce6df;border-radius:.6rem;background:#fff;color:#43584b;font-weight:700;font-size:.72rem;min-height:2.2rem;cursor:pointer}
+.marketplace-category-card:focus-visible,.marketplace-search-scope button:focus-visible{outline:2px solid #087a46;outline-offset:2px}
+@media(max-width:900px){.marketplace-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.marketplace-category-section{padding:.65rem}.marketplace-category-card{flex-direction:column;min-height:3.4rem;font-size:.68rem;gap:.3rem}.marketplace-category-heading h2{font-size:.88rem}}

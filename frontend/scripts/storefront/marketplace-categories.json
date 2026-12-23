@@ -1,0 +1,143 @@
+[
+  {
+    "id": "tvs",
+    "label": "TVs",
+    "icon": "tv",
+    "terms": [
+      "tv",
+      "tvs",
+      "television",
+      "televisions",
+      "smarttv",
+      "smart tv"
+    ]
+  },
+  {
+    "id": "vacant-houses",
+    "label": "Vacant houses",
+    "icon": "house",
+    "terms": [
+      "vacant house",
+      "vacant houses",
+      "house for rent",
+      "houses for rent",
+      "house to let",
+      "houses to let",
+      "apartment",
+      "apartments",
+      "bedsitter",
+      "bedsitters",
+      "rental house",
+      "rental houses",
+      "rental property",
+      "rental properties",
+      "maisonette",
+      "maisonettes",
+      "flat for rent",
+      "rental unit",
+      "rental units",
+      "rental home",
+      "rental homes",
+      "house rental",
+      "single room",
+      "double room",
+      "one bedroom",
+      "two bedroom",
+      "1 bedroom",
+      "2 bedroom",
+      "3 bedroom"
+    ]
+  },
+  {
+    "id": "phones",
+    "label": "Phones",
+    "icon": "smartphone",
+    "terms": [
+      "phone",
+      "phones",
+      "smartphone",
+      "smartphones",
+      "iphone",
+      "iphones",
+      "handset",
+      "handsets"
+    ]
+  },
+  {
+    "id": "audio",
+    "label": "Audio",
+    "icon": "speaker",
+    "terms": [
+      "woofer",
+      "woofers",
+      "subwoofer",
+      "subwoofers",
+      "speaker",
+      "speakers",
+      "soundbar",
+      "soundbars",
+      "audio",
+      "home theater",
+      "home theatre",
+      "headphones",
+      "earbuds"
+    ]
+  },
+  {
+    "id": "fashion",
+    "label": "Fashion",
+    "icon": "shirt",
+    "terms": [
+      "fashion",
+      "clothing",
+      "footwear",
+      "shoes",
+      "shoe",
+      "kitenge",
+      "shirt",
+      "shirts",
+      "dress",
+      "dresses",
+      "suit",
+      "suits",
+      "uniform",
+      "uniforms",
+      "sweater",
+      "sweaters",
+      "trousers",
+      "shorts"
+    ]
+  },
+  {
+    "id": "home",
+    "label": "Home & appliances",
+    "icon": "washing-machine",
+    "terms": [
+      "home appliances",
+      "appliance",
+      "appliances",
+      "fridge",
+      "fridges",
+      "refrigerator",
+      "refrigerators",
+      "washing machine",
+      "microwave",
+      "cooker",
+      "furniture",
+      "sofa",
+      "sofas",
+      "solar panel",
+      "solar panels",
+      "mattress",
+      "mattresses",
+      "bed",
+      "beds"
+    ]
+  },
+  {
+    "id": "services",
+    "label": "Services",
+    "icon": "briefcase-business",
+    "terms": []
+  }
+]
