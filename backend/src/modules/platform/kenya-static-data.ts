@@ -230,7 +230,9 @@ export function findStaticNeighborsForLocation(
   ensureHydrated();
   const originIdx = _locIndexById!.get(locationId);
   if (originIdx === undefined || !_allLocations) return [];
-  const origin = _allLocations[originIdx];
+  // _allLocations is sorted for search results; originIdx indexes RAW_LOCATIONS.
+  // Resolve by ID so a second-hop path never returns the selected centre itself.
+  const origin = _byId!.get(locationId)!;
   const safeLimit = Math.min(Math.max(limit, 1), 24);
   const packed = RAW_NEIGHBORS[originIdx] || [];
   const out: Array<StaticKenyaLocation & { distanceKm: number; rank: number }> = [];

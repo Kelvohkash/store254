@@ -49,12 +49,15 @@ describe("connected location discovery",()=>{
   const county={id:"county-047",name:"Nairobi"};
   const constituency={id:"cs-starehe",name:"Starehe"};
   const town={id:"loc-cbd",name:"CBD",countyId:county.id,constituencyId:constituency.id,constituencyName:"Starehe"};
-  const nearby={id:"loc-near",name:"Connected Centre",distanceKm:2.1};
+  const nearby={id:"loc-near",name:"Connected Centre",ring:1,distanceKm:2.1,distanceKind:"linked_centre"};
   const local=(id:string,countyId=county.id)=>({sellerName:id,price:1000,coverage:"LOCAL",countyId,constituencyId:constituency.id,locationId:id});
   const product=(id:string,offer:any)=>({id,slug:id,title:id+" TV",status:"PUBLISHED",offers:[offer]});
   const products=[product("national",{sellerName:"National",price:3000,coverage:"GLOBAL"}),
     product("exact",local(town.id)),product("neighbor",local(nearby.id,"county-022")),product("county-only",local("loc-other")),
-    product("unrelated",local("loc-distant","county-045"))];
+    product("unrelated",local("loc-distant","county-045")),product("regional",local("loc-region","county-034")),product("unmapped",local("loc-unmapped","county-045"))];
+  products[1].offers.push({sellerName:"Cheaper nationwide",price:500,coverage:"GLOBAL"});
+  for(let i=0;i<10;i++)products.push(product("nearstop-"+i,local(town.id)));
+  products.push(product("nearstop-far",local("loc-distant","county-045")));
   let gpsCalls=0;
   const context={document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},
    location:new URL("https://store254.example/"),URL,URLSearchParams,clearTimeout,setTimeout, navigator:{geolocation:{getCurrentPosition(_ok:any,reject:any){gpsCalls++;reject(new Error("denied"))}}},
@@ -62,22 +65,26 @@ describe("connected location discovery",()=>{
     calls.push(url);if(url.includes("marketplace-categories.json"))return {ok:true,json:async()=>categories};
     if(url.includes("/counties"))return {ok:true,json:async()=>({counties:[county]})};
     if(url.includes("/constituencies"))return {ok:true,json:async()=>({constituencies:[constituency]})};
-    if(url.includes("/nearby"))return {ok:true,json:async()=>({location:town,neighbors:[nearby]})};
+    if(url.includes("/ripple?"))return {ok:true,json:async()=>({success:true,data:{origin:{...town,mapped:true},directLinks:[nearby],locations:[nearby,{id:"loc-other",name:"Second-hop",ring:2,distanceKm:19,distanceKind:"linked_centre"},{id:"loc-region",ring:3,distanceKm:50,distanceKind:"straight_line"},{id:"loc-distant",ring:4,distanceKm:300,distanceKind:"straight_line"}]}})};
+    if(url.includes("/stats"))return {ok:true,json:async()=>({counties:47,constituencies:290,locations:23000,neighbors:184000})};
     if(url.includes("/towns"))return {ok:true,json:async()=>({locations:[town]})};
     return {ok:true,json:async()=>({success:true,data:products,categories:[],pagination:{hasMore:false}})};
    }};
   vm.runInNewContext(source,context);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,30));await settle();
-  const grid=()=>textOf($("product-grid"));expect(grid()).toContain("unrelated TV");expect(gpsCalls).toBe(0);
+  const grid=()=>textOf($("product-grid"));expect(grid()).toContain("unrelated TV");expect(gpsCalls).toBe(0);expect($("coverage-label").textContent).toContain("23,000 connected centres");
   $("county").value=county.id;$("county").selectedOptions=[{textContent:"Nairobi"}];$("national").checked=true;$("county").handlers.change();await settle();
   expect(calls.some(url=>url.includes("constituencies?countyId=county-047"))).toBe(true);
   expect(grid()).toContain("national TV");expect(grid()).toContain("county-only TV");expect(grid()).not.toContain("unrelated TV");
   $("constituency").value=constituency.id;$("constituency").selectedOptions=[{textContent:constituency.name}];$("constituency").handlers.change();await settle();
   expect(calls.some(url=>url.includes("constituencyId=cs-starehe"))).toBe(true);
-  $("town").value=town.id;$("town").handlers.change();await settle();expect(grid()).toContain("exact TV");expect(grid()).not.toContain("neighbor TV");expect(grid()).not.toContain("county-only TV");
-  $("nearby").checked=true;$("nearby").handlers.change();await settle();expect(grid()).toContain("neighbor TV");expect(grid()).toContain("area approx. 2.1 km away");
-  expect(flatten($("product-grid")).some((e:E)=>e.href?.includes("town=loc-cbd")&&e.href?.includes("nearby=1"))).toBe(true);
-  $("national").checked=false;$("national").handlers.change();expect(grid()).not.toContain("national TV");
+  $("town").value=town.id;$("town").handlers.change();await settle();expect(grid()).toContain("exact TV");expect(grid()).not.toContain("neighbor TV");expect(grid()).not.toContain("county-only TV"); // auto stops once 10 unique exact products
+  expect($("ripple-summary").textContent).toContain("Exact centre");
+  $("ripple-mode").value="full";$("ripple-mode").handlers.change();expect(grid()).toContain("neighbor TV");expect(grid()).toContain("county-only TV");expect(grid()).toContain("regional TV");expect(grid()).toContain("unrelated TV");expect(grid()).toContain("unmapped TV");expect(grid()).toContain("2.1 km linked-centre");expect(grid()).toContain("Lowest price may be from a farther seller.");
+  expect(grid().indexOf("exact TV")).toBeLessThan(grid().indexOf("neighbor TV"));expect(grid().indexOf("neighbor TV")).toBeLessThan(grid().indexOf("regional TV"));
+  expect(flatten($("product-grid")).some((e:E)=>e.href?.includes("town=loc-cbd")&&e.href?.includes("ripple=full"))).toBe(true);
+  $("ripple-mode").value="exact";$("ripple-mode").handlers.change();expect(grid()).not.toContain("neighbor TV");expect(grid()).not.toContain("national TV");
+  $("ripple-mode").value="full";$("ripple-mode").handlers.change();$("national").checked=false;$("national").handlers.change();expect(grid()).not.toContain("national TV");expect(grid()).toContain("unmapped TV");
   $("near-me").handlers.click();await settle();expect(gpsCalls).toBe(1);expect($("location-status").textContent).toContain("manually");
  });
 });

@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { Hono } from "hono";
+import { searchStaticTowns,findStaticNeighborsForLocation } from "../src/modules/platform/kenya-static-data";
 import { sign } from "hono/jwt";
 import { afterEach, describe, expect, it } from "vitest";
 import { comparisonsRouter } from "../src/modules/platform/comparisons.routes";
@@ -274,4 +275,41 @@ describe("reviewed seller locations",()=>{
     expect(data.offers.find((o:any)=>o.id==="mismatch")).toMatchObject({locationId:null,constituencyId:null,areaLatitude:null,areaLongitude:null});
     expect(JSON.stringify(data)).not.toContain("private@example.test");
   });
+});
+
+describe("comparison Smart Ripple API",()=>{
+ it("uses the original Kenol centre graph for exact, direct, second-hop, regional and national comparison offers",async()=>{
+  const {sqlite,req}=await setup();
+  const origin=searchStaticTowns({countyId:"county-021",q:"Kenol",limit:5}).find(t=>t.name.toLowerCase()==="kenol")!;
+  const links=findStaticNeighborsForLocation(origin.id,24);
+  const near=links[0],second=links.slice(8).find(n=>n.distanceKm<=35)!;
+  expect(links.map(n=>n.id)).not.toContain(origin.id);
+  expect(new Set(links.map(n=>n.id)).size).toBe(links.length);
+  const regional=searchStaticTowns({q:"Nyeri",limit:15}).find(t=>t.name.toLowerCase()==="nyeri")!;
+  const national=searchStaticTowns({q:"Mombasa",limit:15}).find(t=>t.name.toLowerCase()==="mombasa")!;
+  expect(origin&&near&&second&&regional&&national).toBeTruthy();
+  const locations=[origin,near,second,regional,national];
+  let countyCode=500,constCode=800;
+  for(const loc of locations){
+   sqlite.prepare("INSERT OR IGNORE INTO kenya_counties(id,code,name,slug,centroid_lat,centroid_lng) VALUES (?,?,?,?,?,?)").run(loc.countyId,countyCode++,loc.countyName,loc.countyId,loc.latitude,loc.longitude);
+   sqlite.prepare("INSERT OR IGNORE INTO kenya_constituencies(id,code,county_id,name,slug,centroid_lat,centroid_lng) VALUES (?,?,?,?,?,?,?)").run(loc.constituencyId,constCode++,loc.countyId,loc.constituencyName,loc.constituencyId,loc.latitude,loc.longitude);
+   sqlite.prepare("INSERT OR IGNORE INTO kenya_locations(id,county_id,constituency_id,name,slug,kind,latitude,longitude,source) VALUES (?,?,?,?,?,?,?,?, 'GEONAMES')").run(loc.id,loc.countyId,loc.constituencyId,loc.name,"ripple-test-"+loc.id,loc.kind,loc.latitude,loc.longitude);
+  }
+  sqlite.prepare("INSERT INTO kenya_locations(id,county_id,constituency_id,name,slug,kind,latitude,longitude,source) VALUES (?,?,?,?,?,?,?,?, 'MERCHANT')").run("loc-unverified",origin.countyId,origin.constituencyId,"Unknown seller centre","loc-unverified","TOWN",origin.latitude,origin.longitude);
+  sqlite.exec("INSERT INTO comparison_products(id,title,slug,status,created_at,updated_at) VALUES ('ripple-product','Ripple model','ripple-model','PUBLISHED',1,1)");
+  const insert=sqlite.prepare("INSERT INTO comparison_offers(id,product_id,seller_name,price,offer_type,coverage,county_id,county_name,location_id,location_name,created_at,updated_at) VALUES (?,'ripple-product',?,2000,'PHYSICAL','LOCAL',?,?,?,?,1,1)");
+  for(const loc of locations)insert.run("offer-"+loc.id,loc.name,loc.countyId,loc.countyName,loc.id,loc.name);
+  insert.run("unknown","Unknown centre",origin.countyId,origin.countyName,"loc-unverified","Unknown centre");
+  const response=await req(publicPath+"/ripple?locationId="+encodeURIComponent(origin.id));expect(response.status).toBe(200);
+  const payload=(await response.json() as any).data, byId=new Map(payload.locations.map((x:any)=>[x.id,x]));
+  expect(payload.origin).toMatchObject({id:origin.id,name:origin.name,mapped:true});
+  expect(payload.directLinks).toHaveLength(8);expect(payload.coverage.locations).toBeGreaterThan(23000);
+  expect(byId.get(origin.id)).toMatchObject({ring:0,distanceKm:0});
+  expect(byId.get(near.id)).toMatchObject({ring:1,distanceKm:expect.any(Number),distanceKind:"linked_centre"});
+  expect(byId.get(second.id)).toMatchObject({ring:2,distanceKm:expect.any(Number),distanceKind:"linked_centre"});
+  expect(byId.get(regional.id)).toMatchObject({ring:3,distanceKind:"straight_line"});
+  expect(byId.get(national.id)).toMatchObject({ring:4,distanceKind:"straight_line"});
+  expect(byId.get("loc-unverified")).toMatchObject({ring:6,distanceKm:null});
+  expect((await req(publicPath+"/ripple?locationId=not-a-centre")).status).toBe(404);
+ });
 });

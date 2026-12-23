@@ -419,7 +419,7 @@ function scoreCandidateText(
   return { matched: true, score, matchType, correctedTokens };
 }
 
-interface OriginRippleContext {
+export interface OriginRippleContext {
   origin: {
     id: string;
     name: string;
@@ -437,7 +437,7 @@ interface OriginRippleContext {
   ring2Dist: Map<string, number>;
 }
 
-async function resolveOriginContext(
+export async function resolveOriginContext(
   db: AppDb,
   params: RippleSearchParams
 ): Promise<OriginRippleContext> {
@@ -643,7 +643,7 @@ async function resolveOriginContext(
   }
 }
 
-function classifyLocationIntoRing(
+export function classifyLocationIntoRing(
   ctx: OriginRippleContext,
   storeLocationId: string | null,
   storeLat: number | null,

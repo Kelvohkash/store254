@@ -7,7 +7,8 @@ import { kenyaLocations, kenyaConstituencies } from "../../db/schema/kenya-locat
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { generateUUID } from "../../security/crypto";
-import { getStaticCountyById } from "./kenya-static-data";
+import { getStaticCountyById, getStaticLocationById, getStaticLocationStats, findStaticNeighborsForLocation } from "./kenya-static-data";
+import { resolveOriginContext, classifyLocationIntoRing, RIPPLE_RING_DEFINITIONS } from "./search.service";
 import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { AppError } from "../../security/error-handler";
 import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
@@ -37,6 +38,44 @@ async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: st
       areaLatitude: mappedArea ? areaLatitude : null, areaLongitude: mappedArea ? areaLongitude : null };
   });
 }
+
+// The same ripple graph as the original marketplace, now evaluated only over
+// public comparison-offer centres. One query for all distinct published places.
+comparisonsRouter.get("/ripple", async c => {
+  const locationId = c.req.query("locationId")?.trim();
+  if (!locationId || locationId.length > 64) return c.json({ success:false, error:{message:"Choose a mapped centre."} },400);
+  if (!c.env?.DB) throw new AppError("Database binding not initialized.",500);
+  const db = createDb(c.env.DB);
+  const ctx = await resolveOriginContext(db,{ locationId });
+  if (!ctx.origin || ctx.origin.id !== locationId) return c.json({ success:false,error:{message:"Centre not found."} },404);
+  const staticOrigin = getStaticLocationById(locationId);
+  let originMapped = Boolean(staticOrigin && staticOrigin.source !== "MERCHANT_CUSTOM");
+  if (!staticOrigin) {
+    const [entry] = await db.select({source:kenyaLocations.source}).from(kenyaLocations).where(eq(kenyaLocations.id,locationId)).limit(1);
+    originMapped = Boolean(entry && (entry.source === "GEONAMES" || entry.source === "GOOGLE_MAPS"));
+  }
+  const centres = await db.selectDistinct({ id:kenyaLocations.id, name:kenyaLocations.name, latitude:kenyaLocations.latitude,
+    longitude:kenyaLocations.longitude, kind:kenyaLocations.kind, population:kenyaLocations.population, source:kenyaLocations.source })
+    .from(comparisonOffers)
+    .innerJoin(comparisonProducts,eq(comparisonOffers.productId,comparisonProducts.id))
+    .innerJoin(kenyaLocations,and(eq(comparisonOffers.locationId,kenyaLocations.id),eq(comparisonOffers.countyId,kenyaLocations.countyId)))
+    .where(and(eq(comparisonProducts.status,"PUBLISHED"),eq(comparisonOffers.coverage,"LOCAL")));
+  const locations = centres.map(place => {
+    const mapped = place.source === "GEONAMES" || place.source === "GOOGLE_MAPS";
+    if (place.id === locationId) return { id:place.id, name:place.name, ring:0, distanceKm:0, distanceKind:"same_centre" };
+    // Custom merchant locations may contain constituency centroids. Don't
+    // invent a distance or classify them as a nearby shop.
+    if (!originMapped || !mapped) return { id:place.id,name:place.name,ring:6,distanceKm:null,distanceKind:null };
+    const info = classifyLocationIntoRing(ctx,place.id,place.latitude,place.longitude,place.kind,place.population);
+    return { id:place.id,name:place.name,ring:info.ring,distanceKm:info.distanceKm,
+      distanceKind:ctx.ring1Dist.has(place.id)||ctx.ring2Dist.has(place.id)?"linked_centre":"straight_line" };
+  });
+  const {id,name,countyId,countyName,constituencyId,constituencyName}=ctx.origin;
+  const directLinks=staticOrigin && originMapped ? findStaticNeighborsForLocation(locationId,8).map(n=>({id:n.id,name:n.name,distanceKm:n.distanceKm})) : [];
+  c.header("Cache-Control","no-store");
+  return c.json({success:true,data:{origin:{id,name,countyId,countyName,constituencyId,constituencyName,mapped:originMapped},
+    rings:RIPPLE_RING_DEFINITIONS, locations, directLinks, coverage:getStaticLocationStats()}});
+});
 
 async function readProduct(c: Context<AppEnv>, slug: string) {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);

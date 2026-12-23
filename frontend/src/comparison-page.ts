@@ -587,7 +587,7 @@ export function buildComparisonPageHtml(
                 ${isBest ? `<span class="cmp-best-badge">★ Best deal</span>` : ""}
               </div>
               <div class="cmp-seller-meta">
-                <span class="cmp-type-pill ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span>
+                <span class="cmp-type-pill ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span><span data-ripple-label class="cmp-loc-sub" hidden></span>
               </div>
               <div class="cmp-loc-block">
                 <span class="cmp-loc-main">
@@ -761,6 +761,7 @@ export function buildComparisonPageHtml(
             </div>` : ""}
             <select id="cmp-sort-select" class="cmp-sort-select" aria-label="Sort seller offers">
               <option value="PRICE_ASC">Lowest price first</option>
+              <option value="NEAREST" id="cmp-nearest-sort" hidden>Nearest mapped centre</option>
               <option value="PRICE_DESC">Highest price first</option>
               <option value="NAME_ASC">Seller A–Z</option>
             </select>
@@ -967,11 +968,19 @@ export function buildComparisonPageHtml(
     let activeType = "ALL";
     const scope = new URLSearchParams(location.search);
     let scopedCounty=scope.get("county")||"",scopedConstituency=scope.get("constituency")||"",scopedTown=scope.get("town")||"";
-    let includeNational=scope.get("nationwide")!=="0", neighborIds=new Set();
+    let includeNational=scope.get("nationwide")!=="0",ringMap=new Map(),originName="",stage=0,rippleStatus="",loadingRipple=Boolean(scopedTown);
+    const requestedStage=scope.get("ripple")==="exact"?0:scope.has("ring")?Math.min(6,Math.max(0,Number(scope.get("ring"))||0)):scope.get("nearby")==="1"?6:0;
+    const stageNames=["Exact centre","8 nearest linked centres","Constituency & local hubs","Regional trading towns","Major national hubs","Nationwide dispatch","Location not mapped"];
+    const ringInfo=(card)=>{
+      if(card.dataset.coverage!=="LOCAL")return {ring:5,distanceKm:null};
+      if(card.dataset.town&&card.dataset.town===scopedTown)return {ring:0,distanceKm:0};
+      return ringMap.get(card.dataset.town)||{ring:6,distanceKm:null};
+    };
+    const ringLabel=info=>info.ring===0?"In selected centre":info.ring===5?"Nationwide offer":info.ring===6?"Local seller; centre not verified":stageNames[info.ring]+(Number.isFinite(info.distanceKm)?" | "+info.distanceKm.toFixed(1)+" km "+(info.distanceKind==="linked_centre"?"linked-centre":"straight-line"):"");
     const locationMatch=(card)=>{
       if(!scopedCounty)return true;
+      if(scopedTown){const info=ringInfo(card);return info.ring<=stage&&(includeNational||info.ring!==5);}
       if(card.dataset.coverage!=="LOCAL")return includeNational;
-      if(scopedTown)return card.dataset.town===scopedTown||neighborIds.has(card.dataset.town);
       if(scopedConstituency)return card.dataset.constituency===scopedConstituency;
       return card.dataset.county===scopedCounty;
     };
@@ -979,14 +988,17 @@ export function buildComparisonPageHtml(
     const applyAreaFilter = async () => {
       if(!scopedCounty)return;
       areaFilter.hidden=false;
-      if(scopedTown&&scope.get("nearby")==="1"){
-        const current=scopedTown;
-        try{const r=await fetch("/api/platform/locations/towns/"+encodeURIComponent(current)+"/nearby?limit=24"),d=await r.json();
-          if(r.ok&&scopedTown===current){neighborIds=new Set((d.neighbors||[]).map(n=>n.id));applyOfferView();}
-        }catch{}
+      if(scopedTown){
+        const current=scopedTown,nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=false;sortSelect.value="NEAREST";}
+        applyOfferView();
+        try{const r=await fetch("/api/platform/comparisons/ripple?locationId="+encodeURIComponent(current)),d=await r.json();
+          if(scopedTown!==current)return;if(!r.ok||!d.success||d.data?.origin?.id!==current)throw Error();
+          ringMap=new Map((d.data.locations||[]).map(n=>[n.id,n]));originName=d.data.origin.name;stage=requestedStage;
+        }catch{if(scopedTown!==current)return;rippleStatus="Connected centres unavailable. Showing only the selected centre.";}
+        loadingRipple=false;applyOfferView();
       }
     };
-    document.getElementById("cmp-clear-area")?.addEventListener("click",()=>{scopedCounty="";scopedConstituency="";scopedTown="";neighborIds.clear();areaFilter.hidden=true;applyOfferView();});
+    document.getElementById("cmp-clear-area")?.addEventListener("click",()=>{scopedCounty="";scopedConstituency="";scopedTown="";ringMap.clear();loadingRipple=false;areaFilter.hidden=true;const nearest=document.getElementById("cmp-nearest-sort");if(nearest){nearest.hidden=true;if(sortSelect.value==="NEAREST")sortSelect.value="PRICE_ASC";}applyOfferView();});
 
     const applyOfferView = () => {
       if (!list) return;
@@ -994,6 +1006,7 @@ export function buildComparisonPageHtml(
       const mode = sortSelect?.value || "PRICE_ASC";
       cards.sort((a, b) => {
         if (mode === "NAME_ASC") return String(a.dataset.offerName || "").localeCompare(String(b.dataset.offerName || ""));
+        if(mode==="NEAREST"&&scopedTown){const l=ringInfo(a),r=ringInfo(b);const cmp=l.ring-r.ring||(Number.isFinite(l.distanceKm)?l.distanceKm:Infinity)-(Number.isFinite(r.distanceKm)?r.distanceKm:Infinity);if(cmp)return cmp;}
         const left = Number(a.dataset.offerPrice) || 0;
         const right = Number(b.dataset.offerPrice) || 0;
         if (left <= 0 || right <= 0) return Number(right > 0) - Number(left > 0);
@@ -1003,10 +1016,10 @@ export function buildComparisonPageHtml(
         const type = card.dataset.offerType || "";
         const match = activeType === "ALL" || type === activeType || type === "BOTH";
         card.hidden = !match || !locationMatch(card);
+        const label=card.querySelector("[data-ripple-label]");if(label){label.hidden=!scopedTown||loadingRipple;if(scopedTown&&!loadingRipple)label.textContent=ringLabel(ringInfo(card));}
         list.appendChild(card);
       });
-      if(scopedCounty&&cards.every(card=>card.hidden))areaLabel.textContent="No matching sellers in this area. Try all Kenya sellers.";
-      else if(scopedCounty)areaLabel.textContent="Showing offers matching your selected area"+(includeNational?" plus nationwide offers.":".")+" Prices above cover all Kenya.";
+      if(scopedCounty){if(loadingRipple)areaLabel.textContent="Loading connected centres...";else if(rippleStatus)areaLabel.textContent=rippleStatus;else if(cards.every(card=>card.hidden))areaLabel.textContent="No matching sellers in this area. Try all Kenya sellers.";else areaLabel.textContent=scopedTown?("Smart Ripple from "+(originName||"your selected centre")+" through "+stageNames[stage]+". Prices above cover all Kenya."):("Showing offers matching your selected area"+(includeNational?" plus nationwide offers.":".")+" Prices above cover all Kenya.");}
     };
 
     filterBtns.forEach((btn) => {
