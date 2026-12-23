@@ -5,6 +5,8 @@ export interface ComparisonOfferPayload {
   delivery?: string;
   condition?: string;
   price?: number | string;
+  originalPrice?: number | string | null;
+  originalPriceCheckedOn?: string | null;
   offerType?: string;
   coverage?: string;
   countyName?: string | null;
@@ -350,6 +352,9 @@ img{max-width:100%}
 .cmp-loc-sub{color:var(--subtle);font-size:.72rem;line-height:1.38}
 
 .cmp-price-block{display:grid;gap:.12rem;text-align:right;font-variant-numeric:tabular-nums}
+.cmp-seller-original{color:var(--muted);font-size:.72rem;display:inline-flex;align-items:baseline;gap:.3rem;flex-wrap:wrap}
+.cmp-seller-original s{font-weight:650}
+.cmp-seller-sale-label{display:block;font-size:.65rem;color:var(--muted);font-weight:700}
 .cmp-offer-price{font-family:var(--heading);font-size:1.18rem;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 .cmp-offer-card.is-best .cmp-offer-price{color:var(--green-dark)}
 .cmp-offer-delta{font-size:.68rem;font-weight:700;color:var(--subtle)}
@@ -493,6 +498,8 @@ export function buildComparisonPageHtml(
       condition: String(offer.condition || "UNSPECIFIED").toUpperCase(),
       sellerName: String(offer.sellerName || "Seller").trim(),
       price: Number(offer.price || 0),
+      originalPrice: Number(offer.originalPrice || 0),
+      originalPriceCheckedOn: String(offer.originalPriceCheckedOn || ""),
       offerType: String(offer.offerType || "ONLINE").toUpperCase(),
       coverage: String(offer.coverage || "GLOBAL").toUpperCase(),
       constituencyName: offer.constituencyName ? String(offer.constituencyName).trim() : "",
@@ -554,6 +561,10 @@ export function buildComparisonPageHtml(
   // Offers list markup
   const offersHtml = offers.length
     ? offers.map((offer, idx) => {
+        const verifiedAt = Date.parse(offer.originalPriceCheckedOn + "T00:00:00Z");
+        const saleAge = Date.now() - verifiedAt;
+        const sale = Boolean(offer.productUrl) && Number.isSafeInteger(offer.originalPrice) && offer.originalPrice > offer.price
+          && saleAge >= 0 && saleAge < 7 * 24 * 60 * 60 * 1000;
         const isBest = idx === 0 && offer.price > 0 && offer.price === lowestPrice;
         const typeMeta = getOfferTypeMeta(offer.offerType);
         const locMain = buildOfferLocationText(offer);
@@ -592,7 +603,8 @@ export function buildComparisonPageHtml(
           </div>
 
           <div class="cmp-price-block">
-            <strong class="cmp-offer-price">${escapeHtml(formatKes(offer.price))}</strong>
+            ${sale ? `<div class="cmp-seller-original"><span>Seller’s listed original</span> <s>${escapeHtml(formatKes(offer.originalPrice))}</s></div>` : ""}
+            <div>${sale ? '<span class="cmp-seller-sale-label">Offer price</span>' : ""}<strong class="cmp-offer-price">${escapeHtml(formatKes(offer.price))}</strong></div>
             ${deltaHtml}
           </div>
 
@@ -775,7 +787,7 @@ export function buildComparisonPageHtml(
             ${marketPrice > 0 ? `
             <div class="cmp-price-ref">
               <span>Market benchmark</span>
-              ${marketPrice > lowestPrice ? `<s>${escapeHtml(formatKes(marketPrice))}</s>` : `<strong>${escapeHtml(formatKes(marketPrice))}</strong>`}
+              <strong>${escapeHtml(formatKes(marketPrice))}</strong>
             </div>` : ""}
           </div>
           <div class="cmp-price-pills">

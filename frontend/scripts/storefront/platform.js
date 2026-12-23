@@ -792,7 +792,22 @@ function appendComparisonOffer(parent, offer, isBest = false) {
   details.append(seller, meta, facts);
   const price = document.createElement("b");
   price.textContent = formatComparisonPrice(offer.price);
-  row.append(details, price);
+  const age = Date.now() - Date.parse(String(offer.originalPriceCheckedOn || "") + "T00:00:00Z");
+  const original = Number(offer.originalPrice);
+  row.append(details);
+  if (offer.productUrl && Number.isSafeInteger(original) && original > Number(offer.price) && age >= 0 && age < 7 * 24 * 60 * 60 * 1000) {
+    const prices = document.createElement("div");
+    prices.className = "comparison-seller-sale";
+    const before = document.createElement("span");
+    before.append("Seller’s listed original ");
+    const struck = document.createElement("s");
+    struck.textContent = formatComparisonPrice(original);
+    before.append(struck);
+    const now = document.createElement("div");
+    now.append("Offer price ", price);
+    prices.append(before, now);
+    row.append(prices);
+  } else row.append(price);
   if (offer.productUrl) {
     const link = document.createElement("a");
     link.href = offer.productUrl;

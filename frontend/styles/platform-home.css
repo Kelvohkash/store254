@@ -768,6 +768,9 @@ html[data-platform-view="stores"] #platform-stores-section .platform-intro h1 {
 .comparison-offer>div strong { overflow:hidden; color:#293e32; font-size:.73rem; text-overflow:ellipsis; white-space:nowrap; }
 .comparison-offer>div span { overflow:hidden; color:#738278; font-size:.62rem; text-overflow:ellipsis; white-space:nowrap; }
 .comparison-offer>b { color:#182d22; font-size:.78rem; white-space:nowrap; }
+.comparison-offer .comparison-seller-sale { text-align:right; font-size:.68rem; font-variant-numeric:tabular-nums; color:#526258; }
+.comparison-offer .comparison-seller-sale span { white-space:normal; }
+.comparison-seller-sale b { color:#182d22; font-size:.78rem; white-space:nowrap; }
 .comparison-shop-link { grid-column:1/-1; justify-self:start; color:#087b4d; font-size:.67rem; font-weight:800; text-decoration:none; }
 .comparison-shop-link:hover { text-decoration:underline; }
 .comparison-more-offers { display:grid; gap:.45rem; }

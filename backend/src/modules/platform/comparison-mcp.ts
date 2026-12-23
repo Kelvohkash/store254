@@ -11,6 +11,8 @@ const object = (properties: Record<string, unknown>, required: string[]) => ({
 const array = (items: unknown, maxItems: number) => ({ type: "array", items, minItems: 1, maxItems });
 const offer = object({
   sellerName: string(120), price: { type: "integer", minimum: 1, maximum: 100000000 },
+  originalPrice: { type: "integer", minimum: 1, maximum: 100000000, description: "Higher original price shown for this exact listing by the same seller. Omit unless verified." },
+  originalPriceCheckedOn: { type: "string", format: "date", description: "Date both the current and original price were verified on the seller's page, YYYY-MM-DD." },
   offerType: { type: "string", enum: ["ONLINE", "PHYSICAL", "BOTH"] },
   coverage: { type: "string", enum: ["GLOBAL", "LOCAL"] },
   countyName: string(80), locationName: string(100), productUrl: string(2048),
@@ -50,7 +52,7 @@ const requestSchema = z.object({
   jsonrpc: z.literal("2.0"), id: z.union([z.string(), z.number()]).optional(),
   method: z.string(), params: z.record(z.unknown()).optional(),
 });
-const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. Submit new products as drafts with create_product_drafts. Append verified missing offers to existing drafts with add_draft_seller_offers. For existing published products, use submit_seller_prices only with an approved contact email. Ask before submitting if the user has not requested submission. No images or publishing as part of this research workflow.`;
+const researchPrompt = `Research the requested exact product models and variants using current public retailer listings or retailer feeds. Use Store254 search_products first to avoid duplicates. Record the displayed KES price, direct product URL, seller, condition, delivery and verified county/area when available. Record an original price and verification date only if that exact seller page displays a higher original price alongside the current sale price; never infer it from benchmarks or another seller. Mark unknown condition or delivery UNSPECIFIED. Never invent facts or include images or image URLs. Create one concise title and description per product. Submit new products as drafts with create_product_drafts. Append verified missing offers to existing drafts with add_draft_seller_offers. For existing published products, use submit_seller_prices only with an approved contact email. Ask before submitting if the user has not requested submission. No images or publishing as part of this research workflow.`;
 
 function rpcError(id: string | number | undefined, code: number, message: string) {
   return { jsonrpc: "2.0", ...(id === undefined ? {} : { id }), error: { code, message } };

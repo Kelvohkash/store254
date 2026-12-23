@@ -572,6 +572,8 @@ function comparisonOfferValues(productId: string, offers: z.infer<typeof compari
     productId,
     sellerName: offer.sellerName,
     price: offer.price,
+    originalPrice: offer.originalPrice ?? null,
+    originalPriceCheckedOn: offer.originalPriceCheckedOn ?? null,
     offerType: offer.offerType,
     delivery: offer.delivery,
     condition: offer.condition,

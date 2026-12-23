@@ -330,7 +330,9 @@
         <button type="button" class="comparison-remove-offer"><i data-lucide="trash-2" style="width:.75rem;height:.75rem;"></i>Remove</button>
       </div>
       <label><span>Shop or website name</span><input data-offer="sellerName" maxlength="120" value="${escapeHtml(offer.sellerName || "")}" placeholder="e.g. Avechi Kenya"></label>
-      <label><span>Price (KES)</span><input data-offer="price" type="number" min="1" step="1" inputmode="numeric" value="${offer.price ? escapeHtml(offer.price) : ""}" placeholder="Price at this seller"></label>
+      <label><span>Current price (KES)</span><input data-offer="price" type="number" min="1" step="1" inputmode="numeric" value="${offer.price ? escapeHtml(offer.price) : ""}" placeholder="Price at this seller"></label>
+      <label><span>Seller’s original price (optional)</span><input data-offer="originalPrice" type="number" min="1" max="100000000" step="1" value="${escapeHtml(offer.originalPrice ?? "")}" placeholder="Only if shown on this listing"></label>
+      <label><span>Date both prices were checked</span><input data-offer="originalPriceCheckedOn" type="date" value="${escapeHtml(offer.originalPriceCheckedOn || "")}"></label>
       <label><span>Available from</span><select data-offer="offerType"><option value="ONLINE" ${offer.offerType === "ONLINE" ? "selected" : ""}>Online store</option><option value="PHYSICAL" ${offer.offerType === "PHYSICAL" ? "selected" : ""}>Physical shop</option><option value="BOTH" ${offer.offerType === "BOTH" ? "selected" : ""}>Online &amp; physical</option></select></label>
       <label><span>Product condition</span><select data-offer="condition">${["UNSPECIFIED","NEW","REFURBISHED","USED"].map(v => `<option value="${v}" ${(offer.condition || "UNSPECIFIED") === v ? "selected" : ""}>${v.charAt(0) + v.slice(1).toLowerCase()}</option>`).join("")}</select></label>
       <label><span>Delivery</span><select data-offer="delivery">${[["UNSPECIFIED","Unspecified"],["YES","Available"],["NO","Not available"]].map(([v,label]) => `<option value="${v}" ${(offer.delivery || "UNSPECIFIED") === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>
@@ -352,6 +354,8 @@
       return {
         sellerName: get("sellerName"),
         price: Number(get("price")),
+        originalPrice: get("originalPrice") ? Number(get("originalPrice")) : null,
+        originalPriceCheckedOn: get("originalPriceCheckedOn") || null,
         offerType: get("offerType"),
         delivery: get("delivery"),
         condition: get("condition"),
@@ -771,6 +775,8 @@
     const cleanOffers = (product.offers || []).map((offer) => ({
       sellerName: offer.sellerName,
       price: Number(offer.price),
+      originalPrice: offer.originalPrice ?? null,
+      originalPriceCheckedOn: offer.originalPriceCheckedOn ?? null,
       offerType: offer.offerType,
       delivery: offer.delivery || "UNSPECIFIED",
       condition: offer.condition || "UNSPECIFIED",
@@ -840,6 +846,7 @@
       return `<article class="comparison-section-card">
         <strong>${escapeHtml(row.productTitle)} · ${escapeHtml(offer.sellerName)}</strong>
         <p>${escapeHtml(money(offer.price))} · Condition: ${escapeHtml(offer.condition)} · Delivery: ${escapeHtml(offer.delivery)}</p>
+        ${offer.originalPrice ? `<p>Seller’s listed original: <s>${escapeHtml(money(offer.originalPrice))}</s> · checked ${escapeHtml(offer.originalPriceCheckedOn || "unknown")}</p>` : ""}
         <p>Seller type: ${escapeHtml(offer.offerType)} · ${escapeHtml([offer.countyName, offer.locationName, offer.address, offer.contactPhone].filter(Boolean).join(" · "))}</p>
         <p>Contact: ${escapeHtml(row.contactEmail)}</p>
         ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">View product page</a>` : ""}

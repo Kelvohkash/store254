@@ -45,6 +45,8 @@ export const comparisonOffers = sqliteTable(
       .references(() => comparisonProducts.id, { onDelete: "cascade" }),
     sellerName: text("seller_name").notNull(),
     price: integer("price").notNull(),
+    originalPrice: integer("original_price"),
+    originalPriceCheckedOn: text("original_price_checked_on"),
     offerType: text("offer_type", { enum: ["ONLINE", "PHYSICAL", "BOTH"] }).notNull(),
     coverage: text("coverage", { enum: ["GLOBAL", "LOCAL"] }).notNull().default("GLOBAL"),
     countyId: text("county_id"),

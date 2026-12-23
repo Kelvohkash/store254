@@ -3,6 +3,8 @@ import { z } from "zod";
 export const comparisonOfferSchema = z.object({
   sellerName: z.string().trim().min(1).max(120),
   price: z.number().int().min(1).max(100_000_000),
+  originalPrice: z.number().int().min(1).max(100_000_000).optional().nullable(),
+  originalPriceCheckedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]),
   delivery: z.enum(["YES", "NO", "UNSPECIFIED"]).default("UNSPECIFIED"),
   condition: z.enum(["NEW", "REFURBISHED", "USED", "UNSPECIFIED"]).default("UNSPECIFIED"),
@@ -17,6 +19,17 @@ export const comparisonOfferSchema = z.object({
 }).superRefine((offer, ctx) => {
   const hasUrl = Boolean(offer.productUrl?.trim());
   const hasPhysicalDetails = Boolean(offer.address?.trim() || offer.contactPhone?.trim());
+  if (offer.originalPrice != null) {
+    if (!hasUrl || offer.originalPrice <= offer.price)
+      ctx.addIssue({ code: "custom", path: ["originalPrice"], message: "The original price must be higher than this seller's price and supported by the same product link." });
+    const day = offer.originalPriceCheckedOn;
+    const time = day ? Date.parse(day + "T00:00:00Z") : NaN;
+    if (!day || !Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day ||
+        day > new Date().toISOString().slice(0, 10))
+      ctx.addIssue({ code: "custom", path: ["originalPriceCheckedOn"], message: "Enter the actual date you confirmed both prices on that seller's page." });
+  } else if (offer.originalPriceCheckedOn) {
+    ctx.addIssue({ code: "custom", path: ["originalPrice"], message: "Enter the original seller price or remove its verification date." });
+  }
   if (offer.offerType === "ONLINE" && !hasUrl) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productUrl"], message: "Online offers need a product URL." });
   }

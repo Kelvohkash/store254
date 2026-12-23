@@ -5,7 +5,7 @@ import { approveComparisonOffer } from "../src/modules/platform/comparison-appro
 
 function createTestDatabase() {
   const sqlite = new DatabaseSync(":memory:");
-  for (const file of ["0018_product_price_comparisons.sql", "0020_comparison_offer_locations.sql", "0022_comparison_offer_submissions.sql"]) {
+  for (const file of ["0018_product_price_comparisons.sql", "0020_comparison_offer_locations.sql", "0022_comparison_offer_submissions.sql", "0024_comparison_seller_sale_prices.sql"]) {
     sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
   }
   const db = {
@@ -36,13 +36,13 @@ function createTestDatabase() {
 describe("comparison approval", () => {
   it("publishes once and marks the submission approved", async () => {
     const { sqlite, db } = createTestDatabase();
-    const offer = { sellerName: "Shop", price: 2500, offerType: "ONLINE" as const,
+    const offer = { sellerName: "Shop", price: 2500, originalPrice: 3500, originalPriceCheckedOn: "2026-12-23", offerType: "ONLINE" as const,
       coverage: "GLOBAL" as const, delivery: "YES" as const, condition: "NEW" as const,
       productUrl: "https://example.com/product" };
     expect(await approveComparisonOffer(db, "submission", "product", offer, new Date())).toBe(true);
     expect(await approveComparisonOffer(db, "submission", "product", offer, new Date())).toBe(false);
-    expect(sqlite.prepare("SELECT price, condition, delivery FROM comparison_offers").all())
-      .toEqual([{ price: 2500, condition: "NEW", delivery: "YES" }]);
+    expect(sqlite.prepare("SELECT price, original_price, original_price_checked_on, condition, delivery FROM comparison_offers").all())
+      .toEqual([{ price: 2500, original_price: 3500, original_price_checked_on: "2026-12-23", condition: "NEW", delivery: "YES" }]);
     expect(sqlite.prepare("SELECT status FROM comparison_submissions").get()).toEqual({ status: "APPROVED" });
     sqlite.close();
   });

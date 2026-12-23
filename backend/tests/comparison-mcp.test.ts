@@ -59,7 +59,7 @@ describe("Store254 comparison MCP", () => {
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
       "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
-      "0023_comparison_agent_image_sources.sql"]) {
+      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });
@@ -116,13 +116,17 @@ describe("Store254 comparison MCP", () => {
       products: [{ title: "Ten-seller fixture", description: "Draft fixture", offers }],
     } });
     const productId = created.result.structuredContent.results[0].productId;
-    const extra = { ...offer, sellerName: "Fixture extra", productUrl: "https://example.co.ke/item?sku=7" };
+    const extra = { ...offer, sellerName: "Fixture extra", productUrl: "https://example.co.ke/item?sku=7",
+      originalPrice: 15000, originalPriceCheckedOn: new Date().toISOString().slice(0, 10) };
     const append = (values: unknown[]) => rpc("tools/call", { name: "add_draft_seller_offers", arguments: { productId, offers: values } });
     expect((await append([extra, ...offers])).result.structuredContent).toMatchObject({ skipped: 10, addedOfferIds: [expect.any(String)] });
     expect((await append([{ ...extra, productUrl: extra.productUrl + "&utm_campaign=test#id" }])).result.structuredContent)
       .toMatchObject({ skipped: 1, addedOfferIds: [] });
     const details = await rpc("tools/call", { name: "get_product", arguments: { productId } });
     expect(details.result.structuredContent.product.offers).toHaveLength(11);
+    expect(details.result.structuredContent.product.offers.at(-1)).toMatchObject({
+      sellerName: extra.sellerName, price: extra.price, originalPrice: 15000, originalPriceCheckedOn: extra.originalPriceCheckedOn,
+    });
     expect(details.result.structuredContent.product.status).toBe("DRAFT");
   });
 });
@@ -173,7 +177,7 @@ describe("Store254 remote MCP connection", () => {
   beforeAll(() => {
     for (const file of ["0018_product_price_comparisons.sql", "0019_comparison_catalog_filters.sql",
       "0020_comparison_offer_locations.sql", "0021_comparison_product_galleries.sql", "0022_comparison_offer_submissions.sql",
-      "0023_comparison_agent_image_sources.sql"]) {
+      "0023_comparison_agent_image_sources.sql", "0024_comparison_seller_sale_prices.sql"]) {
       sqlite.exec(readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8"));
     }
   });

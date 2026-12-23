@@ -24,6 +24,30 @@ describe("comparison offer details", () => {
     }).success).toBe(true);
   });
 
+  it("requires a higher original price, same-listing URL, and real verification date", () => {
+    const checkedOn = new Date().toISOString().slice(0, 10);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1600, originalPriceCheckedOn: checkedOn }).success).toBe(true);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1200, originalPriceCheckedOn: checkedOn }).success).toBe(false);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1600 }).success).toBe(false);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1600, originalPriceCheckedOn: "2020-02-30" }).success).toBe(false);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1600, originalPriceCheckedOn: "2999-01-01" }).success).toBe(false);
+    expect(comparisonOfferSchema.safeParse({ ...online, originalPrice: 1600, originalPriceCheckedOn: checkedOn, offerType: "PHYSICAL", address: "Main Street", productUrl: null }).success).toBe(false);
+  });
+
+  it("shows a fresh seller discount but not an expired price pair or a benchmark as a sale", () => {
+    const checkedOn = new Date().toISOString().slice(0, 10);
+    const rendering = (date: string) => buildComparisonPageHtml({ id:"sale", title:"Example", marketPrice:9000,
+      offers:[{...online, originalPrice:1600, originalPriceCheckedOn:date}] }, "sale");
+    const fresh = rendering(checkedOn);
+    expect(fresh).toContain("Seller’s listed original");
+    expect(fresh).toContain("<s>KES 1,600</s>");
+    expect(fresh).toContain(">Offer price</span>");
+    expect(fresh).not.toContain("<s>KES 9,000</s>");
+    const expired = rendering("2010-01-01");
+    expect(expired).not.toContain("Seller’s listed original");
+    expect(expired).toContain(">KES 1,200</strong>");
+  });
+
   it("renders offer details and a submission form on a comparison page", () => {
     const html = buildComparisonPageHtml({
       id: "product-1", title: "Example", offers: [{ ...online, condition: "REFURBISHED", delivery: "YES" }],

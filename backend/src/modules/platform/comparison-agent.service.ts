@@ -12,6 +12,8 @@ type Db = ReturnType<typeof createDb>;
 const agentOfferSchema = z.object({
   sellerName: z.string().trim().min(1).max(120),
   price: z.number().int().min(1).max(100_000_000),
+  originalPrice: z.number().int().min(1).max(100_000_000).optional(),
+  originalPriceCheckedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   offerType: z.enum(["ONLINE", "PHYSICAL", "BOTH"]),
   coverage: z.enum(["GLOBAL", "LOCAL"]),
   countyName: z.string().trim().max(80).optional(),
@@ -65,6 +67,7 @@ export const agentTools = [
 function offerValues(productId: string, offer: z.output<typeof agentOfferSchema>, sortOrder: number) {
   const now = new Date();
   return { id: generateUUID(), productId, sellerName: offer.sellerName, price: offer.price,
+    originalPrice: offer.originalPrice ?? null, originalPriceCheckedOn: offer.originalPriceCheckedOn ?? null,
     offerType: offer.offerType, coverage: offer.coverage || "GLOBAL", countyId: offer.countyId || null,
     countyName: offer.countyName || null, locationName: offer.locationName || null,
     productUrl: offer.productUrl || null, address: offer.address || null, contactPhone: offer.contactPhone || null,
@@ -204,9 +207,9 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
         const id = await newOfferId("agent-offer-", productId, key);
         const v = offerValues(productId, offer, 0);
         const result = await db.run(sql`INSERT INTO comparison_offers
-          (id, product_id, seller_name, price, offer_type, coverage, county_id, county_name,
+          (id, product_id, seller_name, price, original_price, original_price_checked_on, offer_type, coverage, county_id, county_name,
            location_name, product_url, address, contact_phone, delivery, condition, sort_order, created_at, updated_at)
-          SELECT ${id}, ${productId}, ${v.sellerName}, ${v.price}, ${v.offerType}, ${v.coverage}, ${v.countyId}, ${v.countyName},
+          SELECT ${id}, ${productId}, ${v.sellerName}, ${v.price}, ${v.originalPrice}, ${v.originalPriceCheckedOn}, ${v.offerType}, ${v.coverage}, ${v.countyId}, ${v.countyName},
             ${v.locationName}, ${v.productUrl}, ${v.address}, ${v.contactPhone}, ${v.delivery}, ${v.condition},
             (SELECT coalesce(max(sort_order), -1) + 1 FROM comparison_offers WHERE product_id = ${productId}),
             ${timestamp}, ${timestamp}
