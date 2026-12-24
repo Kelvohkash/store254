@@ -273,6 +273,50 @@ describe("Store254 comparison MCP", () => {
     }
   });
 
+  it("attaches a private staged Ailyons gallery without fetching and checks its integrity", async () => {
+    const id = "staged-ailyons", title = "Ailyons ELP3601K Speaker";
+    const model = "ELP3601K", page = "https://ailyons.com/products/ailyons-elp3601k";
+    const cdn = "https://ueeshop.ly200-cdn.com/u_file/UPAZ/UPAZ343/2409/18/products/3601-6573.png";
+    const bytes = new Uint8Array([82,73,70,70,4,0,0,0,87,69,66,80]);
+    const hash = async (data: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(data).buffer)),b=>b.toString(16).padStart(2,"0")).join("");
+    const asset = {model,manufacturerTitle:title,manufacturerPage:page,sourceUrl:cdn,position:1,fileName:"ailyons-elp3601k-photo-1.webp",
+      bytes:bytes.length,sha256:await hash(bytes),contentType:"image/webp",licenseBasis:"WRITTEN_PERMISSION",rightsConfirmedByOwner:true,dataBase64:btoa(String.fromCharCode(...bytes))};
+    const objects = new Map<string,Uint8Array>(), uploaded = new Map<string,Uint8Array>();
+    async function stage(a: typeof asset) {
+      const raw = new TextEncoder().encode(JSON.stringify({version:1,source:"AILYONS",state:"PRIVATE_STAGING_NOT_APPROVED_FOR_PUBLICATION",assets:[a]}));
+      const key = "manufacturer-staging/v1/ailyons/batch-" + await hash(raw) + ".json";
+      objects.set(key,raw); return key;
+    }
+    const key = await stage(asset);
+    const bucket = {async head(k:string){return uploaded.has(k)?{}:null;},
+      async get(k:string){const raw=objects.get(k);return raw?{size:raw.byteLength,arrayBuffer:async()=>new Uint8Array(raw).buffer}:null;},
+      async put(k:string,data:Uint8Array){uploaded.set(k,data);}} as unknown as R2Bucket;
+    const fetcher=vi.fn(async()=>{throw Error("Network must not be used for staged images")});
+    vi.stubGlobal("fetch",fetcher);
+    const dbObject=createDb(db);
+    const run=(stagedArchiveKey:string, imageUrls=[cdn], publish=true)=>callAgentTool(dbObject,"apply_verified_catalog_batch",
+      {products:[{productId:id,expectedTitle:title,ailyons:{model,manufacturerPage:page,imageUrls,confirmWrittenDisplayRights:true,stagedArchiveKey}}]},publish,bucket) as Promise<any>;
+    sqlite.prepare("INSERT INTO comparison_products (id,title,slug,status,created_at,updated_at) VALUES (?,?,?,'DRAFT',1,1)").run(id,title,id);
+    try {
+      await expect(run(key,[cdn],false)).rejects.toThrow("Publishing access");
+      expect((await run(await stage({...asset,model:"ELP3602K"}))).results[0].outcome).toBe("BLOCKED");
+      expect((await run(await stage({...asset,sha256:"0".repeat(64)}))).results[0].outcome).toBe("BLOCKED");
+      expect((await run(key,[cdn.replace("3601-6573","different")])).results[0].outcome).toBe("BLOCKED");
+      expect(uploaded.size).toBe(0);
+      const revokedKey="manufacturer-revoked/v1/ailyons/"+await hash(new TextEncoder().encode(cdn));
+      uploaded.set(revokedKey,bytes);
+      expect((await run(key)).results[0].outcome).toBe("BLOCKED"); uploaded.delete(revokedKey);
+      expect((await run(key)).results[0]).toMatchObject({outcome:"COMPLETE",images:{imageCount:1,imagesAdded:1}});
+      const detail=await callAgentTool(dbObject,"get_product",{productId:id},true,bucket) as any;
+      expect(detail.product.imageSources[0]).toMatchObject({source:"AILYONS",mpn:model,sourceUrl:cdn,licenseBasis:"WRITTEN_PERMISSION",rightsConfirmedByOwner:true});
+      expect(fetcher).not.toHaveBeenCalled();
+      expect((await run(key)).results[0]).toMatchObject({outcome:"COMPLETE",images:{imageCount:1,imagesAdded:0}});
+    } finally {
+      vi.unstubAllGlobals();
+      sqlite.prepare("DELETE FROM comparison_products WHERE id=?").run(id);
+    }
+  });
+
   it("advertises tools and creates image-free drafts", async () => {
     const init = await rpc("initialize", { protocolVersion: "2025-11-25" });
     expect(init.result.protocolVersion).toBe("2025-11-25");

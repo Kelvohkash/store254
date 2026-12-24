@@ -7,6 +7,7 @@ export const ailyonsGallerySchema = z.object({
   manufacturerPage: z.string().url().max(512),
   imageUrls: z.array(z.string().url().max(2048)).min(1).max(5),
   confirmWrittenDisplayRights: z.literal(true),
+  stagedArchiveKey: z.string().regex(/^manufacturer-staging\/v1\/ailyons\/batch-[a-f0-9]{64}\.json$/).optional(),
 }).strict();
 
 export const ailyonsRevocationKey = (sourceHash: string) => "manufacturer-revoked/v1/ailyons/" + sourceHash;
@@ -69,12 +70,61 @@ export function parseAilyonsIdentity(html: string) {
       !title.replace(/\s+/g,"").toUpperCase().includes(model)) return null;
   return {title,model};
 }
+// Read an owner-controlled private R2 bundle from previously verified official
+// product galleries. This path performs no manufacturer network requests.
+const stagedBundleSchema = z.object({
+  version: z.literal(1), source: z.literal("AILYONS"),
+  state: z.literal("PRIVATE_STAGING_NOT_APPROVED_FOR_PUBLICATION"),
+  assets: z.array(z.object({
+    model: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{1,40}$/),
+    manufacturerTitle: z.string().min(3).max(160), manufacturerPage: z.string().url().max(512),
+    sourceUrl: z.string().url().max(2048), position: z.number().int().min(1).max(5),
+    fileName: z.string().max(100), bytes: z.number().int().min(12).max(150 * 1024),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/), contentType: z.literal("image/webp"),
+    licenseBasis: z.literal("WRITTEN_PERMISSION"), rightsConfirmedByOwner: z.literal(true),
+    dataBase64: z.string().min(16).max(204800).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  })).min(1).max(150),
+});
+
+async function stagedAilyonsBytes(bucket: R2Bucket, input: z.output<typeof ailyonsGallerySchema>,
+    page: URL, assets: URL[], expectedManufacturerTitle?: string) {
+  const stagingKey = input.stagedArchiveKey!;
+  const object = await bucket.get(stagingKey);
+  if (!object || object.size < 1 || object.size > 6_000_000)
+    throw Error("Private Ailyons photo bundle was not found or exceeds the size limit.");
+  const raw = new Uint8Array(await object.arrayBuffer());
+  if (await sha256(raw) !== stagingKey.slice(-69,-5))
+    throw Error("Private Ailyons photo bundle hash mismatch.");
+  const bundle = stagedBundleSchema.parse(JSON.parse(new TextDecoder().decode(raw)));
+  const model = input.model.toUpperCase(), normTitle = (s: string) => s.replace(/\s+/g," ").trim().toLowerCase();
+  const rows = bundle.assets.filter(row => row.model.toUpperCase() === model &&
+    officialPage(row.manufacturerPage, model).href === page.href);
+  if (!rows.length || rows.some(row => !/^ailyons\b/i.test(row.manufacturerTitle) ||
+      !row.manufacturerTitle.replace(/\s+/g,"").toUpperCase().includes(model) ||
+      (expectedManufacturerTitle && normTitle(row.manufacturerTitle) !== normTitle(expectedManufacturerTitle))))
+    throw Error("Private Ailyons bundle does not match the exact reviewed title and model.");
+  return Promise.all(assets.map(async asset => {
+    const matches = rows.filter(row => officialAsset(row.sourceUrl).href === asset.href);
+    if (matches.length !== 1) throw Error("Exact Ailyons source image is missing or duplicated in the private bundle.");
+    const row = matches[0];
+    if (row.fileName !== "ailyons-" + model.toLowerCase() + "-photo-" + row.position + ".webp")
+      throw Error("Private Ailyons photo filename does not agree with its reviewed model.");
+    const bytes = Uint8Array.from(atob(row.dataBase64), c => c.charCodeAt(0));
+    if (bytes.byteLength !== row.bytes || bytes.byteLength > 150 * 1024 ||
+        detectImageMimeFromBytes(bytes) !== "image/webp" || await sha256(bytes) !== row.sha256)
+      throw Error("Private Ailyons image integrity or optimization check failed.");
+    return bytes;
+  }));
+}
+
 // Match the existing product-upload preset (720px, WebP, 150KiB,
 // quality 82/74/66). The manufacturer's CDN performs the same transformation.
 export async function prepareAilyonsGallery(bucket: R2Bucket, productId: string,
     input: z.output<typeof ailyonsGallerySchema>, fetcher: typeof fetch = fetch, expectedManufacturerTitle?: string) {
   const page = officialPage(input.manufacturerPage, input.model);
   const assets = [...new Map(input.imageUrls.map(value => { const url = officialAsset(value); return [url.pathname, url]; })).values()];
+  const staged = input.stagedArchiveKey ? await stagedAilyonsBytes(bucket, input, page, assets, expectedManufacturerTitle) : undefined;
+  if (!staged) {
   const fetchOptions = { redirect: "error" as const, signal: AbortSignal.timeout(15000) };
   const html = new TextDecoder().decode(await boundedBody(await fetcher(page, fetchOptions), 1_000_000));
   const identity = parseAilyonsIdentity(html);
@@ -85,12 +135,13 @@ export async function prepareAilyonsGallery(bucket: R2Bucket, productId: string,
       (expectedManufacturerTitle && identity.title.toLowerCase() !== expectedManufacturerTitle.replace(/\s+/g," ").trim().toLowerCase()) ||
       assets.some(url => !galleryHtml.includes(url.pathname)))
     throw Error("Ailyons title, model or source images do not match the exact official product page.");
+  }
   const output = [];
   for (const [i, asset] of assets.entries()) {
     const sourceHash = await sha256(new TextEncoder().encode(asset.href));
     if (await bucket.head(ailyonsRevocationKey(sourceHash))) throw Error("A reported Ailyons image was revoked.");
-    let bytes: Uint8Array | undefined;
-    for (const quality of [82, 74, 66]) {
+    let bytes: Uint8Array | undefined = staged?.[i];
+    if (!bytes) for (const quality of [82, 74, 66]) {
       const url = new URL(asset);
       url.searchParams.set("x-oss-process", "image/resize,m_lfit,h_720,w_720,limit_1/format,webp/quality,q_" + quality);
       const response = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(15000) });

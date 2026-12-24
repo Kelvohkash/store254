@@ -335,7 +335,7 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
             (numericAlias && p.title.toUpperCase().split(/[^A-Z0-9-]+/).includes(numericAlias)));
           if (existing) { results.push({...result,outcome:"EXISTING_OR_POSSIBLE_ALIAS",productId:existing.id,title:existing.title}); continue; }
           const id = generateUUID();
-          const input = {model:entry.model,manufacturerPage:entry.manufacturerPage,imageUrls:entry.imageUrls,confirmWrittenDisplayRights:entry.confirmWrittenDisplayRights};
+          const input = {model:entry.model,manufacturerPage:entry.manufacturerPage,imageUrls:entry.imageUrls,confirmWrittenDisplayRights:entry.confirmWrittenDisplayRights, stagedArchiveKey:entry.stagedArchiveKey};
           const photos = await prepareAilyonsGallery(mediaBucket,id,input,fetch,entry.manufacturerTitle);
           if (!photos.length) throw Error("No eligible photos.");
           for (const photo of photos) await mediaBucket.put(photo.key,photo.bytes,{httpMetadata:{contentType:"image/webp",cacheControl:"public, max-age=31536000, immutable"},
