@@ -91,7 +91,7 @@
    if(usesLicensed){img.setAttribute("aria-describedby","icecat-credit");img.title="Photo: Open Icecat";}
    const display=usesLicensed?window.StoreMediaOptimizer?.licensedProductPresentation(licensed.imageUrl,index===0):null;
    if(display){img.loading=display.loading;img.decoding=display.decoding;img.fetchPriority=display.fetchPriority;img.referrerPolicy=display.referrerPolicy;}
-   img.addEventListener("load",()=>{if(img.naturalWidth>0&&img.naturalHeight>0&&img.naturalWidth/img.naturalHeight<.85)media.className+=" is-portrait";},{once:true});img.addEventListener("error",()=>{media.replaceChildren(placeholder());},{once:true});img.src=display?.src||imgUrl;media.append(img);
+   img.addEventListener("error",()=>{media.replaceChildren(placeholder());},{once:true});img.src=display?.src||imgUrl;media.append(img);
   }else media.append(placeholder());
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No confirmed prices":money(row.min)));

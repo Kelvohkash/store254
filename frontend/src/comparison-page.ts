@@ -245,9 +245,8 @@ img{max-width:100%}
 
 /* Gallery */
 .cmp-gallery-card{padding:.75rem;display:grid;gap:.55rem}
-.cmp-stage{position:relative;display:grid;place-items:center;width:100%;height:clamp(13rem,25vw,19rem);border-radius:.85rem;background:#f4f7f5;border:1px solid var(--line-soft);overflow:hidden;cursor:zoom-in}
-.cmp-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;padding:0;transition:transform .24s ease}
-.cmp-stage:hover img{transform:scale(1.02)}
+.cmp-stage{position:relative;display:grid;place-items:center;width:100%;height:clamp(13rem,25vw,19rem);border-radius:.85rem;background:#fff;border:1px solid var(--line-soft);overflow:hidden;cursor:zoom-in}
+.cmp-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center;padding:clamp(.35rem,1.5vw,.75rem)}
 .cmp-photo-counter{position:absolute;right:.7rem;bottom:.7rem;padding:.26rem .6rem;border-radius:999px;background:rgba(15,35,25,.76);color:#fff;font-size:.68rem;font-weight:700;backdrop-filter:blur(6px)}
 .cmp-zoom-hint{position:absolute;left:.7rem;bottom:.7rem;display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .56rem;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--line);color:var(--muted);font-size:.65rem;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .cmp-zoom-hint svg{width:.75rem;height:.75rem}
