@@ -93,3 +93,49 @@ describe("connected location discovery",()=>{
   $("near-me").handlers.click();await settle();expect(gpsCalls).toBe(1);expect($("location-status").textContent).toContain("manually");
  });
 });
+
+describe("appliance taxonomy and verified Ripple expansion",()=>{
+ function matcher(){
+  const byId=new Map<string,E>();const $=(id:string)=>{if(!byId.has(id))byId.set(id,elem());return byId.get(id)};
+  const context:any={document:{getElementById:$,createElement:(tag:string)=>elem(tag)},URL,URLSearchParams};
+  const end=source.indexOf(" function makeCard");
+  expect(end).toBeGreaterThan(0);
+  vm.runInNewContext(source.slice(0,end)+" globalThis.matcher={state,matchProducts,filterCategory,compareRing};})();",context);
+  return {...context.matcher,$};
+ }
+ it("matches exact blender and water-dispenser titles in both parent and appliance subtype",()=>{
+  const {filterCategory}=matcher();
+  const titles=["Ailyons FY-B305 1.5L Blender","Ailyons FY-1731-S 1.5L Blender","Ailyons TYB-201-A-S 1.5L Blender","Ailyons AFK-103 Water Dispenser","Ailyons AFK-111 Water Dispenser","Ailyons AFK-112 Water Dispenser"];
+  for(const id of ["home","appliances"]){
+   const selected=categories.find((c:E)=>c.id===id);
+   for(const title of titles)expect(filterCategory({title},selected)).toBe(true);
+   expect(filterCategory({title:"Ailyons ELP-ND600 2.0CH Speaker System"},selected)).toBe(false);
+  }
+  expect(filterCategory({title:"Ailyons 32-inch Smart TV (LST3208W)"},categories.find((c:E)=>c.id==="tvs"))).toBe(true);
+ });
+ it("does not let ten Jiji-only exact-centre listings stop the search or rank as verified",()=>{
+  const {state,matchProducts,compareRing,$}=matcher();
+  state.town={id:"centre-a",name:"Centre A"};state.county="county-a";
+  state.ripple=new Map([["centre-b",{ring:1,distanceKm:2,distanceKind:"linked_centre"}]]);
+  const offer=(id:string,price:number,extra={})=>({sellerName:id,price,coverage:"LOCAL",countyId:"county-a",locationId:id,...extra});
+  const product=(id:string,offers:any[])=>({id,slug:id,title:id,offers});
+  const jiji=offer("centre-a",500,{productUrl:"https://jiji.co.ke/test"});
+  state.products=Array.from({length:10},(_,i)=>product("classified-"+i,[jiji]));
+  state.products.push(product("real-nearby",[offer("centre-b",1500)]));
+  state.products.push(product("mixed",[jiji,offer("centre-b",2000)]));
+  state.products.push(product("only-national",[{sellerName:"National",price:3000,coverage:"GLOBAL"}]));
+  state.products.push(product("unmapped-classified",[offer("unmapped",500,{matchStatus:"UNVERIFIED_JIJI"})]));
+  let rows=matchProducts("",undefined);
+  expect(rows.find((r:E)=>r.product.id==="real-nearby")?.min).toBe(1500);
+  expect(rows.find((r:E)=>r.product.id==="mixed")?.nearest.ring).toBe(1);
+  expect(rows.find((r:E)=>r.product.id==="classified-0")).toMatchObject({min:null,count:0,jijiCount:1,nearest:null});
+  expect(textOf($("ripple-stages"))).toContain("Centre A: 0");
+  const nearest=rows.find((r:E)=>r.product.id==="real-nearby").nearest;
+  expect(compareRing(nearest,null)).toBeLessThan(0);
+  state.mode="exact";rows=matchProducts("",undefined);
+  expect(rows).toHaveLength(11);expect(rows.find((r:E)=>r.product.id==="mixed")).toMatchObject({min:null,jijiCount:1});
+  state.mode="full";state.includeNational=false;rows=matchProducts("",undefined);
+  expect(rows.find((r:E)=>r.product.id==="only-national")).toBeUndefined();
+  expect(rows.find((r:E)=>r.product.id==="unmapped-classified")?.jijiCount).toBe(1);
+ });
+});

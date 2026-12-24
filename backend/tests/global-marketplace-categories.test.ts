@@ -17,6 +17,11 @@ describe("nationwide marketplace categories", () => {
     expect(housing.params).not.toContain("% housing %");
     expect(housing.params.length).toBeLessThan(30);
     expect(dialect.sqlToQuery(marketplaceCategoryCondition("services")!).params).toContain("SERVICE");
+    for (const id of ["home","appliances"]) {
+      const params = dialect.sqlToQuery(marketplaceCategoryCondition(id)!).params;
+      expect(params).toContain("% blender %");
+      expect(params).toContain("% water dispenser %");
+    }
     expect(marketplaceCategoryCondition("not-a-category")).toBeUndefined();
   });
 

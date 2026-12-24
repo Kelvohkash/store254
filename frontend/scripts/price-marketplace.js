@@ -22,7 +22,7 @@
   if(o.locationId===state.town?.id)return {ring:0,distanceKm:0,distanceKind:"same_centre"};
   return state.ripple.get(o.locationId)||{ring:6,distanceKm:null};
  }
- function compareRing(a,b){return a.ring-b.ring||(Number.isFinite(a.distanceKm)?a.distanceKm:Infinity)-(Number.isFinite(b.distanceKm)?b.distanceKm:Infinity)||0;}
+ function compareRing(a,b){return (a?.ring??7)-(b?.ring??7)||(Number.isFinite(a?.distanceKm)?a.distanceKm:Infinity)-(Number.isFinite(b?.distanceKm)?b.distanceKm:Infinity)||0;}
  function ringLabel(info){if(!info)return "";if(info.ring===0)return "In "+state.town.name;
   if(info.ring===5)return "Nationwide offer";if(info.ring===6)return "Local seller; centre not verified";
   return stageNames[info.ring]+(Number.isFinite(info.distanceKm)?" | "+info.distanceKm.toFixed(1)+" km "+(info.distanceKind==="linked_centre"?"linked-centre":"straight-line"):"");}
@@ -38,6 +38,7 @@
   summary.textContent=state.mode==="exact"?"Only "+state.town.name:state.mode==="full"?"Showing every connected stage from "+state.town.name:"Smart Ripple expanded from "+state.town.name+" to "+stageNames[state.stage]+".";
   if(state.mode!=="exact"&&counts.slice(0,5).every(n=>!n)&&counts[5])summary.textContent+=" No mapped seller matches yet; nationwide offers are shown.";
   if(counts[6]&&state.stage===6)summary.textContent+=" Some sellers have no verified mapped centre.";
+  summary.textContent+=" Counts reflect confirmed seller matches.";
   zones.textContent=state.directLinks.length?"Direct links: "+state.directLinks.map(n=>n.name+(Number.isFinite(n.distanceKm)?" ("+n.distanceKm.toFixed(1)+" km)":"")).join(", ")+". Distances refer to centres, not shop doors.":"Distances refer to mapped centres, not shop doors.";
  }
  function imageFor(p){try{const v=typeof p.imageUrls==="string"?JSON.parse(p.imageUrls):p.imageUrls;return safeUrl((Array.isArray(v)&&v[0])||p.imageUrl||"");}catch{return safeUrl(p.imageUrl||"");}}
@@ -57,19 +58,22 @@
     .filter(o=>!countyScoped||!state.town||state.includeNational||o.coverage==="LOCAL").sort((a,b)=>Number(a.price)-Number(b.price))}));
   const rippling=countyScoped&&Boolean(state.town);
   if(rippling){
-   for(const row of eligible)row.nearest=row.offers.map(ringInfo).sort(compareRing)[0];
+   // Approximate classified ads remain visible but cannot stop expansion or rank as confirmed sellers.
+   for(const row of eligible)row.nearest=row.offers.filter(o=>!isJiji(o)).map(ringInfo).sort(compareRing)[0];
    const counts=Array(7).fill(0);for(const row of eligible)if(row.nearest)counts[row.nearest.ring]++;
+   const hasUnmapped=eligible.some(row=>row.offers.some(o=>ringInfo(o).ring===6));
+   const max=hasUnmapped?6:state.includeNational?5:4;
    let total=0;state.stage=0;
    if(!state.rippleLoading&&!state.rippleError&&state.mode!=="exact"){
-    if(state.mode==="full")state.stage=counts[6]?6:state.includeNational?5:4;
-    else {const max=counts[6]?6:state.includeNational?5:4;for(let ring=0;ring<=max;ring++){if(ring===5&&!state.includeNational)continue;state.stage=ring;total+=counts[ring];if(total>=10)break;}}
+    if(state.mode==="full")state.stage=max;
+    else {for(let ring=0;ring<=max;ring++){if(ring===5&&!state.includeNational)continue;state.stage=ring;total+=counts[ring];if(total>=10)break;}}
    }
    rippleTrail(eligible);
   }
   return eligible.map(row=>{
    const scoped=rippling?row.offers.filter(o=>ringInfo(o).ring<=state.stage):row.offers;
    const offers=scoped.filter(o=>!isJiji(o)), jijiLeads=scoped.filter(isJiji);
-   const nearest=rippling&&scoped.length?(offers.length?offers:scoped).map(ringInfo).sort(compareRing)[0]:null;
+   const nearest=rippling&&offers.length?offers.map(ringInfo).sort(compareRing)[0]:null;
    return {product:row.product,offers,jijiCount:jijiLeads.length,min:offers[0]?Number(offers[0].price):null,count:new Set(offers.map(o=>norm(o.sellerName))).size,nearest,localCount:new Set(offers.filter(o=>localMatch(o)).map(o=>norm(o.sellerName))).size};
   }).filter(row=>countyScoped?row.offers.length>0||row.jijiCount>0:true);
  }
@@ -95,7 +99,8 @@
   const visit=el("a","Compare sellers","button secondary");visit.href=scopedUrl(p);
   body.append(cat,h,price,meta);
   if(state.town&&row.nearest){body.append(el("div",ringLabel(row.nearest),"product-meta location-badge"));if(row.nearest.ring<5&&row.offers[0]&&ringInfo(row.offers[0]).ring!==row.nearest.ring)body.append(el("div","Lowest price may be from a farther seller.","product-meta"));}
-  else if(state.county)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
+  else if(state.town&&row.jijiCount)body.append(el("div","No confirmed seller location","product-meta"));
+  else if(state.county&&row.count)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
   body.append(visit);
   card.append(media,body);return card;
  }
@@ -103,7 +108,7 @@
   if(!state.loaded)return;
   const category=state.categories.find(c=>c.id===state.category);
   const rows=matchProducts(state.query,category);
-  if(state.sort==="low")rows.sort((a,b)=>(a.min??Infinity)-(b.min??Infinity));if(state.sort==="high")rows.sort((a,b)=>(b.min??-Infinity)-(a.min??-Infinity));if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||a.min-b.min);
+  if(state.sort==="low")rows.sort((a,b)=>(a.min??Infinity)-(b.min??Infinity));if(state.sort==="high")rows.sort((a,b)=>(b.min??-Infinity)-(a.min??-Infinity));if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||(a.min??Infinity)-(b.min??Infinity)||0);
   const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy","false");
   const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
   $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"");
