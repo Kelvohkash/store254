@@ -234,6 +234,45 @@ describe("Store254 comparison MCP", () => {
     }
   });
 
+  it.each([403, 429])("stops both Ailyons batches after source HTTP %s, including CDN refusal", async (status) => {
+    const id = "refusal-existing-1", id2 = "refusal-existing-2";
+    const title = "Ailyons AX100 Speaker", title2 = "Ailyons AX200 Speaker";
+    const page = "https://ailyons.com/products/ailyons-ax100-speaker";
+    const cdn = "https://ueeshop.ly200-cdn.com/u_file/UPAZ/UPAZ343/2311/28/products/-1-7f51.png";
+    const photo = {model:"AX100",manufacturerPage:page,imageUrls:[cdn],confirmWrittenDisplayRights:true};
+    const photo2 = {...photo,model:"AX200",manufacturerPage:"https://ailyons.com/products/ailyons-ax200-speaker"};
+    const put = vi.fn(async () => {});
+    const bucket = {async head(){return null;},put} as unknown as R2Bucket;
+    const dbObject = createDb(db);
+    const insert = sqlite.prepare("INSERT INTO comparison_products (id,title,slug,status,created_at,updated_at) VALUES (?,?,?,'DRAFT',1,1)");
+    try {
+      for (const atCdn of [false,true]) {
+        const fake = vi.fn(async (url: RequestInfo | URL) => {
+          if (atCdn && String(url) === page) return new Response('<div class="goods_img">'+new URL(cdn).pathname+'</div><h1 class="g_name">AILYONS AX100 Speaker</h1><div class="g_number">No.AX100</div>');
+          return new Response(null,{status,headers:{"Retry-After":"3600"}});
+        });
+        vi.stubGlobal("fetch",fake);
+        const expected = [{outcome:"BLOCKED",sourceStatus:status,retryAfter:"3600"},{outcome:"DEFERRED",sourceStatus:status,retryAfter:"3600"}];
+        const imported = await callAgentTool(dbObject,"import_ailyons_catalog_drafts",
+          {products:[{...photo,manufacturerTitle:title},{...photo2,manufacturerTitle:title2}],confirmCreateDrafts:true},true,bucket) as any;
+        expect(imported.results).toMatchObject(expected);
+        expect(fake).toHaveBeenCalledTimes(atCdn?2:1);
+        expect(put).not.toHaveBeenCalled();
+        fake.mockClear();
+        insert.run(id,title,id); insert.run(id2,title2,id2);
+        const existing = await callAgentTool(dbObject,"apply_verified_catalog_batch",
+          {products:[{productId:id,expectedTitle:title,ailyons:photo},{productId:id2,expectedTitle:title2,ailyons:photo2}]},true,bucket) as any;
+        expect(existing.results).toMatchObject(expected);
+        expect(fake).toHaveBeenCalledTimes(atCdn?2:1);
+        expect(put).not.toHaveBeenCalled();
+        sqlite.prepare("DELETE FROM comparison_products WHERE id IN (?,?)").run(id,id2);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      sqlite.prepare("DELETE FROM comparison_products WHERE id IN (?,?)").run(id,id2);
+    }
+  });
+
   it("advertises tools and creates image-free drafts", async () => {
     const init = await rpc("initialize", { protocolVersion: "2025-11-25" });
     expect(init.result.protocolVersion).toBe("2025-11-25");

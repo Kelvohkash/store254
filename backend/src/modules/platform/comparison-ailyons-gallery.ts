@@ -29,7 +29,19 @@ function officialAsset(value: string) {
   url.search = "";
   return url;
 }
+// A source refusal must be visible to callers so a batch never keeps
+// requesting other products after the manufacturer has asked us to stop.
+export class AilyonsSourceRefusal extends Error {
+  constructor(public readonly status: number, public readonly retryAfter: string | null) {
+    super("Official Ailyons source refused the request (HTTP " + status + "). Stop the batch and respect the cooldown.");
+    this.name = "AilyonsSourceRefusal";
+  }
+}
 async function boundedBody(response: Response, maximum: number) {
+  if (response.status === 403 || response.status === 429) {
+    const retry = response.headers.get("Retry-After");
+    throw new AilyonsSourceRefusal(response.status, retry && (/^\d+$/.test(retry) || Number.isFinite(Date.parse(retry))) ? retry.slice(0, 128) : null);
+  }
   if (!response.ok || !response.body || Number(response.headers.get("content-length")) > maximum)
     throw Error("Official Ailyons content could not be retrieved.");
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];

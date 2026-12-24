@@ -7,7 +7,7 @@ import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate, validateComparisonIdentity } from "./comparison-identity";
 import { getStaticCounties } from "./kenya-static-data";
 import { activeImageSources, draftImageSchema, storedImageUrls } from "./comparison-agent-media";
-import { ailyonsGallerySchema, prepareAilyonsGallery } from "./comparison-ailyons-gallery";
+import { AilyonsSourceRefusal, ailyonsGallerySchema, prepareAilyonsGallery } from "./comparison-ailyons-gallery";
 
 import { icecatImagePath, icecatImagePattern, icecatLicense, readIcecatPreview } from "./comparison-icecat-preview";
 
@@ -313,8 +313,14 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
       if (!canPublish || !mediaBucket) throw Error("Publisher and media storage are required.");
       const {products} = agentTools[10].schema.parse(raw);
       const results = [];
+      let refusal: AilyonsSourceRefusal | undefined;
       for (const entry of products) {
         const result: Record<string, unknown> = { model:entry.model };
+        if (refusal) {
+          results.push({...result,outcome:"DEFERRED",sourceStatus:refusal.status,retryAfter:refusal.retryAfter,
+            message:"Deferred after Ailyons source refusal; no request was made."});
+          continue;
+        }
         try {
           const title = entry.manufacturerTitle.replace(/^ailyons\b/i,"Ailyons").replace(/\s+/g," ").trim();
           const model = entry.model.toUpperCase();
@@ -341,7 +347,14 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
             imageUrl:urls[0],imageUrls:JSON.stringify(urls),agentImageSources:JSON.stringify(photos.map(p=>p.source)),
             status:"DRAFT",isFeatured:false,createdAt:now,updatedAt:now});
           results.push({...result,outcome:"DRAFT_CREATED",productId:id,imageCount:urls.length});
-        } catch (error) { results.push({...result,outcome:"BLOCKED",message:error instanceof Error?error.message.slice(0,240):"Could not import."}); }
+        } catch (error) {
+          if (error instanceof AilyonsSourceRefusal) {
+            refusal = error;
+            result.sourceStatus = error.status;
+            result.retryAfter = error.retryAfter;
+          }
+          results.push({...result,outcome:"BLOCKED",message:error instanceof Error?error.message.slice(0,240):"Could not import."});
+        }
       }
       return {results};
     }
@@ -350,8 +363,14 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
       const { products } = agentTools[11].schema.parse(raw);
       if (new Set(products.map(p => p.productId)).size !== products.length) throw Error("Duplicate product ID in batch.");
       const results = [];
+      let refusal: AilyonsSourceRefusal | undefined;
       for (const entry of products) {
         const result: Record<string, unknown> = { productId: entry.productId };
+        if (refusal) {
+          results.push({...result,outcome:"DEFERRED",sourceStatus:refusal.status,retryAfter:refusal.retryAfter,
+            message:"Deferred after Ailyons source refusal; no request was made."});
+          continue;
+        }
         try {
           const [product] = await db.select().from(comparisonProducts).where(eq(comparisonProducts.id, entry.productId)).limit(1);
           if (!product || product.title !== entry.expectedTitle || product.status === "ARCHIVED") throw Error("Exact product identity mismatch.");
@@ -406,6 +425,11 @@ export async function callAgentTool(db: Db, name: string, raw: unknown, canPubli
         } catch (error) {
           result.outcome = "BLOCKED";
           result.message = error instanceof Error ? error.message.slice(0,240) : "Unable to apply this product.";
+          if (error instanceof AilyonsSourceRefusal) {
+            refusal = error;
+            result.sourceStatus = error.status;
+            result.retryAfter = error.retryAfter;
+          }
         }
         results.push(result);
       }
