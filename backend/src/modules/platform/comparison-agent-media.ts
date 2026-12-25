@@ -4,6 +4,10 @@ const manufacturerDomains = [
   "samsung.com", "lg.com", "sony.com", "sony.net", "hisense.com", "hisense-usa.com", "tcl.com",
   "skyworth.com", "mi.com", "xiaomi.com", "philips.com", "panasonic.com", "sharp-world.com",
   "sharpconsumer.com", "toshiba-tv.com", "haier.com", "bruhm.com", "itel-life.com",
+  // Official manufacturer sites only; inclusion does not itself grant image rights.
+  "armcokenya.com", "ramtons.com", "von.co.ke", "mikaappliances.com",
+  "vitron.ke", "vitronappliances.co.ke", "bosch-home.co.ke", "bosch-home.com",
+  "beko.com", "kenwoodworld.com", "philips.co.ke",
 ];
 
 function publicHttps(raw: string): URL | undefined {
