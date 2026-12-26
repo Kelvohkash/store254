@@ -75,3 +75,13 @@ test("marketplace and detail use consistent modern font with swap", () => {
   assert.match(detail,/--heading:var\(--font\)/);
   assert.match(css,/\.product-price\{[^}]*font-variant-numeric:tabular-nums/);
 });
+
+test("initial crawlable cards have fixed photo frames before the full catalog arrives", () => {
+  const worker=source("../src/worker.ts");
+  assert.match(worker,/data-initial-photo data-photo-state=/);
+  assert.match(worker,/knownPhoto \? "loading" : "checking"/);
+  assert.match(worker,/knownPhoto \? "Loading photo…" : "Checking photo…"/);
+  assert.match(script,/hydrateInitialPhotos\(\);void fetchCategories\(\);void fetchCatalog\(\)/);
+  assert.match(script,/img\.complete\)setPhotoState\(img\.naturalWidth>0\?"ready":"failed"\)/);
+  assert.match(script,/Photo preview unavailable/);
+});

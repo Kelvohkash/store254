@@ -196,6 +196,17 @@
  }
 
 
+ function hydrateInitialPhotos(){
+  // Server-rendered product cards retain their photos while the full searchable catalog loads.
+  // An unknown image is still being checked (e.g. licensed pictures arrive with catalog data).
+  for(const media of document.querySelectorAll("[data-initial-photo]")){
+   const img=media.querySelector("img"),status=media.querySelector(".product-photo-status"),label=media.querySelector(".product-photo-label");
+   if(!img||!status||!label)continue;
+   const setPhotoState=value=>{media.dataset.photoState=value;label.textContent=value==="failed"?"Photo couldn’t load":"";status.hidden=value==="ready";};
+   const reconcile=()=>{if(img.complete)setPhotoState(img.naturalWidth>0?"ready":"failed");};
+   img.addEventListener("load",reconcile);img.addEventListener("error",()=>setPhotoState("failed"));reconcile();
+  }
+ }
  async function fetchCatalog(){
   const products=new Map();let page=1;
   try{
@@ -207,7 +218,7 @@
     page++;
    }
    state.products=[...products.values()];state.loaded=true;render();
-  }catch{state.loaded=false;$("product-grid").setAttribute("aria-busy","false");$("results-label").textContent="Couldn't load the catalog. Refresh to try again."; if(!$("product-grid").children.length)$("product-grid").append(el("p","Catalog temporarily unavailable.","empty"));}
+  }catch{state.loaded=false;$("product-grid").setAttribute("aria-busy","false");$("results-label").textContent="Couldn't load the catalog. Refresh to try again."; if(!$("product-grid").children.length)$("product-grid").append(el("p","Catalog temporarily unavailable.","empty"));for(const media of document.querySelectorAll('[data-initial-photo][data-photo-state=checking]')){media.dataset.photoState="failed";const label=media.querySelector(".product-photo-label");if(label)label.textContent="Photo preview unavailable";}}
  }
  function sellerFind(){
   const q=$("seller-query").value.trim(),list=$("seller-matches");list.replaceChildren();
@@ -249,5 +260,5 @@
  async function coverage(){try{const d=await locationData("stats");if(!Number.isFinite(d.counties)||!Number.isFinite(d.constituencies))return;
   const towns=d.locations??d.totalLocations??d.towns, links=d.neighbors??d.neighborLinks??d.links??d.neighborEdges;
   const fmt=x=>Number(x).toLocaleString("en-KE");const stats=[[d.counties,"counties"],[d.constituencies,"constituencies"],[towns,"connected centres"],[links,"mapped links"]].filter(([n])=>Number.isFinite(n));$("coverage-label").replaceChildren(...stats.map(([n,label])=>{const metric=el("span",undefined,"coverage-metric");metric.append(el("strong",fmt(n)),el("span",label));return metric;}));}catch{}}
- void fetchCategories();void fetchCatalog();void coverage();
+ hydrateInitialPhotos();void fetchCategories();void fetchCatalog();void coverage();
 })();
