@@ -13,6 +13,7 @@ const RETAIL_HOSTS = new Set([
   "vitron.ke", "digitalstore.co.ke", "phonepoint.co.ke", // Shopit displays tax-exclusive and inclusive amounts; hold saved consumer prices until tax-aware parsing is supported.
   "nairobiappliances.co.ke", "jumbomart.co.ke", "urbanappliances.co.ke", "hotpoint.co.ke",
   "dinowelectronics.com", "opalnet.co.ke", "lgbypedaca.co.ke", "venstore.co.ke", "jumia.co.ke",
+  "armcokenya.com",
 ]);
 const AGENT = "Store254PriceCheck";
 const USER_AGENT = AGENT + "/1.0 (+https://store254.co.ke/)";
@@ -25,15 +26,16 @@ const compact = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().
 const escapeRegex = (s:string) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 const exactToken = (value: unknown, token: string) => {
   const normalized = compact(token);
-  if (!/^[a-z0-9]+$/.test(normalized)) return false;
+  if (!/^[a-z0-9]+(?:\([a-z0-9]+\)[a-z0-9]*)*$/.test(normalized)) return false;
   const pattern = normalized.split("").map(escapeRegex).join("[\\s_-]*");
-  return new RegExp("(^|[^a-z0-9])" + pattern + "(?![a-z0-9]|[-_][a-z0-9])", "i").test(String(value ?? "").normalize("NFKC"));
+  return new RegExp("(^|[^a-z0-9])" + pattern + "(?![a-z0-9]|[-_][a-z0-9]|\\s*\\([a-z0-9]+\\))", "i").test(String(value ?? "").normalize("NFKC"));
 };
 export function approvedUrl(raw: string): URL | null {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" || url.username || url.password || url.port || !RETAIL_HOSTS.has(canonicalHost(url.hostname))) return null;
     if (url.pathname === "/" || /^\/(?:slp|mlp|search|category|collections)(?:[/-]|$)/i.test(url.pathname)) return null;
+    if (canonicalHost(url.hostname) === "armcokenya.com" && (!/^\/product\/[^/]+\/?$/i.test(url.pathname) || url.search)) return null;
     url.hash = "";
     return url;
   } catch { return null; }
@@ -68,7 +70,7 @@ function validPrice(v: unknown): number | null {
   const price = Number(v);
   return Number.isSafeInteger(price) && price > 0 && price <= 100_000_000 ? price : null;
 }
-export function parseSellerPrice(html: string, identity: Identity): Check {
+export function parseSellerPrice(html: string, identity: Identity, source?: URL): Check {
   const products: Dict[] = [];
   const add = (value: unknown, depth = 0) => {
     if (depth>8 || products.length>=20) return;
@@ -87,9 +89,24 @@ export function parseSellerPrice(html: string, identity: Identity): Check {
     try { add(JSON.parse(script[2])); } catch { }
   }
   if (products.length !== 1 || !matchesProduct(products[0], identity)) return {status:"UNVERIFIED"};
-  const offers = asList(products[0].offers);
+  const product=products[0];
+  // Armco publishes a product model in both its name and category-prefixed SKU.
+  // Require both and the same canonical direct product URL to avoid variant mismatches.
+  if(source && canonicalHost(source.hostname)==="armcokenya.com"){
+    const sku=String(product.sku || "").replace(/^[a-z]{3}-/i,"");
+    if(compact(identity.brand)!=="armco" || compact(sku)!==compact(identity.model)) return {status:"UNVERIFIED"};
+    try { if(new URL(String(product.url)).href!==source.href) return {status:"UNVERIFIED"}; }
+    catch { return {status:"UNVERIFIED"}; }
+  }
+  const offers = asList(product.offers);
   if (offers.length !== 1 || !object(offers[0]) || !types(offers[0]).includes("Offer")) return {status:"UNVERIFIED"};
   const offer = offers[0];
+  if(source && canonicalHost(source.hostname)==="armcokenya.com"){
+    try { if(new URL(String(offer.url)).href!==source.href) return {status:"UNVERIFIED"}; }
+    catch { return {status:"UNVERIFIED"}; }
+    // The payable Offer price is authoritative, not the separately listed original price.
+    if(!object(offer.seller) || compact(offer.seller.name)!=="armcokenya") return {status:"UNVERIFIED"};
+  }
   const availability = String(offer.availability || "").split("/").pop();
   if (["OutOfStock","SoldOut","Discontinued"].includes(availability || "")) return {status:"OUT_OF_STOCK"};
   if (availability !== "InStock" || String(offer.priceCurrency || "").toUpperCase() !== "KES") return {status:"UNVERIFIED"};
@@ -166,7 +183,7 @@ export async function checkSellerLink(raw:string, identity:Identity, fetcher:Fet
       }
       if(response.status===403||response.status===429){robotCache.set(origin,null);return {status:"BLOCKED"};}
       if(response.status!==200)return {status:"UNVERIFIED"};
-      return parseSellerPrice(response.body,identity);
+      return parseSellerPrice(response.body,identity,url);
     }
   } catch { return {status:"UNVERIFIED"}; }
   return {status:"UNVERIFIED"};
@@ -174,11 +191,17 @@ export async function checkSellerLink(raw:string, identity:Identity, fetcher:Fet
 // Only the scheduled handler runs the checker. Oldest unattempted bids first, at most daily.
 export async function refreshPublishedSellerPrices(db:D1Database, nowDate=new Date(), fetcher:Fetcher=fetch) {
   const now=Math.floor(nowDate.getTime()/1000);
+  // Previously unsupported links only re-enter when their host is reviewed and identity is usable.
+  // Keep first attempts for new links; once classified, unknown sources no longer consume daily slots.
+  const reviewedUrls=[...RETAIL_HOSTS].flatMap(host=>[`https://${host}/%`,`https://www.${host}/%`]);
+  const knownIdentity="((p.brand IS NOT NULL AND trim(p.brand)<>'' AND p.model GLOB '*[0-9]*') OR p.title IN ("+Object.keys(LEGACY).map(()=>"?").join(",")+"))";
+  const reviewedHost="("+reviewedUrls.map(()=>"lower(o.product_url) LIKE ?").join(" OR ")+")";
   const {results}=await db.prepare(`SELECT o.id,o.product_id,o.price,o.product_url,o.updated_at,p.title,p.brand,p.model,p.variant
     FROM comparison_offers o JOIN comparison_products p ON p.id=o.product_id
     WHERE p.status='PUBLISHED' AND o.product_url IS NOT NULL AND trim(o.product_url)<>''
       AND (o.price_refresh_attempted_at IS NULL OR o.price_refresh_attempted_at<=?)
-    ORDER BY o.price_refresh_attempted_at ASC,o.id ASC LIMIT ?`).bind(now-DAY,MAX_BIDS_PER_TICK).all<OfferRow>();
+      AND (o.price_refresh_status IS NOT 'UNSUPPORTED' OR (${reviewedHost} AND ${knownIdentity}))
+    ORDER BY o.price_refresh_attempted_at ASC,o.id ASC LIMIT ?`).bind(now-DAY,...reviewedUrls,...Object.keys(LEGACY),MAX_BIDS_PER_TICK).all<OfferRow>();
   const robots=new Map<string,string|null>();const totals:Record<string,number>={};
   for(const row of results){
     const identity=refreshIdentity(row);

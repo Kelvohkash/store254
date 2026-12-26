@@ -22,6 +22,26 @@ describe("automatic price refresh",()=>{
     expect(parseSellerPrice(html(makeProduct(undefined,9900,"OutOfStock")),identity)).toEqual({status:"OUT_OF_STOCK"});
     expect(parseSellerPrice(html(makeProduct()),{...identity,variant:"64GB"}).status).toBe("UNVERIFIED");
   });
+  it("checks Armco exact model and SKU, differentiates parenthesized variants, and ignores original price",()=>{
+    const url=new URL("https://armcokenya.com/product/arf-nf238ksl/");
+    const product={
+      "@type":"Product",name:"ARF-NF238K(SL) 208L Refrigerator",sku:"REF-ARF NF238K(SL)",url:url.href,
+      brand:{"@type":"Brand",name:"ARMCO"},
+      offers:[{"@type":"Offer",price:"44995.00",priceCurrency:"KES",availability:"https://schema.org/InStock",
+        url:url.href,seller:{"@type":"Organization",name:"Armco Kenya"},
+        priceSpecification:[{"@type":"UnitPriceSpecification",price:"44995.00",priceCurrency:"KES"},{"@type":"UnitPriceSpecification",price:"64995.00",priceType:"https://schema.org/ListPrice"}]}],
+    };
+    const armco={brand:"Armco",model:"ARF-NF238K(SL)"};
+    expect(parseSellerPrice(html(product),armco,url)).toEqual({status:"VERIFIED",price:44995});
+    expect(parseSellerPrice(html(product),{...armco,model:"ARF-NF238K(DS)"},url).status).toBe("UNVERIFIED");
+    expect(parseSellerPrice(html(product),{...armco,model:"ARF-NF238K"},url).status).toBe("UNVERIFIED");
+    expect(parseSellerPrice(html({...product,sku:"REF-ARF NF238K(DS)"}),armco,url).status).toBe("UNVERIFIED");
+    expect(parseSellerPrice(html({...product,url:"https://armcokenya.com/product/wrong/"}),armco,url).status).toBe("UNVERIFIED");
+    expect(parseSellerPrice(html({...product,offers:[{...product.offers[0],availability:"https://schema.org/OutOfStock"}]}),armco,url)).toEqual({status:"OUT_OF_STOCK"});
+    expect(parseSellerPrice(html({...product,offers:[{...product.offers[0],priceCurrency:"USD"}]}),armco,url).status).toBe("UNVERIFIED");
+    for(const raw of ["https://armcokenya.com/product-category/refrigerators/","https://armcokenya.com/product/arf-nf238ksl/?add-to-cart=1","https://armcokenya.com/wp-admin/"]) expect(approvedUrl(raw)).toBeNull();
+    expect(approvedUrl(url.href)?.href).toBe(url.href);
+  });
   it("only fetches reviewed HTTPS retail hosts and honors robots without following cross-domain redirects",async()=>{
     expect(approvedUrl("http://overtech.co.ke/product/tv")).toBeNull();
     expect(approvedUrl("https://shopit.co.ke/epson-l3250-a4-wi-fi-aio-color-ink-tank-printer.html")).toBeNull(); // Do not replace a verified VAT-inclusive price with an ambiguous tax basis.
@@ -52,7 +72,12 @@ describe("automatic price refresh",()=>{
     expect(fetcher).toHaveBeenCalledTimes(2);
     const tomorrow=new Date(now.getTime()+86400000);
     const sold=vi.fn(async(url:string)=>url.endsWith("robots.txt")?response("User-agent: *\nAllow: /","text/plain"):response(html(makeProduct(undefined,9900,"OutOfStock")),"text/html"));
-    await refreshPublishedSellerPrices(db,tomorrow,sold as any);
+    // Old unsupported unknown sources cannot fill the batch ahead of a reviewed host.
+    sql.exec("INSERT INTO comparison_offers SELECT 'old-'||n,'p',11000,NULL,NULL,'https://unsupported.example/'||n,10,NULL,1,'UNSUPPORTED' FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6);");
+    sql.exec("UPDATE comparison_offers SET price_refresh_status='UNSUPPORTED' WHERE id='offer';");
+    expect(await refreshPublishedSellerPrices(db,tomorrow,sold as any)).toEqual({OUT_OF_STOCK:1});
+    expect(read("old-1")).toMatchObject({price_refresh_attempted_at:1});
+    expect(sold).toHaveBeenCalledTimes(2);
     expect(read("offer")).toMatchObject({price:9900,price_refresh_status:"OUT_OF_STOCK"});
     sql.close();
   });
