@@ -512,7 +512,7 @@ export default {
           const knownPhoto = Boolean(image && image !== url.origin + "/");
           const photoState = knownPhoto ? "loading" : "checking";
           const photo = knownPhoto ? '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.title) + '" loading="lazy" decoding="async">' : "";
-          const status = '<span class="product-photo-status"><span class="product-photo-icon" aria-hidden="true"></span><span class="product-photo-label">' + (knownPhoto ? "Loading photo…" : "Checking photo…") + '</span></span>';
+          const status = '<span class="product-photo-status"><span class="product-photo-icon" aria-hidden="true"></span><span class="product-photo-label">Loading photo…</span></span>';
           return '<article class="product-card"><a class="product-media" data-initial-photo data-photo-state="' + photoState + '" aria-label="View ' + escapeHtml(product.title) + '" href="/compare/' + escapeHtml(product.slug) + '">' + photo + status + '</a><div class="product-body"><h3><a href="/compare/' + escapeHtml(product.slug) + '">' + escapeHtml(product.title) + '</a></h3><p class="product-price">' + escapeHtml(price) + '</p><a class="button secondary" href="/compare/' + escapeHtml(product.slug) + '">Compare sellers</a></div></article>';
         });
         home = home.replace("<!-- CATALOG_LINKS -->", links.join(""));
