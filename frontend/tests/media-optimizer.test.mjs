@@ -105,7 +105,7 @@ test("licensed card presentation keeps source bytes and rejects unrelated URLs",
 test("marketplace keeps cards clear and puts one full licensed photo notice in the shared footer", () => {
   const source=readFileSync(new URL("../scripts/price-marketplace.js",import.meta.url),"utf8");
   const makeCardSource=source.slice(source.indexOf(" function makeCard("),source.indexOf(" function render(){"));
-  const el=(tag,txt="")=>({tag,textContent:txt,children:[],append(...items){this.children.push(...items);},
+  const el=(tag,txt="")=>({tag,textContent:txt,dataset:{},children:[],append(...items){this.children.push(...items);},
     setAttribute(name,value){this[name]=value;},addEventListener(){}});
   const path="/api/platform/comparisons/icecat-image/example-123/example-123-photo-42";
   const attribution="Database Right data-sheet 2026 Icecat. All rights reserved.";

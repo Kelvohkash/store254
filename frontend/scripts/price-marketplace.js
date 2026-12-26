@@ -85,14 +85,25 @@
    &&/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(licensed.attribution);
   const ownImage=imageFor(p);const usesLicensed=hasLicensed&&(!ownImage||ownImage===location.origin+"/");
   if(usesLicensed)media.className+=" is-licensed";
-  const imgUrl=usesLicensed?safeUrl(licensed.imageUrl):ownImage;const placeholder=()=>el("span",p.title.split(" ").slice(0,3).join(" "),"product-placeholder");
+  const imgUrl=usesLicensed?safeUrl(licensed.imageUrl):ownImage;
+  const status=el("span",undefined,"product-photo-status");
+  const icon=el("span",undefined,"product-photo-icon");icon.setAttribute("aria-hidden","true");
+  const label=el("span");status.append(icon,label);
+  const setPhotoState=value=>{media.dataset.photoState=value;label.textContent=value==="loading"?"Loading photo…":value==="failed"?"Photo couldn’t load":value==="missing"?"No photo yet":"";status.hidden=value==="ready";};
   if(imgUrl&&imgUrl!==location.origin+"/"){
    const img=el("img");img.loading="lazy";img.alt=p.title;
    if(usesLicensed){img.setAttribute("aria-describedby","icecat-credit");img.title="Photo: Open Icecat";}
    const display=usesLicensed?window.StoreMediaOptimizer?.licensedProductPresentation(licensed.imageUrl,index===0):null;
    if(display){img.loading=display.loading;img.decoding=display.decoding;img.fetchPriority=display.fetchPriority;img.referrerPolicy=display.referrerPolicy;}
-   img.addEventListener("error",()=>{media.replaceChildren(placeholder());},{once:true});img.src=display?.src||imgUrl;media.append(img);
-  }else media.append(placeholder());
+   // Keep the expected photo and its fixed frame visible as a loading state.
+   // A cached image may already be complete before a load/error event is observed.
+   setPhotoState("loading");
+   img.addEventListener("load",()=>setPhotoState(img.naturalWidth>0?"ready":"failed"));
+   img.addEventListener("error",()=>setPhotoState("failed"));
+   media.append(img,status);
+   img.src=display?.src||imgUrl;
+   if(img.complete)setPhotoState(img.naturalWidth>0?"ready":"failed");
+  }else{setPhotoState("missing");media.append(status);}
   const body=el("div",undefined,"product-body"),cat=el("span",productCategory(p),"product-cat"),h=el("h3"),link=el("a",p.title);link.href=scopedUrl(p);h.append(link);
   const price=el("div",undefined,"product-price");if(row.count>1)price.append(el("small","From "));price.append(document.createTextNode(row.min===null?"No confirmed prices":money(row.min)));
   const meta=el("div",row.count+" listed seller"+(row.count===1?"":"s")+(row.jijiCount?" · "+row.jijiCount+" unverified Jiji listing"+(row.jijiCount===1?"":"s"):""),"product-meta");

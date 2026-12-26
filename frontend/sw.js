@@ -1,10 +1,10 @@
-const CACHE_VERSION = "store254-price-marketplace-v8";
+const CACHE_VERSION = "store254-price-marketplace-v9";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   "/",
   "/offline.html",
-  "/styles/price-marketplace.css?v=20261224-v13-full-photo-fit",
-  "/scripts/price-marketplace.js?v=20261224-v13-full-photo-fit",
+  "/styles/price-marketplace.css?v=20261226-v14-photo-state",
+  "/scripts/price-marketplace.js?v=20261226-v14-photo-state",
   "/scripts/kenya-location-search.js?v=20261223-v6",
   "/styles/kenya-location-search.css?v=20261223-v6",
   "/assets/store254Logo.webp",

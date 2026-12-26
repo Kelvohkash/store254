@@ -208,7 +208,7 @@ const COMPARISON_PAGE_STYLES = `
   --blue-soft:#eff6ff;
   --shadow:0 2px 6px rgba(15,38,27,.04),0 14px 34px rgba(15,38,27,.055);
   --font:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  --heading:"Manrope",var(--font);
+  --heading:var(--font);
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -247,6 +247,7 @@ img{max-width:100%}
 .cmp-gallery-card{padding:.75rem;display:grid;gap:.55rem}
 .cmp-stage{position:relative;display:grid;place-items:center;width:100%;height:clamp(13rem,25vw,19rem);border-radius:.85rem;background:#fff;border:1px solid var(--line-soft);overflow:hidden;cursor:zoom-in}
 .cmp-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center;padding:clamp(.35rem,1.5vw,.75rem)}
+.cmp-stage[data-photo-state=loading]{background:linear-gradient(140deg,#f7f9f7,#edf3ef);cursor:default}.cmp-stage[data-photo-state=failed]{background:#f5f7f5;cursor:default}.cmp-stage:not([data-photo-state=ready]) img{visibility:hidden}.cmp-stage:not([data-photo-state=ready]) .cmp-zoom-hint{display:none}.cmp-photo-status{display:flex;flex-direction:column;align-items:center;gap:.65rem;color:#426253;font-size:.85rem;font-weight:600}.cmp-photo-status[hidden]{display:none}.cmp-photo-status svg{width:44px;height:34px;color:#90aa99}.cmp-offer-price{font-variant-numeric:tabular-nums}
 .cmp-photo-counter{position:absolute;right:.7rem;bottom:.7rem;padding:.26rem .6rem;border-radius:999px;background:rgba(15,35,25,.76);color:#fff;font-size:.68rem;font-weight:700;backdrop-filter:blur(6px)}
 .cmp-zoom-hint{position:absolute;left:.7rem;bottom:.7rem;display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .56rem;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--line);color:var(--muted);font-size:.65rem;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .cmp-zoom-hint svg{width:.75rem;height:.75rem}
@@ -482,7 +483,7 @@ export function buildComparisonNotFoundHtml(isUnavailable = false): string {
   <link rel="icon" type="image/webp" href="/assets/store254Icon.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
@@ -601,8 +602,9 @@ export function buildComparisonPageHtml(
   // Gallery markup
   const galleryHtml = productImages.length
     ? `
-      <div class="cmp-stage" id="cmp-stage" role="button" tabindex="0" aria-label="Open full-size product photo">
+      <div class="cmp-stage" id="cmp-stage" role="button" tabindex="0" aria-disabled="true" data-photo-state="loading" aria-label="Open full-size product photo">
         <img id="cmp-main-img" src="${escapeHtml(primaryImage)}" alt="${title}">
+        <span class="cmp-photo-status" id="cmp-photo-status"><svg aria-hidden="true" viewBox="0 0 44 34" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="42" height="32" rx="6"/><circle cx="32" cy="10" r="3"/><path d="M4 28 16 15l10 10 5-5 9 8"/></svg><span id="cmp-photo-label">Loading photo…</span></span>
         <span class="cmp-zoom-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>Tap to zoom</span>
         ${productImages.length > 1 ? `<span class="cmp-photo-counter" id="cmp-photo-counter">1 / ${productImages.length}</span>` : ""}
       </div>
@@ -743,7 +745,7 @@ export function buildComparisonPageHtml(
   ${ogImageMeta}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
   <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
@@ -920,17 +922,37 @@ export function buildComparisonPageHtml(
       toastTimer = setTimeout(() => { toast.hidden = true; }, 2800);
     };
 
+    const photoStatus = document.getElementById("cmp-photo-status");
+    const photoLabel = document.getElementById("cmp-photo-label");
+    const setPhotoState = (value) => {
+      if (!galleryStage || !photoStatus || !photoLabel) return;
+      galleryStage.dataset.photoState = value;
+      galleryStage.setAttribute("aria-disabled", String(value !== "ready"));
+      photoStatus.hidden = value === "ready";
+      photoLabel.textContent = value === "loading" ? "Loading photo…" : value === "failed" ? "Photo couldn’t load" : "";
+    };
+    const reconcilePhoto = () => {
+      if (mainImg?.complete) setPhotoState(mainImg.naturalWidth > 0 ? "ready" : "failed");
+    };
+    if (mainImg) {
+      mainImg.addEventListener("load", reconcilePhoto);
+      mainImg.addEventListener("error", () => setPhotoState("failed"));
+      reconcilePhoto();
+    }
+
     thumbs.forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (!mainImg) return;
-        mainImg.src = btn.dataset.thumbSrc || "";
+        if (!mainImg || !btn.dataset.thumbSrc) return;
+        setPhotoState("loading");
+        mainImg.src = btn.dataset.thumbSrc;
+        reconcilePhoto();
         thumbs.forEach((t) => t.classList.toggle("is-active", t === btn));
         if (counter) counter.textContent = (Number(btn.dataset.thumbIndex || 0) + 1) + " / " + thumbs.length;
       });
     });
 
     const openLightbox = () => {
-      if (!mainImg || !lightbox || !lightboxImg) return;
+      if (!mainImg || !lightbox || !lightboxImg || galleryStage?.dataset.photoState !== "ready") return;
       lightboxImg.src = mainImg.currentSrc || mainImg.src;
       lightbox.hidden = false;
     };
