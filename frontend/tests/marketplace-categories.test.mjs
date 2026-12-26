@@ -61,7 +61,8 @@ test("other categories and explicit appliance labels remain discoverable", () =>
 
 test("new category data and script use fresh versions and service worker parity", () => {
   assert.match(script,/marketplace-categories\.json\?v=20261226-appliance-coverage/);
-  const url="/scripts/price-marketplace.js?v=20261226-v16-appliance-coverage";
+  const url=source("../index.html").match(/\/scripts\/price-marketplace\.js\?v=[^" ]+/)?.[0];
+  assert.ok(url);
   assert.ok(source("../index.html").includes(url));
   assert.ok(source("../sw.js").includes(url));
 });

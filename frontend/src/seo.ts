@@ -1626,842 +1626,137 @@ export function buildPlatformDirectoryHtml(
   return { status: 200, html, robots };
 }
 
-export function buildPlatformAboutHtml(isPreview = false): {
-  status: number;
-  html: string;
-  robots: string;
-} {
-  const origin = `https://${PRIMARY_DOMAIN}`;
-  const canonicalUrl = `${origin}/about`;
-  const robots = isPreview
-    ? "noindex, nofollow"
-    : "index, follow, max-image-preview:large, max-snippet:-1";
-  const title = "Why Store254 — Launch Your Kenyan Online Store with M-Pesa";
-  const description =
-    "Launch a Kenyan M-Pesa online store in minutes. Meet founder Kelvin Kamau (Kayzen Labs) and follow our step-by-step store setup guide.";
-  const ogImage = `${origin}/assets/store254Logo.webp`;
+type SupportSection = { id: string; title: string; body: string };
+type SupportDocument = {
+  path: "/about" | "/help" | "/terms" | "/privacy";
+  title: string; heading: string; description: string; intro: string;
+  sections: SupportSection[]; updated?: string; isPreview: boolean;
+};
 
+function renderSupportDocument(page: SupportDocument): {status:number;html:string;robots:string} {
+  const origin = `https://${PRIMARY_DOMAIN}`;
+  const canonicalUrl = origin + page.path;
+  const robots = page.isPreview ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1";
+  const links = [
+    ["/", "Compare prices"], ["/about", "Why Store254"], ["/help", "Help"],
+    ["/terms", "Terms"], ["/privacy", "Privacy"],
+  ];
+  const nav = links.map(([url,label]) => `<a href="${url}"${page.path===url?' aria-current="page"':''}>${label}</a>`).join("");
   const graph = {
     "@context": "https://schema.org",
     "@graph": [
-      {
-        "@type": "AboutPage",
-        "@id": `${canonicalUrl}#webpage`,
-        url: canonicalUrl,
-        name: title,
-        description,
-        inLanguage: "en-KE",
-        isPartOf: { "@id": `${origin}/#website` },
-        mainEntity: { "@id": `${origin}/#organization` },
-      },
-      {
-        "@type": "Organization",
-        "@id": `${origin}/#organization`,
-        name: "Store254",
-        url: `${origin}/`,
-        logo: ogImage,
-        email: "support@store254.co.ke",
-        description:
-          "Store254 empowers Kenyan merchants and service providers to launch fast, search-indexed online storefronts with M-Pesa checkout.",
-        founder: { "@id": `${canonicalUrl}#founder` },
-        parentOrganization: { "@id": `${canonicalUrl}#company` },
-      },
-      {
-        "@type": "Organization",
-        "@id": `${canonicalUrl}#company`,
-        name: "Kayzen Labs Software Company Limited",
-        founder: { "@id": `${canonicalUrl}#founder` },
-      },
-      {
-        "@type": "Person",
-        "@id": `${canonicalUrl}#founder`,
-        name: "Kelvin Kamau",
-        jobTitle: "Software Developer, Owner & CEO",
-        description:
-          "Kelvin Kamau is a Kenyan software developer and the founder, owner, and CEO of Store254 and Kayzen Labs Software Company Limited.",
-        email: "support@store254.co.ke",
-        url: canonicalUrl,
-        worksFor: { "@id": `${canonicalUrl}#company` },
-        owns: { "@id": `${origin}/#organization` },
-      },
-      {
-        "@type": "HowTo",
-        name: "How to Launch and Set Up Your Online Store on Store254",
-        description:
-          "Step-by-step onboarding guide to register your Kenyan business on Store254, create categories and subcategories, add products or bookable services, customize branding, and connect M-Pesa.",
-        step: [
-          {
-            "@type": "HowToStep",
-            position: 1,
-            name: "Sign in with Google and submit your store application",
-            text: "Click Open your store on store254.co.ke, sign in with your Google account, pick your .store254.co.ke subdomain, select your business type, and pin your Kenyan county and town or shopping centre.",
-            image: `${origin}/assets/guide/onboard-store.webp`,
-          },
-          {
-            "@type": "HowToStep",
-            position: 2,
-            name: "Create categories, subcategories, and product filters",
-            text: "Open Store Admin, go to Categories, click New Category, choose an optional Parent Category for subcategories, let the auto icon classifier pick an icon, and add custom product filters.",
-            image: `${origin}/assets/guide/create-category.webp`,
-          },
-          {
-            "@type": "HowToStep",
-            position: 3,
-            name: "Add physical products, bookable services, or digital goods",
-            text: "Click Add Product, set your KES price, pick Physical Product, Bookable Service, or Digital Product, upload up to 5 photos or use automatic studio icon artwork, and save.",
-            image: `${origin}/assets/guide/add-product.webp`,
-          },
-          {
-            "@type": "HowToStep",
-            position: 4,
-            name: "Customize your branding and enable M-Pesa STK Push",
-            text: "In Store Settings pick your brand colour, logo, banner, WhatsApp link, or custom domain, then enter your M-Pesa Till or Paybill details under M-Pesa / Payments.",
-            image: `${origin}/assets/guide/mpesa-settings.webp`,
-          },
-        ],
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "Why choose Store254 over selling only on WhatsApp or Instagram?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Social feeds bury old posts and make pricing hard to browse. Store254 gives you a permanent, Google-indexed storefront link, organized categories and filters, automated M-Pesa STK Push checkout, and local county-level discovery across Kenya.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Do I need photos for every item before launching?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "No. You can upload up to 5 original photos per item (automatically compressed to fast 720px WebP), and any item without a photo automatically receives a sleek studio icon illustration matched from 779+ icons.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Can service businesses like salons, clinics, or repair shops use Store254?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Yes. When adding an item, select Bookable Service to configure booking availability, typical duration, and whether the service happens at your studio, on-site at the client location, or online.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "How do M-Pesa payments work on Store254?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "In Store Admin under M-Pesa / Payments, enable M-Pesa prompts, choose Paybill or Till (Buy Goods), and add your shortcode and Safaricom Daraja credentials so customers pay directly to your business via STK Push.",
-            },
-          },
-        ],
-      },
-    ],
+      {"@type":page.path==="/about"?"AboutPage":"WebPage","@id":canonicalUrl+"#webpage",url:canonicalUrl,name:page.title,description:page.description,inLanguage:"en-KE",isPartOf:{"@id":origin+"/#website"},about:{"@id":origin+"/#organization"}},
+      {"@type":"Organization","@id":origin+"/#organization",name:"Store254",legalName:"Kayzen Labs Software Company Limited",url:origin+"/",contactPoint:{"@type":"ContactPoint",contactType:"customer support",email:"support@store254.co.ke"}},
+      {"@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Store254",item:origin+"/"},{"@type":"ListItem",position:2,name:page.heading,item:canonicalUrl}]}
+    ]
   };
-
-  const guideImgUrl = (name: string) => `${escapeHtml(origin)}/assets/guide/${name}`;
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
+  const content = page.sections.map(section=>`<section class="support-section" id="${section.id}"><h2>${escapeHtml(section.title)}</h2>${section.body}</section>`).join("");
+  const toc = page.sections.map(section=>`<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`).join("");
+  const html = `<!doctype html>
+<html lang="en-KE">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(description)}">
-  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-  <meta name="robots" content="${escapeHtml(robots)}">
-  ${buildSearchEngineAndIconTags({
-    origin,
-    includeBingMeta: !isPreview,
-    includeIcons: true,
-    includeOpenSearch: true,
-    openSearchTitle: "Store254",
-  })}
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Store254">
-  <meta property="og:locale" content="en_KE">
-  <meta property="og:title" content="${escapeHtml(title)}">
-  <meta property="og:description" content="${escapeHtml(description)}">
-  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
-  <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${escapeHtml(title)}">
-  <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="${escapeHtml(ogImage)}">
-  <script type="application/ld+json">${safeJsonLd(graph)}</script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: #f8fafc; color: #0f172a; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.65; }
-    a { color: #059669; }
-    .container { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 28px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
-    .jump-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-    .jump-nav a { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; font-size: 13px; font-weight: 600; text-decoration: none; transition: background .15s, border-color .15s; }
-    .jump-nav a:hover { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 22px; }
-    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
-    .stat-num { font-size: 20px; font-weight: 800; color: #047857; line-height: 1.2; }
-    .stat-label { font-size: 12px; color: #475569; font-weight: 600; margin-top: 4px; }
-    .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    .step-grid { display: grid; grid-template-columns: 1fr; gap: 22px; align-items: start; }
-    .two-col { display: grid; grid-template-columns: 1fr; gap: 22px; }
-    @media (min-width: 820px) {
-      .step-grid { grid-template-columns: 1.05fr 1fr; }
-      .step-grid.reverse .step-media { order: -1; }
-      .two-col { grid-template-columns: 1fr 1fr; }
-    }
-    .step-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
-    .step-badge span { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: #10b981; color: #fff; font-size: 11px; font-weight: 800; }
-    .shot-frame { margin: 0; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.18); }
-    .shot-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: #e2e8f0; border-bottom: 1px solid #cbd5e1; }
-    .shot-dot { width: 9px; height: 9px; border-radius: 999px; background: #94a3b8; }
-    .shot-url { margin-left: 8px; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #475569; background: #fff; padding: 2px 10px; border-radius: 999px; border: 1px solid #cbd5e1; }
-    .shot-frame img { display: block; width: 100%; height: auto; }
-    .shot-caption { padding: 10px 14px; background: #fff; border-top: 1px solid #e2e8f0; font-size: 12px; color: #475569; font-weight: 500; }
-    .checklist { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
-    .checklist li { position: relative; padding-left: 24px; font-size: 14px; color: #334155; }
-    .checklist li::before { content: "✓"; position: absolute; left: 0; top: 0; color: #059669; font-weight: 800; }
-    .story-card { background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; }
-    .faq-item { border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; background: #fff; }
-    .faq-item h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #0f172a; }
-    .faq-item p { margin: 0; font-size: 14px; color: #475569; }
-    .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; background: #059669; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
-    .btn-primary:hover { background: #047857; }
-    .btn-secondary { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; background: #fff; color: #0f172a; border: 1px solid #cbd5e1; font-weight: 700; font-size: 14px; text-decoration: none; }
-    .btn-secondary:hover { background: #f1f5f9; }
-    code.inline { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: 13px; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087a46">
+<title>${escapeHtml(page.title)}</title>
+<meta name="description" content="${escapeHtml(page.description)}">
+<meta name="robots" content="${robots}">
+<link rel="canonical" href="${canonicalUrl}">
+${buildSearchEngineAndIconTags({origin,includeBingMeta:!page.isPreview,includeIcons:true,includeOpenSearch:true,openSearchTitle:"Store254"})}
+<meta property="og:type" content="website"><meta property="og:site_name" content="Store254"><meta property="og:locale" content="en_KE">
+<meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${canonicalUrl}">
+<meta property="og:image" content="${origin}/assets/store254Logo.webp">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(page.title)}"><meta name="twitter:description" content="${escapeHtml(page.description)}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="/styles/support-pages.css?v=20261226">
+<script type="application/ld+json">${safeJsonLd(graph)}</script>
 </head>
 <body>
-  <header style="background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 0;position:sticky;top:0;z-index:20;">
-    <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-      <a href="/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#0f172a;font-weight:800;font-size:18px;">
-        <img src="${escapeHtml(origin)}/assets/store254Icon.webp" alt="Store254" width="30" height="30" style="border-radius:8px;display:block;">
-        <span>Store254<span style="color:#059669;">.co.ke</span></span>
-      </a>
-      <nav aria-label="Primary" style="display:flex;align-items:center;gap:16px;font-size:13px;font-weight:600;flex-wrap:wrap;">
-        <a href="/stores" style="color:#334155;text-decoration:none;">Active Stores</a>
-        <a href="/directory" style="color:#334155;text-decoration:none;">Directory</a>
-        <a href="/#open-store" style="color:#fff;background:#059669;padding:8px 14px;border-radius:10px;text-decoration:none;font-weight:700;">Launch Your Store &rarr;</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container" style="padding-top:32px;padding-bottom:64px;display:flex;flex-direction:column;gap:26px;">
-    <!-- HERO -->
-    <section class="card" style="background:linear-gradient(135deg,#ffffff 0%,#ecfdf5 100%);border-color:#d1fae5;">
-      <span class="pill">Why Store254</span>
-      <h1 style="margin:14px 0 12px;font-size:clamp(28px,4vw,40px);line-height:1.15;font-weight:800;color:#0f172a;letter-spacing:-0.02em;">
-        Why Kenyan Businesses Choose Store254 to Sell Online
-      </h1>
-      <p style="margin:0 0 12px;color:#334155;font-size:16px;max-width:78ch;">
-        <strong>Store254</strong> (<a href="https://store254.co.ke/" style="font-weight:700;text-decoration:none;">store254.co.ke</a>) turns any Kenyan retail shop, boutique, hardware, electronics dealer, salon, clinic, or service provider into a fast, Google-indexed online store in minutes — complete with your own <code class="inline">yourshop.store254.co.ke</code> web address, M-Pesa STK Push checkout, and local county discovery.
-      </p>
-      <p style="margin:0;color:#475569;font-size:15px;max-width:78ch;">
-        Below, learn why Store254 was built, read the founder story behind <strong>Kayzen Labs Software Company Limited</strong>, and walk through the exact onboarding screenshots for opening your store, creating categories, adding products or services, and accepting M-Pesa payments.
-      </p>
-
-      <div class="stats-grid">
-        <div class="stat-box">
-          <div class="stat-num">47 Counties</div>
-          <div class="stat-label">22,794+ Kenyan towns, wards &amp; shopping centres indexed</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num">M-Pesa Direct</div>
-          <div class="stat-label">STK Push to your own Safaricom Till or Paybill</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num">779+ Icons</div>
-          <div class="stat-label">Auto-matched studio artwork even before you upload photos</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num">Google SEO Ready</div>
-          <div class="stat-label">Dedicated store sitemaps, Product &amp; Service schema</div>
-        </div>
-      </div>
-
-      <nav class="jump-nav" aria-label="Guide sections">
-        <a href="#why-store254">Why Store254</a>
-        <a href="#founder-story">Founder Story &amp; Merchant Journeys</a>
-        <a href="#onboarding-guide">1. Store Onboarding</a>
-        <a href="#categories-guide">2. Creating Categories &amp; Filters</a>
-        <a href="#products-services">3. Products, Services &amp; Artwork</a>
-        <a href="#mpesa-branding">4. Branding &amp; M-Pesa Setup</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-    </section>
-
-    <!-- WHY STORE254 -->
-    <section id="why-store254" class="card">
-      <span class="pill">Platform Advantages</span>
-      <h2 style="margin:12px 0 8px;font-size:26px;font-weight:800;color:#0f172a;">Built for Real Kenyan Commerce — Not Generic Templates</h2>
-      <p style="margin:0 0 20px;color:#475569;font-size:15px;">
-        Most Kenyan businesses start by posting photos in WhatsApp statuses, Instagram, or TikTok. Buyers ask <em>"How much?"</em> in DMs, lose old posts, and cannot search your catalog or pay cleanly. Store254 fixes every part of that loop.
-      </p>
-      <div class="feature-grid">
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">1. Your Own Branded Link &amp; Custom Domain</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Launch immediately on <code class="inline">yourshop.store254.co.ke</code> or connect your own <code class="inline">.co.ke</code> / <code class="inline">.com</code> domain. Share one clean link in your bio, WhatsApp status, or business card.</p>
-        </article>
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">2. Found on Google &amp; Nearby Kenyan Towns</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Every active store receives automatic XML sitemaps, canonical URLs, and structured <code class="inline">Product</code> / <code class="inline">Service</code> schema — plus 6-ring ripple search linking shoppers in nearby centres to your catalog.</p>
-        </article>
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">3. Direct M-Pesa Till &amp; Paybill Checkout</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Customers check out with their phone number and receive an M-Pesa STK Push prompt directly to your Safaricom Till (Buy Goods) or Paybill — no middleman holding your payouts.</p>
-        </article>
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">4. Edge Speed on Mobile Data</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Uploaded photos are automatically converted to crisp 720px WebP and cached at the edge, so shoppers open your catalog fast even on 3G/4G bundles anywhere in Kenya.</p>
-        </article>
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">5. Products, Services &amp; Digital Items</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Sell physical stock with sizes &amp; colours, accept appointments for bookable services (salons, kinyozis, clinics, repairs), or sell digital downloads in one dashboard.</p>
-        </article>
-        <article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
-          <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0f172a;">6. Separate Staff Accounts &amp; Rights</h3>
-          <p style="margin:0;color:#475569;font-size:14px;">Give shop attendants their own login with specific permissions — e.g. adding products or fulfilling orders — while keeping M-Pesa credentials and store settings locked to the owner.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- FOUNDER STORY & MERCHANT JOURNEYS -->
-    <section id="founder-story" class="card">
-      <span class="pill">Founder Story</span>
-      <h2 style="margin:12px 0 12px;font-size:26px;font-weight:800;color:#0f172a;">The Story Behind Store254 &amp; Kayzen Labs</h2>
-      <div class="two-col" style="align-items:start;">
-        <div>
-          <p style="margin:0 0 14px;color:#334155;font-size:15px;">
-            Store254 was created by <strong>Kelvin Kamau</strong>, a Kenyan <strong>Software Developer</strong> and the <strong>Owner &amp; CEO</strong> of the platform, developed and operated under <strong>Kayzen Labs Software Company Limited</strong> in Nairobi, Kenya.
-          </p>
-          <p style="margin:0 0 14px;color:#475569;font-size:15px;">
-            The idea started from watching thousands of energetic Kenyan business owners hustle daily across Nairobi, Kiambu, Mombasa, Nakuru, Kisumu, and Eldoret — spending hours repeating prices in WhatsApp chats, losing track of orders, or paying hefty agency fees for slow websites that never showed up on Google and broke whenever M-Pesa needed integration.
-          </p>
-          <p style="margin:0 0 16px;color:#475569;font-size:15px;">
-            Instead of forcing local businesses into foreign templates priced in dollars, Kayzen Labs engineered Store254 from the ground up around Kenyan realities: all <strong>47 counties, 290 constituencies, and 22,794+ towns and shopping centres</strong>, native <strong>M-Pesa STK Push</strong>, automatic image optimization, and search-ready storefronts that a merchant can manage right from their phone.
-          </p>
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:#334155;">
-            <div><strong>Founder &amp; CEO:</strong> Kelvin Kamau (Software Developer)</div>
-            <div><strong>Operating Company:</strong> Kayzen Labs Software Company Limited</div>
-            <div><strong>Headquarters:</strong> Nairobi, Kenya</div>
-            <div><strong>Direct Contact:</strong> <a href="mailto:support@store254.co.ke" style="font-weight:700;text-decoration:none;">support@store254.co.ke</a></div>
-          </div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:14px;">
-          <h3 style="margin:0;font-size:17px;font-weight:800;color:#0f172a;">How Kenyan Founders Use Store254 Every Day</h3>
-          <article class="story-card">
-            <div style="font-size:12px;font-weight:800;color:#059669;text-transform:uppercase;margin-bottom:4px;">Retail &amp; Electronics Founders</div>
-            <p style="margin:0;font-size:14px;color:#334155;">
-              Instead of sending 20 separate photos per customer on WhatsApp, electronics and phone shops organize stock under <em>Smartphones &rarr; Android Phones</em> with storage filters (<code class="inline">128GB</code> / <code class="inline">256GB</code>) and instant M-Pesa Till checkout.
-            </p>
-          </article>
-          <article class="story-card">
-            <div style="font-size:12px;font-weight:800;color:#059669;text-transform:uppercase;margin-bottom:4px;">Salon, Barber &amp; Service Founders</div>
-            <p style="margin:0;font-size:14px;color:#334155;">
-              Service entrepreneurs list <strong>Bookable Services</strong> with session duration (<code class="inline">45 mins</code>, <code class="inline">2 hrs</code>) and venue mode (<em>At Studio</em>, <em>Mobile / On-Site</em>, or <em>Online</em>), letting clients browse clear prices and book without back-and-forth calls.
-            </p>
-          </article>
-          <article class="story-card">
-            <div style="font-size:12px;font-weight:800;color:#059669;text-transform:uppercase;margin-bottom:4px;">County Dukas, Hardware &amp; Agrovet Founders</div>
-            <p style="margin:0;font-size:14px;color:#334155;">
-              By pinning their exact county and local shopping centre during onboarding, county merchants appear in Store254's nearby-town ripple search so buyers in surrounding estates and wards find local stock first.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- STEP-BY-STEP ONBOARDING GUIDE -->
-    <section id="onboarding-guide" class="card">
-      <span class="pill">Merchant Onboarding Guide</span>
-      <h2 style="margin:12px 0 8px;font-size:26px;font-weight:800;color:#0f172a;">Step 1 &amp; 2: Opening Your Store on Store254</h2>
-      <p style="margin:0 0 24px;color:#475569;font-size:15px;">
-        Anyone with a Kenyan business can apply for a storefront in under 3 minutes from <a href="https://store254.co.ke/" style="font-weight:700;text-decoration:none;">store254.co.ke</a> by clicking <strong>Open your store</strong>.
-      </p>
-
-      <div class="step-grid" style="margin-bottom:32px;">
-        <div>
-          <div class="step-badge"><span>1</span> Verify Owner Identity with Google</div>
-          <h3 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#0f172a;">Sign In with Google to Protect Ownership</h3>
-          <p style="margin:0 0 10px;color:#475569;font-size:14px;">
-            Before creating a store, click <strong>Continue with Google to Open Store</strong>. Your Google account email is permanently bound as the store owner email so nobody else can claim or alter your business ownership.
-          </p>
-          <ul class="checklist">
-            <li>Takes one tap with your existing Gmail / Google Workspace account.</li>
-            <li>Protects your admin recovery and store ownership permanently.</li>
-            <li>Keeps store owner access separate from staff accounts you add later.</li>
-          </ul>
-        </div>
-        <figure class="shot-frame step-media">
-          <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">store254.co.ke &middot; Open your store</span></div>
-          <img src="${guideImgUrl("onboard-google.webp")}" alt="Store254 Google Sign-In verification step inside the Onboard Your Store modal" loading="lazy">
-          <figcaption class="shot-caption">Step 1: Verify your owner email via Google before entering store details.</figcaption>
-        </figure>
-      </div>
-
-      <div class="step-grid reverse">
-        <div>
-          <div class="step-badge"><span>2</span> Pick Your Subdomain, Type &amp; Kenya Location</div>
-          <h3 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#0f172a;">Claim Your <code class="inline">.store254.co.ke</code> Address &amp; Pin Your Town</h3>
-          <p style="margin:0 0 10px;color:#475569;font-size:14px;">
-            Once signed in, complete the onboarding form to configure how buyers find and recognize your business:
-          </p>
-          <ul class="checklist">
-            <li><strong>Business / Store Name &amp; Subdomain:</strong> Type your desired handle (for example <code class="inline">nairobitech.store254.co.ke</code>) — availability is checked live as you type.</li>
-            <li><strong>20 Business Types:</strong> Choose from General Retail &amp; Duka, Fashion/Mtumba, Electronics, Beauty/Salon, Food &amp; Groceries, Hardware, Pharmacy, Agrovet, Real Estate, Services, and more.</li>
-            <li><strong>County &amp; Shopping Centre:</strong> Pick your County, then type your town, estate, ward, or market. Store254 automatically links your constituency and <strong>Smart Connected Nearby Centres</strong> (or lets you add an unlisted shopping centre).</li>
-            <li><strong>Password &amp; Terms:</strong> Set your Store Admin password, accept the Terms &amp; original-media policy, and click <strong>Submit Store Application</strong>.</li>
-          </ul>
-        </div>
-        <figure class="shot-frame step-media">
-          <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">store254.co.ke &middot; Store Onboarding Form</span></div>
-          <img src="${guideImgUrl("onboard-store.webp")}" alt="Store254 onboarding form showing live subdomain availability check, business type selector, and Kenya county and shopping centre location picker" loading="lazy">
-          <figcaption class="shot-caption">Step 2: Choose your live subdomain, business category, county, and town or shopping centre.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- HOW TO CREATE CATEGORIES & FILTERS -->
-    <section id="categories-guide" class="card">
-      <span class="pill">Store Admin Guide</span>
-      <h2 style="margin:12px 0 8px;font-size:26px;font-weight:800;color:#0f172a;">How to Create Categories, Subcategories &amp; Product Filters</h2>
-      <p style="margin:0 0 22px;color:#475569;font-size:15px;">
-        Well-organized categories turn casual visitors into buyers and help Google index your storefront cleanly. Inside your Store Admin (<code class="inline">yourshop.store254.co.ke/admin.html</code>), open <strong>Categories</strong> from the sidebar.
-      </p>
-
-      <div class="step-grid">
-        <div>
-          <div class="step-badge"><span>3</span> Organize Top-Level Categories &amp; Subcategories</div>
-          <h3 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#0f172a;">Step-by-Step: Creating a Category or Subcategory</h3>
-          <ul class="checklist">
-            <li>Click <strong>+ New Category</strong> in the Categories toolbar.</li>
-            <li>Enter a clear <strong>Category Name</strong> (e.g. <em>Smartphones &amp; Tablets</em>, <em>Baby Clothes</em>, or <em>Solar Inverters &amp; Batteries</em>).</li>
-            <li><strong>Top-Level vs. Subcategory:</strong> Leave <strong>Parent Category</strong> as <em>None (top-level)</em> for a main aisle, or select an existing category (such as <em>Smartphones &amp; Tablets</em>) to nest a subcategory underneath it.</li>
-            <li>Add a short <strong>Description</strong> — Store254's built-in <strong>Card Icon Classifier</strong> automatically picks a matching vector icon in real time, or you can search and pick any icon manually from the grid.</li>
-            <li><strong>Add Product Filters:</strong> Click <strong>+ Add Product Filter</strong> to attach custom storefront filters like <em>Storage Capacity</em>, <em>Size</em>, <em>Warranty</em>, or <em>Brand</em> (Choice list, Number, Yes/No, or Multiple choices) to one category or all categories.</li>
-          </ul>
-        </div>
-        <figure class="shot-frame step-media">
-          <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">yourshop.store254.co.ke/admin.html &middot; Categories</span></div>
-          <img src="${guideImgUrl("create-category.webp")}" alt="Store254 Store Admin New Category modal showing Category Name, Parent Category dropdown for subcategories, Description, and automatic Card Icon Classifier" loading="lazy">
-          <figcaption class="shot-caption">Creating a subcategory in Store Admin with automatic icon matching and custom icon picker.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- PRODUCTS, SERVICES & STUDIO ARTWORK -->
-    <section id="products-services" class="card">
-      <span class="pill">Catalog &amp; Services</span>
-      <h2 style="margin:12px 0 8px;font-size:26px;font-weight:800;color:#0f172a;">Adding Products, Bookable Services, Photos &amp; Studio Artwork</h2>
-      <p style="margin:0 0 22px;color:#475569;font-size:15px;">
-        Click <strong>+ Add Product</strong> from the top bar of Store Admin to publish physical products, bookable services, or digital downloads.
-      </p>
-
-      <div class="step-grid reverse">
-        <div>
-          <div class="step-badge"><span>4</span> Publish Items with Photos or Auto Studio Artwork</div>
-          <h3 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#0f172a;">Everything Inside the Product &amp; Service Editor</h3>
-          <ul class="checklist">
-            <li><strong>Title, Description &amp; KES Price:</strong> Enter your item title, clear description, <strong>Price (KES)</strong>, and an optional <strong>Compare-at Price</strong> to highlight discounts.</li>
-            <li><strong>Choose Item Type:</strong> Pick <strong>Physical Product</strong> (tracks stock quantity), <strong>Bookable Service</strong> (unlocks Booking Status, Studio/On-site/Virtual venue &amp; duration), or <strong>Digital Product</strong> (unlimited availability).</li>
-            <li><strong>Category &amp; Custom Details:</strong> Assign the item to a category/subcategory and fill in any category filters (like <em>Warranty</em> or <em>Storage</em>).</li>
-            <li><strong>Product Variants:</strong> Add optional sizes, colours, or service packages, each with its own price and stock count.</li>
-            <li><strong>Up to 5 Photos or No-Photo Studio Artwork:</strong> Upload up to 5 original photos (automatically optimized to fast WebP). Don't have a photo yet? Store254 automatically generates crisp <strong>Studio Icon Artwork</strong> from 779+ icons matched to your title and category.</li>
-          </ul>
-        </div>
-        <figure class="shot-frame step-media">
-          <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">yourshop.store254.co.ke/admin.html &middot; Add Product</span></div>
-          <img src="${guideImgUrl("add-product.webp")}" alt="Store254 Add Product modal showing KES price, Category, Item Type, Product Details, Stock Quantity, Photo Upload, and No-Photo Studio Icon Artwork picker" loading="lazy">
-          <figcaption class="shot-caption">Adding a product in Store Admin with category filters, stock tracking, photo uploads, and auto-matched studio icon artwork.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- STORE APPEARANCE & M-PESA -->
-    <section id="mpesa-branding" class="card">
-      <span class="pill">Branding &amp; Checkout</span>
-      <h2 style="margin:12px 0 8px;font-size:26px;font-weight:800;color:#0f172a;">Customizing Your Storefront &amp; Connecting M-Pesa STK Push</h2>
-      <p style="margin:0 0 22px;color:#475569;font-size:15px;">
-        Finish setting up your shop identity under <strong>Store Settings</strong> and turn on instant mobile money checkout under <strong>M-Pesa / Payments</strong>.
-      </p>
-
-      <div class="two-col">
-        <div>
-          <div class="step-badge"><span>5</span> Store Appearance, Domain &amp; Staff</div>
-          <h3 style="margin:0 0 8px;font-size:18px;font-weight:800;color:#0f172a;">Make the Storefront Unmistakably Yours</h3>
-          <p style="margin:0 0 12px;color:#475569;font-size:14px;">
-            Choose from 9 accent colours, upload your <strong>Logo</strong> and <strong>Hero Banner</strong>, add your <strong>WhatsApp</strong>, phone, pickup address, and social links, map a <strong>Custom Domain</strong>, and create <strong>Staff Accounts</strong> with granular permissions.
-          </p>
-          <figure class="shot-frame">
-            <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">admin.html &middot; Store Settings</span></div>
-            <img src="${guideImgUrl("store-branding.webp")}" alt="Store254 Store Settings screen showing accent colour, product display mode, logo and hero banner upload, and contact links" loading="lazy">
-            <figcaption class="shot-caption">Store Settings: accent colour, logo, hero banner, WhatsApp &amp; pickup address.</figcaption>
-          </figure>
-        </div>
-
-        <div>
-          <div class="step-badge"><span>6</span> M-Pesa Till / Paybill STK Push</div>
-          <h3 style="margin:0 0 8px;font-size:18px;font-weight:800;color:#0f172a;">Accept Direct M-Pesa Payments</h3>
-          <p style="margin:0 0 12px;color:#475569;font-size:14px;">
-            Enable M-Pesa prompts for orders, pick <strong>Paybill</strong> or <strong>Till (Buy Goods)</strong>, enter your Shortcode and Safaricom Daraja Consumer Key, Consumer Secret, and Passkey (stored encrypted and never exposed to customers).
-          </p>
-          <figure class="shot-frame">
-            <div class="shot-bar"><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-dot"></span><span class="shot-url">admin.html &middot; M-Pesa / Payments</span></div>
-            <img src="${guideImgUrl("mpesa-settings.webp")}" alt="Store254 M-Pesa Payment Settings screen showing Paybill or Till Buy Goods selector, Shortcode, and encrypted Daraja API credentials" loading="lazy">
-            <figcaption class="shot-caption">M-Pesa Settings: connect your own Till or Paybill for instant STK Push prompts.</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq" class="card">
-      <span class="pill">Common Questions</span>
-      <h2 style="margin:12px 0 16px;font-size:26px;font-weight:800;color:#0f172a;">Frequently Asked Questions</h2>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <article class="faq-item">
-          <h3>Why choose Store254 over selling only on WhatsApp or Instagram?</h3>
-          <p>Social feeds bury older posts and force buyers to ask for prices in DMs. Store254 gives your business a permanent, Google-searchable catalog with categories, filters, instant cart/checkout, and M-Pesa STK Push.</p>
-        </article>
-        <article class="faq-item">
-          <h3>Do I need product photos before I launch?</h3>
-          <p>No. You can upload up to 5 photos per item (automatically converted to fast 720px WebP), and if a product has no photo yet, Store254 automatically displays crisp studio icon artwork matched from 779+ icons.</p>
-        </article>
-        <article class="faq-item">
-          <h3>Can I sell services like salon bookings, plumbing, or phone repairs?</h3>
-          <p>Yes. Select <strong>Bookable Service</strong> as the Item Type when adding an item to set booking availability, session duration, and whether the service is in-shop, mobile at the client's location, or virtual.</p>
-        </article>
-        <article class="faq-item">
-          <h3>How quickly will my store appear on Google?</h3>
-          <p>Once your store is active and has published items, Store254 automatically adds your storefront, categories, and products/services to dynamic XML sitemaps and emits structured JSON-LD schema for search engines.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- CTA -->
-    <section class="card" style="background:linear-gradient(135deg,#064e3b 0%,#0f172a 100%);color:#fff;border-color:#065f46;text-align:center;padding:36px 24px;">
-      <h2 style="margin:0 0 10px;font-size:28px;font-weight:800;color:#fff;">Ready to Put Your Business Online?</h2>
-      <p style="margin:0 auto 22px;max-width:60ch;color:#d1fae5;font-size:15px;">
-        Join Kenyan merchants across all 47 counties selling smarter with Store254. Launch your storefront today or explore active Kenyan shops in the directory.
-      </p>
-      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;">
-        <a href="/#open-store" class="btn-primary" style="background:#10b981;color:#022c22;">Open Your Store on Store254 &rarr;</a>
-        <a href="/directory" class="btn-secondary" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.25);">Browse Kenyan Store Directory</a>
-      </div>
-    </section>
-  </main>
-
-  <footer style="border-top:1px solid #e2e8f0;background:#fff;padding:20px;text-align:center;font-size:13px;color:#64748b;">
-    &copy; 2026 Store254.co.ke &bull; Kayzen Labs Software Company Limited &bull; Nairobi, Kenya &bull;
-    <a href="/stores" style="color:#059669;text-decoration:none;font-weight:600;">Stores</a> &bull;
-    <a href="/directory" style="color:#059669;text-decoration:none;font-weight:600;">Directory</a> &bull;
-    <a href="/terms" style="color:#059669;text-decoration:none;font-weight:600;">Terms &amp; Conditions</a> &bull;
-    <a href="/privacy" style="color:#059669;text-decoration:none;font-weight:600;">Privacy Policy</a>
-  </footer>
-</body>
-</html>`;
-
-  return { status: 200, html, robots };
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header class="support-header"><div class="support-wrap support-nav">
+<a href="/" aria-label="Store254 home"><img class="support-logo" src="/assets/store254Logo.webp" alt="Store254"></a>
+<nav aria-label="Main navigation">${nav}</nav><a class="support-button" href="/#seller">Add an offer</a>
+</div></header>
+<main class="support-wrap" id="page-content">
+<nav class="support-breadcrumb" aria-label="Breadcrumb"><a href="/">Store254</a><span aria-hidden="true">/</span><span>${escapeHtml(page.heading)}</span></nav>
+<header class="support-intro"><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.intro)}</p>${page.updated?`<p class="support-date">Last updated: ${escapeHtml(page.updated)}</p>`:""}</header>
+<div class="support-layout">
+<aside class="support-toc" aria-label="On this page"><strong>On this page</strong><ul>${toc}</ul></aside>
+<div class="support-content">${content}</div>
+</div>
+</main>
+<footer class="support-footer"><div class="support-wrap"><span>Store254 · Kayzen Labs Software Company Limited · Nairobi, Kenya</span><nav aria-label="Footer navigation">${nav}<a href="/#report">Report copyright</a><a href="mailto:support@store254.co.ke">Contact us</a></nav><p>Photo credits: Open Icecat. Database Right data-sheet 2026 Icecat. All rights reserved. Supplied as is, without warranty. <a href="https://iceclog.com/open-content-license/">License</a> · <a href="https://iceclog.com/open-icecat-fair-use-policy/">Fair use</a></p></div></footer>
+</body></html>`;
+  return {status:200,html,robots};
 }
 
-function renderLegalDocumentShell(options: {
-  title: string;
-  description: string;
-  canonicalUrl: string;
-  robots: string;
-  badge: string;
-  heading: string;
-  intro: string;
-  updatedDate: string;
-  sectionsHtml: string;
-}): string {
-  const origin = `https://${PRIMARY_DOMAIN}`;
-  const ogImage = `${origin}/assets/store254Logo.webp`;
-  const graph = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebPage",
-        "@id": `${options.canonicalUrl}#webpage`,
-        url: options.canonicalUrl,
-        name: options.title,
-        description: options.description,
-        inLanguage: "en-KE",
-        isPartOf: { "@id": `${origin}/#website` },
-        about: { "@id": `${origin}/#organization` },
-      },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Store254", item: `${origin}/` },
-          { "@type": "ListItem", position: 2, name: options.heading, item: options.canonicalUrl },
-        ],
-      },
-    ],
-  };
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escapeHtml(options.title)}</title>
-  <meta name="description" content="${escapeHtml(options.description)}">
-  <link rel="canonical" href="${escapeHtml(options.canonicalUrl)}">
-  <meta name="robots" content="${escapeHtml(options.robots)}">
-  ${buildSearchEngineAndIconTags({
-    origin,
-    includeBingMeta: !options.robots.startsWith("noindex"),
-    includeIcons: true,
-    includeOpenSearch: true,
-    openSearchTitle: "Store254",
-  })}
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Store254">
-  <meta property="og:locale" content="en_KE">
-  <meta property="og:title" content="${escapeHtml(options.title)}">
-  <meta property="og:description" content="${escapeHtml(options.description)}">
-  <meta property="og:url" content="${escapeHtml(options.canonicalUrl)}">
-  <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${escapeHtml(options.title)}">
-  <meta name="twitter:description" content="${escapeHtml(options.description)}">
-  <meta name="twitter:image" content="${escapeHtml(ogImage)}">
-  <script type="application/ld+json">${safeJsonLd(graph)}</script>
-</head>
-<body style="margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui,-apple-system,sans-serif;line-height:1.68;">
-  <header style="background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 20px;">
-    <div style="max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <a href="/" style="font-weight:800;font-size:18px;color:#059669;text-decoration:none;">Store254</a>
-      <nav aria-label="Legal navigation" style="display:flex;gap:16px;font-size:13px;font-weight:600;flex-wrap:wrap;">
-        <a href="/terms" style="color:#334155;text-decoration:none;">Terms</a>
-        <a href="/privacy" style="color:#334155;text-decoration:none;">Privacy</a>
-        <a href="/#report" style="color:#b91c1c;text-decoration:none;">Report Copyright</a>
-        <a href="/stores" style="color:#059669;text-decoration:none;">Browse Stores &rarr;</a>
-      </nav>
-    </div>
-  </header>
-
-  <main style="max-width:960px;margin:0 auto;padding:32px 20px 56px;">
-    <section style="background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:30px;margin-bottom:20px;">
-      <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:12px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;">${escapeHtml(options.badge)}</span>
-      <h1 style="margin:12px 0 8px;font-size:30px;line-height:1.2;font-weight:800;color:#0f172a;">${escapeHtml(options.heading)}</h1>
-      <p style="margin:0 0 8px;color:#64748b;font-size:13px;font-weight:600;">Effective Date: ${escapeHtml(options.updatedDate)} &bull; Operated by Kayzen Labs Software Company Limited (Nairobi, Kenya)</p>
-      <p style="margin:0;color:#475569;font-size:15px;">${options.intro}</p>
-    </section>
-
-    <div style="display:flex;flex-direction:column;gap:16px;">
-      ${options.sectionsHtml}
-    </div>
-  </main>
-
-  <footer style="border-top:1px solid #e2e8f0;background:#fff;padding:18px 20px;text-align:center;font-size:13px;color:#64748b;">
-    &copy; 2026 Store254.co.ke &bull; Kayzen Labs Software Company Limited &bull;
-    <a href="/terms" style="color:#059669;text-decoration:none;">Terms</a> &bull;
-    <a href="/privacy" style="color:#059669;text-decoration:none;">Privacy</a> &bull;
-    <a href="/?report=copyright" style="color:#b91c1c;text-decoration:none;">Report Copyrighted Image</a> &bull;
-    <a href="/about" style="color:#059669;text-decoration:none;">Why Store254</a>
-  </footer>
-</body>
-</html>`;
-}
-
-export function buildPlatformTermsHtml(isPreview = false): {
-  status: number;
-  html: string;
-  robots: string;
-} {
-  const origin = `https://${PRIMARY_DOMAIN}`;
-  const canonicalUrl = `${origin}/terms`;
-  const robots = isPreview
-    ? "noindex, nofollow"
-    : "index, follow, max-image-preview:large, max-snippet:-1";
-  const title = "Terms & Conditions & Copyright Policy | Store254";
-  const description =
-    "Store254 Terms & Conditions: copyright and image takedown, seller responsibilities, direct purchase information and liability limits.";
-
-  const cardStyle = "background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;";
-  const h2Style = "margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;";
-  const pStyle = "margin:0 0 10px;color:#334155;font-size:14px;";
-  const ulStyle = "margin:0;padding-left:20px;color:#334155;font-size:14px;display:flex;flex-direction:column;gap:6px;";
-
-  const sectionsHtml = `
-    <article id="copyright" style="${cardStyle}border-left:4px solid #dc2626;">
-      <h2 style="${h2Style}">1. Copyright, Trademarks &amp; Media Takedown Policy (Mandatory)</h2>
-      <p style="${pStyle}">
-        Store254 strictly respects intellectual property rights under the <strong>Kenya Copyright Act (Cap. 130)</strong>, the <strong>Trademarks Act (Cap. 506)</strong>, the <strong>Anti-Counterfeit Act</strong>, and applicable international copyright frameworks (including DMCA notice-and-takedown standards).
-      </p>
-      <ul style="${ulStyle}">
-        <li><strong>No Copyrighted Images or Unauthorized Media:</strong> Merchants and users <strong>must not upload, display, copy, or distribute any copyrighted photographs, watermarked stock images, brand logos, product graphics, or third-party media</strong> unless they own the copyright or hold a valid commercial license or written permission from the rights holder.</li>
-        <li><strong>Merchant Warranty:</strong> By uploading any image, logo, banner, or listing media to Store254, the merchant warrants that the content is original or properly licensed and does not infringe any copyright, trademark, publicity, or privacy right.</li>
-        <li><strong>Store254's Right to Take Down Content Immediately:</strong> Store254 reserves the absolute, unilateral right to <strong>remove, strip, or permanently delete any reported or suspected copyrighted image or listing from storefronts and cloud storage immediately without prior notice</strong>, and to suspend or permanently terminate repeat offenders.</li>
-        <li><strong>How to Report Copyrighted Images:</strong> Rights holders or any user can report an infringing image directly via our <a href="/?report=copyright" style="color:#b91c1c;font-weight:700;text-decoration:none;">Report Copyrighted Image form</a> (also available on every product page) or by emailing <a href="mailto:support@store254.co.ke" style="color:#059669;font-weight:700;text-decoration:none;">support@store254.co.ke</a> with the image URL, store link, proof of ownership, and a good-faith declaration.</li>
-      </ul>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">2. Platform Role &amp; Independent Merchants</h2>
-      <p style="${pStyle}">
-        Store254 (<a href="https://store254.co.ke/" style="color:#059669;text-decoration:none;">store254.co.ke</a>), operated by <strong>Kayzen Labs Software Company Limited</strong>, provides a product catalogue and seller-offer comparison service. Sellers handle purchases directly. The previous storefront and checkout service is retired for new transactions.
-      </p>
-      <ul style="${ulStyle}">
-        <li id="jiji-listings"><strong>Jiji Classified Listings:</strong> We match Jiji advertisements to the closest relevant product as an estimate. These listings are not confirmed exact-model matches, and their advertised price, condition, availability and specifications may differ. Confirm the exact product, current price and stock with the advertiser before buying. Unverified classified listings do not determine Store254's confirmed lowest listed price.</li>
-        <li><strong>Not the Seller of Record:</strong> Store254 is not the manufacturer, seller, owner, custodian, or delivery agent of any products or services listed by independent merchants.</li>
-        <li><strong>Merchant Legal &amp; Regulatory Compliance:</strong> Each merchant is solely responsible for product authenticity, safety, accurate descriptions, pricing, stock availability, warranties, delivery, refunds, returns, local county permits, professional/sector licenses (e.g. Pharmacy &amp; Poisons Board for health/pharmacy goods), and Kenya Revenue Authority (KRA) tax obligations (VAT, Turnover Tax, eTIMS/receipts).</li>
-        <li><strong>Consumer Protection:</strong> Merchants must comply with the <strong>Kenya Consumer Protection Act (Cap. 501)</strong> and <strong>Sale of Goods Act (Cap. 31)</strong>, including honest pricing and transparent refund/delivery policies.</li>
-      </ul>
-    </article>
-
-    <article id="payments" style="${cardStyle}">
-      <h2 style="${h2Style}">3. Payments, M-Pesa, Cash on Delivery &amp; Money Disputes</h2>
-      <p style="${pStyle}">
-        Store254 does not accept new checkout orders or collect payments. Customers contact their chosen seller, confirm the current price and availability, and arrange payment and delivery directly. The following payment terms also govern historical transactions through the retired storefront service.
-      </p>
-      <ul style="${ulStyle}">
-        <li><strong>No Escrow or Banking Role:</strong> Store254 is a technology provider, not a bank, payment service provider, or escrow holder. Order funds do not pass through Store254 accounts when customers pay a merchant's Till or Paybill directly.</li>
-        <li><strong>Protection Against User &amp; Merchant Mistakes:</strong> Store254 and Kayzen Labs Software Company Limited are <strong>not responsible or liable for any financial loss, misdirected funds, or failed orders</strong> resulting from: (a) a merchant configuring an incorrect M-Pesa Till, Paybill, Account Number, or Daraja API credential; (b) a customer entering a wrong phone number, wrong Till/Paybill reference, wrong M-Pesa PIN, or making duplicate payments; (c) pricing typos, incorrect stock quantities, or accidental deletion of items/data by a merchant or their staff; or (d) incorrect delivery addresses provided by buyers.</li>
-        <li><strong>Third-Party Network Outages:</strong> Store254 is not liable for delays, timeouts, or missed callbacks caused by Safaricom M-Pesa Daraja, mobile network operators, Google OAuth, or external courier providers.</li>
-        <li><strong>Refunds &amp; Order Disputes:</strong> All order cancellations, exchanges, and refunds are strictly between the customer and the selling merchant.</li>
-        <li><strong>Merchant Platform Subscriptions:</strong> Where a monthly platform fee applies to a merchant's storefront, failure to renew by the due date may suspend public storefront access. Subscription fees are for software access and are non-refundable once the active billing period begins, except where required by Kenyan law.</li>
-      </ul>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">4. Prohibited Content, Acceptable Use &amp; Cybercrime Compliance</h2>
-      <p style="${pStyle}">
-        Users and merchants must comply with the <strong>Computer Misuse and Cybercrimes Act, 2018</strong> and all laws of the Republic of Kenya. You may not list or transmit:
-      </p>
-      <ul style="${ulStyle}">
-        <li>Counterfeit, pirated, stolen, or illegal goods, narcotics, weapons, hazardous materials, or regulated prescription drugs without valid statutory licensing.</li>
-        <li>Fraudulent listings, phishing storefronts, impersonation of financial/mobile-money brands (including M-Pesa or Safaricom), malware, or automated scraping/abuse.</li>
-        <li>Defamatory, abusive, obscene, or deceptive content. Store254 may suspend or delete violating accounts immediately and cooperate with lawful authorities.</li>
-      </ul>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">5. Account Security, Staff Access &amp; Backups</h2>
-      <p style="${pStyle}">
-        Merchants are fully responsible for safeguarding their Google Sign-In sessions, store admin passwords, staff accounts, and M-Pesa credentials. Actions performed by any invited staff account or using valid credentials are the responsibility of the store owner. Store254 does not guarantee permanent retention of deleted items or suspended storefronts.
-      </p>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">6. Disclaimer, Limitation of Liability &amp; Indemnification</h2>
-      <p style="${pStyle}">
-        <strong>As-Is Service:</strong> Store254 is provided on an &ldquo;AS IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted availability or merchant performance.
-      </p>
-      <p style="${pStyle}">
-        <strong>Limitation of Liability:</strong> To the maximum extent permitted by Kenyan law, Kayzen Labs Software Company Limited and Store254 shall not be liable for any indirect, incidental, consequential, or punitive damages, lost profits, lost data, misdirected payments, or merchant-buyer disputes. Our total aggregate liability for any claim shall not exceed the total platform subscription fees actually paid by you to Store254 in the three (3) months preceding the claim (or KES 5,000 if no fees were paid).
-      </p>
-      <p style="margin:0;color:#334155;font-size:14px;">
-        <strong>Indemnification:</strong> You agree to indemnify and hold harmless Kayzen Labs Software Company Limited, Store254, and its officers and engineers from any claims, damages, fines, legal fees, copyright infringement actions, tax assessments, or consumer disputes arising from your uploaded images, listings, M-Pesa configuration, or breach of these Terms.
-      </p>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">7. Data Protection, Governing Law &amp; Contact</h2>
-      <p style="${pStyle}">
-        Personal data is processed in accordance with our <a href="/privacy" style="color:#059669;font-weight:700;text-decoration:none;">Privacy &amp; Data Protection Policy</a> and the <strong>Kenya Data Protection Act, 2019</strong>.
-      </p>
-      <p style="margin:0;color:#334155;font-size:14px;">
-        These Terms are governed by the laws of the <strong>Republic of Kenya</strong>, with exclusive jurisdiction in the courts of Nairobi, Kenya. Legal &amp; takedown inquiries: <a href="mailto:support@store254.co.ke" style="color:#059669;font-weight:700;text-decoration:none;">support@store254.co.ke</a>.
-      </p>
-    </article>
-  `;
-
-  const html = renderLegalDocumentShell({
-    title,
-    description,
-    canonicalUrl,
-    robots,
-    badge: "Legal & Compliance",
-    heading: "Terms & Conditions",
-    intro:
-      "By accessing Store254 or submitting seller offers and product details, you agree to these Terms & Conditions, including the image rights and accurate listing requirements.",
-    updatedDate: "December 23, 2026",
-    sectionsHtml,
+export function buildPlatformAboutHtml(isPreview = false) {
+  return renderSupportDocument({
+    path:"/about",title:"Why Store254 | Compare prices in Kenya",heading:"Why Store254",
+    description:"Compare Kenyan sellers for the same product, check prices and locations, and buy directly. Learn what makes Store254 useful for buyers and sellers.",
+    intro:"A better deal starts with knowing your options. Store254 helps you compare the same product across Kenyan sellers before you buy.",
+    isPreview,
+    sections:[
+      {id:"why",title:"Why compare with Store254?",body:`<ul class="support-features"><li><strong>One product, many sellers.</strong> Compare offers together instead of scrolling through repeated listings.</li><li><strong>Prices in Kenyan shillings.</strong> See listed prices and genuine advertised discounts where available.</li><li><strong>Shop near you.</strong> Search by county, town, ward or shopping centre, or browse nationwide.</li><li><strong>Buy directly.</strong> Contact the seller, check delivery, warranty and availability, and decide for yourself.</li></ul><div class="support-actions"><a class="support-button" href="/#catalog">Compare products</a><a href="/help">How to use Store254</a></div>`},
+      {id:"how-it-works",title:"How it works",body:`<ol class="support-steps"><li><strong>Find the exact model.</strong> Search by brand, model or product name.</li><li><strong>Compare offers.</strong> Check seller prices, location, condition and available contact details.</li><li><strong>Confirm and buy.</strong> Agree on the final price, delivery and warranty with the seller.</li></ol>`},
+      {id:"sellers",title:"For Kenyan sellers",body:`<p>Compete on price, availability, location and service. There is no need to create a separate storefront.</p><ul><li>Find the existing product and submit your offer for review.</li><li>If the model is missing, request it with the correct model code and seller details.</li><li>Keep your information accurate so customers can find and contact you.</li></ul><div class="support-actions"><a class="support-button" href="/#seller">Add an offer</a><a href="/help#seller-guide">Seller guide</a></div>`},
+      {id:"transparency",title:"Transparency comes first",body:`<p>We catalogue exact models wherever possible, display the source of offers, and check supported seller links regularly. A listed price is not a guarantee of today's stock or final cost. Unverified classified ads are marked separately from exact-model price comparisons.</p><p>See our <a href="/terms#price-accuracy">price and accuracy policy</a> or <a href="/#report">report a copyright concern</a>.</p>`},
+      {id:"about",title:"Who operates Store254?",body:`<p>Store254 is operated by Kayzen Labs Software Company Limited, based in Nairobi, Kenya. Our aim is to make product discovery and price comparison easier for Kenyan shoppers and give sellers a fair place to present their offers.</p><p>Questions or corrections? <a href="mailto:support@store254.co.ke">support@store254.co.ke</a></p>`}
+    ]
   });
-
-  return { status: 200, html, robots };
 }
 
-export function buildPlatformPrivacyHtml(isPreview = false): {
-  status: number;
-  html: string;
-  robots: string;
-} {
-  const origin = `https://${PRIMARY_DOMAIN}`;
-  const canonicalUrl = `${origin}/privacy`;
-  const robots = isPreview
-    ? "noindex, nofollow"
-    : "index, follow, max-image-preview:large, max-snippet:-1";
-  const title = "Privacy & Data Protection Policy | Store254";
-  const description =
-    "Store254 Privacy Policy under the Kenya Data Protection Act, 2019 (ODPC): how we collect, protect and process merchant, buyer and copyright report data.";
-
-  const cardStyle = "background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;";
-  const h2Style = "margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;";
-  const pStyle = "margin:0 0 10px;color:#334155;font-size:14px;";
-  const ulStyle = "margin:0;padding-left:20px;color:#334155;font-size:14px;display:flex;flex-direction:column;gap:6px;";
-
-  const sectionsHtml = `
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">1. Data Controller &amp; Scope (Kenya Data Protection Act, 2019)</h2>
-      <p style="margin:0;color:#334155;font-size:14px;">
-        <strong>Store254</strong> (<a href="https://store254.co.ke/" style="color:#059669;text-decoration:none;">store254.co.ke</a>) is operated by <strong>Kayzen Labs Software Company Limited</strong> (Nairobi, Kenya) in compliance with the <strong>Kenya Data Protection Act, 2019</strong> and regulations of the Office of the Data Protection Commissioner (ODPC). Each independent merchant acts as a separate data controller for customer orders fulfilled by their individual store.
-      </p>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">2. Information We Collect</h2>
-      <ul style="${ulStyle}">
-        <li><strong>Account &amp; Authentication Data:</strong> Name, email address, and Google account identifier when signing in with Google OAuth, plus hashed store admin/staff passwords (PBKDF2-HMAC-SHA512).</li>
-        <li><strong>Seller Offer Data:</strong> Seller name, listed prices, model and product details, location, product links and seller contact information. Contact email submitted for review is not displayed in public product offers. Historical storefront configuration may be retained.</li>
-        <li><strong>Historical Orders:</strong> The previous checkout service collected customer name, phone, delivery address, order items and M-Pesa transaction references (never an M-Pesa PIN). New checkout orders are disabled.</li>
-        <li><strong>Copyright &amp; Abuse Reports:</strong> Reporter name, email, claimed original work URL, reported image URL, and audit logs.</li>
-        <li><strong>Technical &amp; Local Storage Data:</strong> Essential session cookies (HttpOnly), cart/wishlist preferences in browser storage, and IP/geo headers used strictly for rate limiting, fraud prevention, and location search.</li>
-      </ul>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">3. How &amp; Why We Process Data</h2>
-      <ul style="${ulStyle}">
-        <li>To operate the shared product catalog, review seller offers, maintain the authenticity of product details, and preserve historical records where required.</li>
-        <li>To enforce our <a href="/terms" style="color:#059669;font-weight:700;text-decoration:none;">Terms &amp; Conditions</a>, investigate copyright takedown requests, prevent fraud/spam, and comply with Kenyan legal obligations.</li>
-        <li><strong>Infrastructure &amp; Sub-processors:</strong> Data is processed using trusted infrastructure providers including Cloudflare (edge hosting, D1 database, R2 media storage), Google (OAuth sign-in &amp; optional Maps location lookup), Safaricom Daraja (M-Pesa STK Push), and Resend (transactional OTP and notification emails).</li>
-      </ul>
-    </article>
-
-    <article style="${cardStyle}">
-      <h2 style="${h2Style}">4. Security, Retention &amp; Your Data Rights</h2>
-      <p style="${pStyle}">
-        We protect data in transit via HTTPS/TLS, encrypt sensitive M-Pesa merchant secrets at rest, and isolate tenant records per store. Data is retained only as long as necessary to provide the service, resolve disputes/takedowns, or satisfy statutory tax/audit requirements.
-      </p>
-      <p style="margin:0;color:#334155;font-size:14px;">
-        Under the <strong>Kenya Data Protection Act, 2019</strong>, you have the right to request access, correction, or deletion of your personal data, or object to processing. Contact our Data Protection Contact at <a href="mailto:support@store254.co.ke" style="color:#059669;font-weight:700;text-decoration:none;">support@store254.co.ke</a>.
-      </p>
-    </article>
-  `;
-
-  const html = renderLegalDocumentShell({
-    title,
-    description,
-    canonicalUrl,
-    robots,
-    badge: "Data Protection (Kenya DPA 2019)",
-    heading: "Privacy & Data Protection Policy",
-    intro:
-      "How Store254 and Kayzen Labs Software Company Limited process product and seller offer submissions and historical marketplace records.",
-    updatedDate: "November 16, 2026",
-    sectionsHtml,
+export function buildPlatformHelpHtml(isPreview = false) {
+  return renderSupportDocument({
+    path:"/help",title:"Help & FAQs | Store254",heading:"Help & FAQs",
+    description:"Learn how to search, compare prices, submit seller offers, understand product photos and report issues on Store254.",
+    intro:"Find answers about comparing products, contacting sellers, listing offers and reporting problems.",
+    isPreview,
+    sections:[
+      {id:"find-products",title:"Finding products",body:`<h3>How do I find an exact model?</h3><p>Search by brand or model number. Select a category if you want to narrow the results. Check the model suffix, size, colour or storage before comparing offers.</p><h3>Can I search nearby?</h3><p>Enter your county, town, ward or shopping centre, or choose your current location if you grant permission. You can also browse all Kenya.</p><h3>Why do some products have no price?</h3><p>A product can be listed before we find a current eligible seller offer. Check again later or submit an offer if you sell it.</p>`},
+      {id:"price-and-stock",title:"Prices and availability",body:`<h3>Are the prices guaranteed?</h3><p>No. Prices and stock can change. Where we can verify a seller's direct link, we show the last successful price check. Other prices may be manually sourced or submitted. Confirm current stock, condition and total cost directly with the seller.</p><h3>What does the crossed-out price mean?</h3><p>When supported by the seller's listing, we display its stated previous or original price alongside the current advertised price. It is not a guarantee of a market-wide discount.</p><h3>What does unverified match mean?</h3><p>Some classified ads, including Jiji, may be close estimates rather than an exact model. They do not set the confirmed lowest listed price. Read the <a href="/terms#jiji-listings">classified listing policy</a>.</p>`},
+      {id:"buying",title:"Buying safely",body:`<p>Store254 compares offers; it does not take orders or payment. Contact the seller or visit their website to purchase.</p><ul><li>Confirm the exact model and condition.</li><li>Check stock, delivery charges, warranty and return terms.</li><li>Verify the seller and payment destination before sending money. Never share an M-Pesa PIN or one-time code.</li></ul><p>For an order, refund or warranty claim, contact the seller first. If a seller listing is misleading, email us the product link and details.</p>`},
+      {id:"seller-guide",title:"Submitting seller offers",body:`<ol class="support-steps"><li>Open <a href="/#seller">Add an offer</a> and find the exact existing model.</li><li>Enter your shop name, accurate price, location, contact information and/or product link.</li><li>Submit for review. If the product is missing, request it instead of creating a duplicate.</li></ol><p>Your contact email is used for the review process and is not shown as a public seller email. Published seller contact information can be seen by buyers.</p>`},
+      {id:"photos",title:"Product images and reports",body:`<p>Images help identify products and may be sourced from manufacturers or licensed catalogues. They may be representative; confirm the exact variant and what's included with the seller. Rights holders can report an image using our <a href="/#report">copyright report form</a>.</p><p>For incorrect products, prices or links, email <a href="mailto:support@store254.co.ke">support@store254.co.ke</a> with the relevant page URL and evidence.</p>`},
+      {id:"contact",title:"Contact Store254",body:`<p>For technical issues, catalogue corrections, seller questions or privacy requests, email <a href="mailto:support@store254.co.ke">support@store254.co.ke</a>. Include the relevant link and a short description. Do not send passwords, payment PINs or unnecessary personal data.</p><div class="support-actions"><a class="support-button" href="/">Browse products</a><a href="/privacy">Privacy policy</a></div>`}
+    ]
   });
+}
 
-  return { status: 200, html, robots };
+export function buildPlatformTermsHtml(isPreview = false) {
+  return renderSupportDocument({
+    path:"/terms",title:"Terms & Conditions | Store254",heading:"Terms & Conditions",
+    description:"Store254 terms for price comparisons, seller offers, image rights, direct buyer-seller transactions and reporting concerns.",
+    intro:"These terms explain how Store254 operates, what buyers and sellers are responsible for, and how we handle listings and reports.",
+    updated:"26 December 2026",isPreview,
+    sections:[
+      {id:"platform",title:"1. Our role",body:`<p>Store254.co.ke is a product catalogue and price comparison service operated by Kayzen Labs Software Company Limited in Nairobi, Kenya. We help users discover products and compare offers from independent sellers.</p><ul><li>Store254 is not the seller, manufacturer, delivery provider or payment intermediary for independent seller offers.</li><li>Buyers and sellers agree on purchases, payments and delivery directly. Store254 does not operate a checkout or collect purchase funds.</li><li>These terms apply to use of the catalogue, submitted offers, product requests and reports.</li></ul>`},
+      {id:"price-accuracy",title:"2. Prices, availability and product information",body:`<ul><li>Prices are listed in KES and may come from sellers, researched product pages or automated checks of supported sources. A successful check applies to the time shown; not every offer is checked automatically.</li><li>Confirm the exact model, price including any applicable taxes, stock, delivery charges, condition and warranty with the seller before buying.</li><li>Where available, we show advertised original and current prices from the same seller. They may change, and we do not guarantee the lowest possible market price.</li><li>Where verification fails, the last known price may remain visible with its check status. Offers identified as out of stock are excluded from the confirmed lowest price.</li></ul><h3 id="jiji-listings">Classified ads and Jiji listings</h3><p>Jiji listings may be close estimates, not confirmed exact-model matches. They are marked unverified and do not determine the confirmed lowest listed price. Check the model, condition, price and stock with the advertiser.</p>`},
+      {id:"sellers",title:"3. Seller responsibilities",body:`<ul><li>Submit an offer for the exact existing product or request a missing model for review. Do not add duplicate or misleading listings.</li><li>Provide accurate, lawful descriptions, prices, stock, shop locations and contact information. Only provide contact details you are authorised to publish.</li><li>Sellers are responsible for product authenticity, safety, applicable permits and taxes, payment instructions, delivery, warranties, returns and refunds, and complying with Kenyan consumer protection and sale of goods laws.</li><li>Store254 may review, correct, decline or remove inaccurate, duplicate, unsafe or unlawful offers, or restrict misuse of the service. Approval is not an endorsement or a guarantee of a seller.</li></ul>`},
+      {id:"payments",title:"4. Direct purchases and disputes",body:`<p>All current purchases are arranged outside Store254. Check who you are paying and the total amount before you pay. Store254 does not hold buyer funds or provide escrow.</p><p>Orders, delivery, cancellations, returns and refunds are matters between buyer and seller, subject to applicable law. If a historic transaction was made through the retired storefront service, any applicable rights and obligations remain unaffected.</p><p>Report a misleading listing to <a href="mailto:support@store254.co.ke">support@store254.co.ke</a> with its URL. For payment fraud, contact your payment provider and relevant authorities.</p>`},
+      {id:"copyright",title:"5. Image rights and copyright reports",body:`<p>We respect rights under the Kenya Copyright Act and other applicable intellectual property laws. Product photos, logos and trademarks remain the property of their respective rights holders. Licensed or permission-based catalogue images are used to identify products; their presence does not imply a commercial endorsement.</p><ul><li>Only submit images or material you own or have permission or another lawful basis to use. Do not misrepresent the source or ownership of content.</li><li>Rights holders or authorised representatives can submit a good-faith report via the <a href="/#report">copyright report form</a> or email <a href="mailto:support@store254.co.ke">support@store254.co.ke</a>. Include your contact details, original work or proof of authority, reported image and product URLs, and the reason for the claim.</li><li>We review reports and may restrict access to reported material, notify the relevant contributor and act on valid notices and counter-notices in accordance with applicable law.</li><li>Open Icecat credits and terms are linked in the site footer.</li></ul>`},
+      {id:"acceptable-use",title:"6. Acceptable use",body:`<p>Do not use Store254 to post counterfeit, stolen, unlawful or prohibited goods, impersonate sellers, submit fraudulent listings, harass others, publish unauthorised personal data, distribute malware or abuse the platform. Do not bypass access controls, interfere with service availability or use automated access without authorisation.</p><p>Protect any account credentials you use to access the platform. We may restrict abuse and cooperate with lawful requests from authorities.</p>`},
+      {id:"liability",title:"7. Service availability and liability",body:`<p>We aim to keep information useful and accurate, but third-party prices, stock, links and product details can change or contain errors. Store254 is provided as available, and we cannot guarantee uninterrupted service or seller performance.</p><p>To the extent permitted by law, Store254 is not responsible for losses caused by independent sellers, external websites, or payments and arrangements made directly with those sellers. Where permitted by law, our total liability for claims arising from free use of the comparison service is limited to KES 5,000. Nothing in these terms excludes or limits liability or consumer rights that cannot lawfully be excluded or limited.</p><p>To the extent permitted by law, users and sellers agree to indemnify Store254 against third-party claims arising from their unlawful submissions or misuse of the service.</p>`},
+      {id:"privacy-contact",title:"8. Privacy, governing law and contact",body:`<p>Our <a href="/privacy">privacy policy</a> explains how we use personal data. These terms are governed by the laws of Kenya, without limiting any rights or remedies available under applicable law.</p><p>For questions or complaints about Store254, contact <a href="mailto:support@store254.co.ke">support@store254.co.ke</a>. We will identify material updates to these terms on this page.</p>`}
+    ]
+  });
+}
+
+export function buildPlatformPrivacyHtml(isPreview = false) {
+  return renderSupportDocument({
+    path:"/privacy",title:"Privacy Policy | Store254",heading:"Privacy Policy",
+    description:"How Store254 collects, uses and protects buyer location, seller submission and report information, and how to exercise your data rights.",
+    intro:"This policy describes how Store254 handles personal information when you browse, submit a seller offer, request a product or contact us.",
+    updated:"26 December 2026",isPreview,
+    sections:[
+      {id:"controller",title:"1. Who is responsible for your data?",body:`<p>Store254 is operated by Kayzen Labs Software Company Limited (Nairobi, Kenya). We handle personal data for our comparison service under the Kenya Data Protection Act, 2019. Independent sellers are responsible for personal information they collect when you contact or purchase from them.</p>`},
+      {id:"information",title:"2. Information we collect",body:`<ul><li><strong>Browsing and location:</strong> Searches, selected county or centre, and technical request details such as IP address may be processed to show relevant results and protect the service.</li><li><strong>Optional location permission:</strong> If you use the location button, your browser asks for permission and sends rounded coordinates to find a nearby centre. A manual location search is also available.</li><li><strong>Seller offers and product requests:</strong> Product and price details, shop name, phone, location, product URL and an email for review. Public seller information can be displayed to buyers; the review email is not published as a seller contact.</li><li><strong>Reports and support:</strong> Name, email, URLs, complaint details and correspondence needed to respond.</li><li><strong>Restricted administration and historical records:</strong> Authentication and audit information, and earlier account or transaction records where retained for legitimate or legal purposes. We do not collect new checkout payments or M-Pesa PINs.</li></ul>`},
+      {id:"purpose",title:"3. How we use information",body:`<ul><li>Display relevant product and location results, process catalogue submissions, and maintain accurate offers.</li><li>Respond to inquiries, copyright notices and corrections, and protect the platform against fraud, spam and misuse.</li><li>Maintain security and comply with applicable legal and record-keeping duties.</li></ul><p>Depending on the purpose, we rely on necessary service processing, legitimate interests, legal obligations or consent where required. You can withdraw optional location permission in your browser settings.</p>`},
+      {id:"storage",title:"4. Storage, cookies and service providers",body:`<p>We use browser storage to remember a selected location, and cache site files so pages can load efficiently. Administrative sessions may use authentication cookies. You can clear site data or change browser permissions at any time.</p><p>Our hosting and data infrastructure includes Cloudflare. External seller websites, maps and third-party links have their own privacy practices. We may disclose information to service providers as necessary to operate the platform or to competent authorities where legally required. Where transfers outside Kenya are necessary, applicable data protection requirements and safeguards apply.</p>`},
+      {id:"retention-security",title:"5. Security and retention",body:`<p>We use measures such as encrypted connections, access controls and review processes to protect information. No internet service can guarantee complete security. We retain personal data only as necessary for the purpose, security, dispute resolution and applicable legal obligations, and remove or anonymise it when no longer required.</p>`},
+      {id:"rights",title:"6. Your rights and contact",body:`<p>Under the Kenya Data Protection Act, you can request information about the use of your data, access, correction or deletion of inaccurate data, object to processing, and exercise other applicable rights including erasure, restriction and portability where provided by law.</p><p>Contact <a href="mailto:support@store254.co.ke">support@store254.co.ke</a> with your request. We may need to verify your identity before acting. You can also lodge a complaint with the <a href="https://www.odpc.go.ke/file-a-complaint">Office of the Data Protection Commissioner</a>.</p><p>For updates to this policy, see the date at the top of this page.</p>`}
+    ]
+  });
 }
 
 function buildSsrCategoryLinksHtml(categories: SeoCategory[], activeSlug = ""): string {

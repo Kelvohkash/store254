@@ -1,7 +1,7 @@
 (() => {
  const $ = id => document.getElementById(id);
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
- const state={products:[],categories:[],category:"",query:"",county:"",constituency:"",ward:"",scopePlace:null,town:null,ripple:new Map(),rings:[],directLinks:[],rippleLoading:false,rippleError:false,mode:"auto",stage:0,includeNational:true,shown:24,sort:"recommended",loaded:false};
+ const state={products:[],categories:[],category:"",query:"",county:"",constituency:"",ward:"",scopePlace:null,town:null,ripple:new Map(),rings:[],directLinks:[],rippleLoading:false,rippleError:false,mode:"auto",stage:0,includeNational:true,shown:24,sort:"recommended",loaded:false,catalogComplete:false,catalogLoading:false,catalogMessage:""};
  const norm=x=>String(x??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const clean=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim();
  const money=n=>"KES "+Number(n).toLocaleString("en-KE");
@@ -132,10 +132,10 @@
   const category=state.categories.find(c=>c.id===state.category);
   const rows=matchProducts(state.query,category);
   if(state.sort==="low")rows.sort((a,b)=>(a.min??Infinity)-(b.min??Infinity));if(state.sort==="high")rows.sort((a,b)=>(b.min??-Infinity)-(a.min??-Infinity));if(state.sort==="offers")rows.sort((a,b)=>b.count-a.count);if(state.town&&(state.sort==="nearest"||state.sort==="recommended"))rows.sort((a,b)=>compareRing(a.nearest,b.nearest)||(a.min??Infinity)-(b.min??Infinity)||0);
-  const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy","false");
+  const grid=$("product-grid");grid.replaceChildren();grid.setAttribute("aria-busy",String(state.catalogLoading));
   const scope=state.town?state.town.name+(state.mode!=="exact"?" and connected centres":""):state.scopePlace?Store254LocationSearch.label(state.scopePlace):"All Kenya";
-  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"");
-  if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong","No matching products yet."),el("p","Try another model, category or location."));grid.append(empty);}
+  $("results-label").textContent=rows.length+" product"+(rows.length===1?"":"s")+(category?" in "+category.label:"")+(state.query?' for “'+state.query+'”':"")+" · "+scope+(state.ward?" (mapped centres only)":"")+(state.catalogComplete?"":state.catalogMessage?" · "+state.catalogMessage:" · More products loading…");
+  if(!rows.length){const empty=el("div",undefined,"empty");empty.append(el("strong",state.catalogComplete?"No matching products yet.":"No matches in the products loaded so far."),el("p",state.catalogComplete?"Try another model, category or location.":"More products may be available as loading continues."));grid.append(empty);}
   else rows.slice(0,state.shown).forEach((row,index)=>grid.append(makeCard(row,index)));
   $("more").hidden=rows.length<=state.shown;
   const credits=[...new Set(rows.slice(0,state.shown).map(row=>row.product.icecatCard?.attribution).filter(value=>/^Database Right data-sheet 20\d{2} Icecat\. All rights reserved\.$/.test(value||"")))];
@@ -219,24 +219,48 @@
    img.addEventListener("load",reconcile);img.addEventListener("error",()=>setPhotoState("failed"));reconcile();
   }
  }
+ let nextCatalogPage=1,catalogRetryAt=0;
+ const catalogProducts=new Map();
  async function fetchCatalog(){
-  const products=new Map();let page=1;
+  if(state.catalogLoading||state.catalogComplete||Date.now()<catalogRetryAt)return;
+  state.catalogLoading=true;state.catalogMessage="";$("catalog-retry").hidden=true;
+  let retried=false;
   try{
-   for(;;){
-    const r=await fetch("/api/platform/comparisons?page="+page+"&limit=50&licensedPhotos=1"),d=await r.json();if(!r.ok||!d.success||!Array.isArray(d.data))throw Error();
+   for(let batch=0;batch<100;batch++){
+    const r=await fetch("/api/platform/comparisons?page="+nextCatalogPage+"&limit=50&licensedPhotos=1");
+    if(r.status===429){
+     // Respect the server's retry interval; do not throw away loaded pages or restart scans.
+     const raw=Number(r.headers.get("Retry-After")||60),seconds=Number.isFinite(raw)?Math.max(1,raw):60;
+     catalogRetryAt=Date.now()+seconds*1000;
+     if(!retried&&seconds<=60){retried=true;state.catalogMessage="More products loading shortly";if(state.loaded)render();else $("results-label").textContent=state.catalogMessage;await new Promise(resolve=>setTimeout(resolve,seconds*1000));batch--;continue;}
+     state.catalogMessage="More products are available. Try again shortly.";throw Error("Rate limited");
+    }
+    if(!r.ok)throw Error("Catalogue request failed");
+    const d=await r.json();if(!d.success||!Array.isArray(d.data))throw Error("Invalid catalogue page");
     const categories=new Map((d.categories||[]).map(c=>[c.id,c.name]));
-    for(const p of d.data){if(p.status==="PUBLISHED"&&/^[a-z0-9-]+$/i.test(String(p.slug||"")))products.set(p.id,{...p,categoryName:categories.get(p.categoryId)||"Product"});}
-    if(!d.pagination?.hasMore||page>=100)break;
-    page++;
+    for(const p of d.data){if(p.status==="PUBLISHED"&&/^[a-z0-9-]+$/i.test(String(p.slug||"")))catalogProducts.set(p.id,{...p,categoryName:categories.get(p.categoryId)||"Product"});}
+    state.products=[...catalogProducts.values()];state.loaded=true;state.catalogMessage="";nextCatalogPage++;
+    if(!d.pagination?.hasMore){state.catalogComplete=true;break;}
+    // Show results immediately, while clearly labelling the incomplete catalogue.
+    if(batch===0||state.query||batch%5===0)render();
    }
-   state.products=[...products.values()];state.loaded=true;render();
-  }catch{state.loaded=false;$("product-grid").setAttribute("aria-busy","false");$("results-label").textContent="Couldn't load the catalog. Refresh to try again."; if(!$("product-grid").children.length)$("product-grid").append(el("p","Catalog temporarily unavailable.","empty"));for(const media of document.querySelectorAll('[data-initial-photo][data-photo-state=checking]')){media.dataset.photoState="failed";const label=media.querySelector(".product-photo-label");if(label)label.textContent="Photo preview unavailable";}}
+   if(!state.catalogComplete)state.catalogMessage="More products available";
+  }catch{
+   if(!state.catalogMessage)state.catalogMessage="Some products could not load. Continue loading to retry.";
+  }finally{
+   state.catalogLoading=false;const retry=$("catalog-retry");retry.hidden=state.catalogComplete;
+   if(!state.catalogComplete&&Date.now()<catalogRetryAt){retry.disabled=true;setTimeout(()=>{retry.disabled=false;},Math.max(0,catalogRetryAt-Date.now()));}else retry.disabled=false;
+   if(state.loaded)render();
+   else{$("product-grid").setAttribute("aria-busy","false");$("results-label").textContent=state.catalogMessage||"Couldn't load the catalog. Continue loading to retry.";
+    for(const media of document.querySelectorAll('[data-initial-photo][data-photo-state=checking]')){media.dataset.photoState="failed";const label=media.querySelector(".product-photo-label");if(label)label.textContent="Photo preview unavailable";}
+   }
+  }
  }
  function sellerFind(){
   const q=$("seller-query").value.trim(),list=$("seller-matches");list.replaceChildren();
   if(!state.loaded){list.append(el("p","Catalog still loading. Please try again.","muted"));return;}
   if(q.length<2){list.append(el("p","Enter a brand or model to find matching products.","muted"));return;}
-  const matches=matchProducts(q,null,false).slice(0,10);if(!matches.length){list.append(el("p","No published match found. Request the exact model below for verification.","muted"));return;}
+  const matches=matchProducts(q,null,false).slice(0,10);if(!matches.length){list.append(el("p",state.catalogComplete?"No published match found. Request the exact model below for verification.":"No match in the products loaded so far. Wait for the catalogue to finish loading.","muted"));return;}
   for(const row of matches){const item=el("div",undefined,"seller-match"),a=el("a","Add your offer","button secondary");a.href=slugUrl(row.product)+"#submit-price";item.append(el("span",row.product.title),a);list.append(item);}
  }
  async function submitRequest(event){
@@ -260,10 +284,13 @@
  $("all-kenya-scope").addEventListener("click",()=>void chooseLocation(null));
  $("sort").addEventListener("change",()=>{state.sort=$("sort").value;render();});
  $("more").addEventListener("click",()=>{state.shown+=24;render();});
+ $("catalog-retry").addEventListener("click",()=>void fetchCatalog());
  $("seller-find").addEventListener("click",sellerFind);
  $("seller-query").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sellerFind();}});
  $("request-form").addEventListener("submit",submitRequest);
  $("report-form").addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,status=$("report-status"),btn=form.querySelector("button[type=submit]");const data=Object.fromEntries(new FormData(form));data.goodFaithConfirmed=true;data.targetType="ITEM_IMAGE";btn.disabled=true;status.textContent="Submitting report…";try{const r=await fetch("/api/platform/copyright-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error?.message||"Could not submit the report.");form.reset();status.textContent="Report received. Store254 will review it.";}catch(e){status.textContent=e.message||"Could not submit.";}finally{btn.disabled=false;}});
+ function openCopyrightReport(){if(location.hash==="#report"||new URLSearchParams(location.search).get("report")==="copyright"){$("report").open=true;if(location.hash!=="#report")$("report").scrollIntoView({block:"start"});}}
+ window.addEventListener("hashchange",openCopyrightReport);openCopyrightReport();
  state.query=new URLSearchParams(location.search).get("q")||"";$("query").value=state.query;
  async function showNearby(){
   $("location-panel").hidden=false;$("change-location").hidden=true;picker.focus();if(state.county)return;

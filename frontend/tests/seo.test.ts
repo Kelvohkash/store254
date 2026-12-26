@@ -10,6 +10,7 @@ import {
   buildItemSeoTitle,
   buildOpenSearchXml,
   buildPlatformAboutHtml,
+  buildPlatformHelpHtml,
   buildPlatformDirectoryHtml,
   buildPlatformPrivacyHtml,
   buildPlatformSeoData,
@@ -356,54 +357,43 @@ test("sanitizeSlug blocks fintech and auth phishing subdomains", () => {
   assert.equal(sanitizeSlug("alice-baby-shop"), "alice-baby-shop");
 });
 
-test("about page and platform schema identify Why Store254, founder Kelvin Kamau, Kayzen Labs, and rich onboarding guides", () => {
+test("about, help and legal pages describe the active comparison marketplace", () => {
+  const docs = [
+    [buildPlatformAboutHtml, "/about", "Why Store254"],
+    [buildPlatformHelpHtml, "/help", "Help &amp; FAQs"],
+    [buildPlatformTermsHtml, "/terms", "Terms &amp; Conditions"],
+    [buildPlatformPrivacyHtml, "/privacy", "Privacy Policy"],
+  ] as const;
+  for (const [build, path, heading] of docs) {
+    const page = build(false);
+    assert.equal(page.status, 200);
+    assert.match(page.robots, /^index, follow/);
+    assert.ok(page.html.includes(`<link rel="canonical" href="https://store254.co.ke${path}">`));
+    assert.ok(page.html.includes(`<h1>${heading}</h1>`));
+    assert.ok(page.html.includes('href="/#seller"'));
+    assert.ok(page.html.includes('href="/#report"'));
+    assert.ok(page.html.includes('href="/styles/support-pages.css?'));
+    assert.match(page.html, /Kayzen Labs Software Company Limited/);
+    assert.match(page.html, /support@store254\.co\.ke/);
+    assert.doesNotMatch(page.html, /open your store|M-Pesa STK Push|Daraja API|staff accounts|subscription fees|cart\/checkout|onboard-store\.webp/i);
+    assert.match(build(true).robots, /noindex, nofollow/);
+  }
   const about = buildPlatformAboutHtml(false);
-  assert.equal(about.status, 200);
-  assert.match(about.robots, /^index, follow/);
-  assert.match(about.html, /<title>Why Store254/);
-  assert.match(about.html, /<link rel="canonical" href="https:\/\/store254\.co\.ke\/about">/);
   assert.match(about.html, /"@type":"AboutPage"/);
-  assert.match(about.html, /"@type":"Person"/);
-  assert.match(about.html, /"@type":"HowTo"/);
-  assert.match(about.html, /"@type":"FAQPage"/);
-  assert.match(about.html, /Kelvin Kamau/);
-  assert.match(about.html, /Kayzen Labs Software Company Limited/);
-  assert.match(about.html, /support@store254\.co\.ke/);
-  assert.doesNotMatch(about.html, /kelvin@store254\.co\.ke|github\.com\/Kelvohkash/i);
-  assert.match(about.html, /\/assets\/guide\/onboard-google\.webp/);
-  assert.match(about.html, /\/assets\/guide\/onboard-store\.webp/);
-  assert.match(about.html, /\/assets\/guide\/create-category\.webp/);
-  assert.match(about.html, /\/assets\/guide\/add-product\.webp/);
-  assert.match(about.html, /\/assets\/guide\/store-branding\.webp/);
-  assert.match(about.html, /\/assets\/guide\/mpesa-settings\.webp/);
-  assert.match(about.html, /How to Create Categories, Subcategories &amp; Product Filters/i);
-
-  const rootSitemap = buildPlatformSitemapXml(sampleStores);
-  assert.match(rootSitemap, /<loc>https:\/\/store254\.co\.ke\/about<\/loc>/);
-
-  const platformSeo = buildPlatformSeoData(sampleStores, false);
-  assert.match(platformSeo.headTagsHtml, /Kelvin Kamau/);
-  assert.match(platformSeo.headTagsHtml, /Kayzen Labs Software Company Limited/);
-});
-
-test("terms and privacy pages cover copyright takedowns, Kenya law compliance, and payment liability protections", () => {
+  assert.match(about.html, /One product, many sellers/);
   const terms = buildPlatformTermsHtml(false);
-  assert.equal(terms.status, 200);
-  assert.match(terms.robots, /^index, follow/);
-  assert.match(terms.html, /<link rel="canonical" href="https:\/\/store254\.co\.ke\/terms">/);
+  for (const id of ["copyright","jiji-listings","price-accuracy","payments"]) assert.ok(terms.html.includes(`id="${id}"`));
   assert.match(terms.html, /Kenya Copyright Act/);
-  assert.match(terms.html, /must not upload, display, copy, or distribute any copyrighted photographs/i);
-  assert.match(terms.html, /Protection Against User &amp; Merchant Mistakes/i);
-  assert.match(terms.html, /Limitation of Liability/i);
-
+  assert.match(terms.html, /Nothing in these terms excludes or limits liability or consumer rights/);
+  assert.match(terms.html, /Store254 does not operate a checkout or collect purchase funds/);
   const privacy = buildPlatformPrivacyHtml(false);
-  assert.equal(privacy.status, 200);
-  assert.match(privacy.html, /<link rel="canonical" href="https:\/\/store254\.co\.ke\/privacy">/);
   assert.match(privacy.html, /Kenya Data Protection Act, 2019/);
-
+  assert.match(privacy.html, /review email is not published/);
+  assert.match(privacy.html, /Office of the Data Protection Commissioner/);
   const rootSitemap = buildPlatformSitemapXml(sampleStores);
-  assert.match(rootSitemap, /<loc>https:\/\/store254\.co\.ke\/terms<\/loc>/);
-  assert.match(rootSitemap, /<loc>https:\/\/store254\.co\.ke\/privacy<\/loc>/);
+  for (const path of ["/about","/terms","/privacy"]) assert.ok(rootSitemap.includes(`<loc>https://store254.co.ke${path}</loc>`));
+  const platformSeo = buildPlatformSeoData(sampleStores, false);
+  assert.match(platformSeo.headTagsHtml, /Kayzen Labs Software Company Limited/);
 });
 
 test("Bing verification, Firefox OpenSearch, favicon.ico, and cross-engine meta tags are ready", () => {

@@ -4,6 +4,8 @@ import {
   buildBingSiteAuthXml,
   buildIndexNowKeyFile,
   buildOpenSearchXml,
+  buildPlatformAboutHtml,
+  buildPlatformHelpHtml,
   buildPlatformPrivacyHtml,
   buildPlatformSitemapIndexXml,
   buildPlatformTermsHtml,
@@ -217,6 +219,21 @@ export default {
       url.pathname === "/auth" ||
       url.pathname.startsWith("/auth/")
     ) {
+      // Shared cache for the public storefront's exact paged catalogue requests.
+      // No auth/session calls, arbitrary queries, errors or private response headers are cached.
+      const catalogPage = url.searchParams.get("page");
+      const catalogRead = request.method === "GET" && hostInfo.isPlatformRoot &&
+        !hostInfo.isPreviewHost && url.pathname === "/api/platform/comparisons" &&
+        catalogPage !== null && /^[1-9]\d{0,4}$/.test(catalogPage) &&
+        url.searchParams.get("limit") === "50" && url.searchParams.get("licensedPhotos") === "1" &&
+        [...url.searchParams.keys()].length === 3 &&
+        !request.headers.has("Authorization") && !request.headers.has("Cookie") &&
+        (!request.headers.has("Origin") || request.headers.get("Origin") === url.origin);
+      const catalogCache = catalogRead && typeof caches !== "undefined" ? (caches as unknown as {default?:Cache}).default : undefined;
+      const catalogCacheKey = catalogCache ? new Request(`https://seo-cache.internal/public-comparison-catalog-v1?page=${catalogPage}`) : undefined;
+      if (catalogCache && catalogCacheKey) {
+        try { const hit = await catalogCache.match(catalogCacheKey); if(hit?.ok) return withRobotsHeader(hit,"noindex, nofollow"); } catch { /* use live API */ }
+      }
       const isPublicMediaRead =
         url.pathname.startsWith("/api/media/") &&
         (request.method === "GET" || request.method === "HEAD");
@@ -273,6 +290,18 @@ export default {
         })
       );
 
+      if (catalogCache && catalogCacheKey && apiResponse.ok &&
+          (apiResponse.headers.get("Content-Type") || "").includes("application/json") &&
+          !apiResponse.headers.has("Set-Cookie")) {
+        const save = (async()=>{
+          const body = await apiResponse.clone().text();
+          const data = JSON.parse(body);
+          if(data?.success!==true || !Array.isArray(data.data) || data.pagination?.page!==Number(catalogPage)) return;
+          const response = new Response(body,{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=90","X-Content-Type-Options":"nosniff"}});
+          await catalogCache.put(catalogCacheKey,response);
+        })().catch(()=>{});
+        if(ctx)ctx.waitUntil(save);else await save;
+      }
       if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/api/platform/comparisons/icecat-image/")) {
         return apiResponse;
       }
@@ -343,7 +372,7 @@ export default {
           ctx,
           120
         );
-        const baseSitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ["/", "/terms", "/privacy"].map(path => '<url><loc>https://' + PRIMARY_DOMAIN + path + '</loc></url>').join("\n") + "\n</urlset>";
+        const baseSitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ["/", "/about", "/help", "/terms", "/privacy"].map(path => '<url><loc>https://' + PRIMARY_DOMAIN + path + '</loc></url>').join("\n") + "\n</urlset>";
         const productUrls = (products || []).map((product) => [
           "  <url>",
           `    <loc>https://${PRIMARY_DOMAIN}/compare/${escapeHtml(product.slug)}</loc>`,
@@ -522,8 +551,8 @@ export default {
       return withSecurityHeaders(withRobotsHeader(new Response(request.method === "HEAD" ? null : home,{headers}),hostInfo.isPreviewHost?"noindex, nofollow":"index, follow"),{isLocalHost:hostInfo.isLocalHost});
     }
     if ((request.method === "GET" || request.method === "HEAD") && !isTenantContext &&
-        (/^\/stores\/?$/.test(url.pathname) || /^\/directory(?:\/|$)/.test(url.pathname) || /^\/about\/?$/.test(url.pathname))) {
-      const target = new URL(url.pathname.startsWith("/about") ? "/#how" : "/#catalog", url.origin);
+        (/^\/stores\/?$/.test(url.pathname) || /^\/directory(?:\/|$)/.test(url.pathname))) {
+      const target = new URL("/#catalog", url.origin);
       return withSecurityHeaders(new Response(null,{status:302,headers:{Location:target.toString(),"Cache-Control":"no-store"}}),{isLocalHost:hostInfo.isLocalHost});
     }
     if ((request.method === "GET" || request.method === "HEAD") && isTenantContext &&
@@ -662,33 +691,21 @@ export default {
       );
     }
 
-    // Legal Pages (/terms and /privacy): serve on root domain, redirect tenant subdomains to canonical root
-    if (
-      (request.method === "GET" || request.method === "HEAD") &&
-      (url.pathname === "/terms" ||
-        url.pathname === "/terms/" ||
-        url.pathname === "/privacy" ||
-        url.pathname === "/privacy/")
-    ) {
-      const targetPath = url.pathname.startsWith("/privacy") ? "/privacy" : "/terms";
-      if (isTenantContext) {
-        return Response.redirect(`https://${PRIMARY_DOMAIN}${targetPath}`, 302);
-      }
-      const legalPage =
-        targetPath === "/privacy"
-          ? buildPlatformPrivacyHtml(hostInfo.isPreviewHost)
-          : buildPlatformTermsHtml(hostInfo.isPreviewHost);
-      return withSecurityHeaders(
-        new Response(request.method === "HEAD" ? null : legalPage.html, {
-          status: legalPage.status,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "X-Robots-Tag": legalPage.robots,
-            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-          },
-        }),
-        { isLocalHost: hostInfo.isLocalHost }
-      );
+    // Public support pages share the canonical marketplace navigation and metadata.
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        /^\/(?:about|why-us|help|faq|terms|privacy)\/?$/.test(url.pathname)) {
+      const path = url.pathname.replace(/\/$/, "");
+      const targetPath = path === "/why-us" ? "/about" : path === "/faq" ? "/help" : path;
+      if (isTenantContext && !hostInfo.isPreviewHost) return Response.redirect(`https://${PRIMARY_DOMAIN}${targetPath}`, 302);
+      if (path !== targetPath || url.pathname !== path) return Response.redirect(new URL(targetPath, url.origin).toString(), 301);
+      const page = targetPath === "/about" ? buildPlatformAboutHtml(hostInfo.isPreviewHost) :
+        targetPath === "/help" ? buildPlatformHelpHtml(hostInfo.isPreviewHost) :
+        targetPath === "/privacy" ? buildPlatformPrivacyHtml(hostInfo.isPreviewHost) :
+        buildPlatformTermsHtml(hostInfo.isPreviewHost);
+      return withSecurityHeaders(new Response(request.method === "HEAD" ? null : page.html, {
+        status: page.status,
+        headers: {"Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": page.robots, "Cache-Control": "public, max-age=300, stale-while-revalidate=600"},
+      }), { isLocalHost: hostInfo.isLocalHost });
     }
 
     // Admin routes get explicit noindex headers

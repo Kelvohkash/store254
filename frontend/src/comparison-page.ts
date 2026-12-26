@@ -884,12 +884,11 @@ export function buildComparisonPageHtml(
 
   <footer class="cmp-footer">
     <div class="cmp-footer-inner">
-      <span>&copy; ${new Date().getUTCFullYear()} Store254 &bull; Kenya Online Stores &amp; Price Comparison</span>
+      <span>&copy; ${new Date().getUTCFullYear()} Store254 &bull; Compare prices in Kenya</span>
       <nav class="cmp-footer-links" aria-label="Footer links">
         <a href="/">Marketplace</a>
         <a href="/#seller">Add an offer</a>
-        <a href="/about">About</a>
-        <a href="/terms">Terms</a>
+        <a href="/about">Why Store254</a><a href="/help">Help</a><a href="/terms">Terms</a>
         <a href="/privacy">Privacy</a><a href="/#report">Report copyright</a>
       </nav>
     </div>
