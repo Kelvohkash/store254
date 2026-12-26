@@ -43,7 +43,19 @@
  }
  function imageFor(p){try{const v=typeof p.imageUrls==="string"?JSON.parse(p.imageUrls):p.imageUrls;return safeUrl((Array.isArray(v)&&v[0])||p.imageUrl||"");}catch{return safeUrl(p.imageUrl||"");}}
  function productCategory(p){return p.categoryName||"Product";}
- function filterCategory(p,selected){if(!selected)return true;if(selected.id==="services")return false;const t=" "+clean([p.title,productCategory(p)].join(" "))+" ";return selected.terms.some(term=>t.includes(" "+term+" "));}
+ function matchesCategoryTerms(text,category){return Boolean(category?.terms.some(term=>text.includes(" "+term+" ")));}
+ function filterCategory(p,selected){
+  if(!selected)return true;
+  if(selected.id==="services")return false;
+  const text=" "+clean([p.title,productCategory(p)].join(" "))+" ";
+  // A kitchen appliance is not a grocery just because its name contains rice, food, or milk.
+  if(selected.id==="food"||selected.parent==="food"){
+   const appliances=state.categories.find(c=>c.id==="appliances");
+   if(matchesCategoryTerms(text,appliances))return false;
+  }
+  // A broad category always includes the matching products of its immediate subcategories.
+  return matchesCategoryTerms(text,selected)||state.categories.some(c=>c.parent===selected.id&&matchesCategoryTerms(text,c));
+ }
  function searchMatch(p,q){
   const text=clean([p.title,p.brand,p.model,p.variant,p.description,p.slug,p.attributes,productCategory(p)].join(" "));
   const compact=clean(p.title).replaceAll(" ","");
@@ -141,7 +153,7 @@
   else $("subcategory-grid").replaceChildren();
  }
  async function fetchCategories(){
-  try{const r=await fetch("/scripts/storefront/marketplace-categories.json?v=20261223-category-levels");if(!r.ok)throw Error();state.categories=await r.json();renderCategories();
+  try{const r=await fetch("/scripts/storefront/marketplace-categories.json?v=20261226-appliance-coverage");if(!r.ok)throw Error();state.categories=await r.json();renderCategories();
   const choices=state.categories.filter(c=>c.parent||!state.categories.some(child=>child.parent===c.id));
   for(const c of choices){const opt=el("option",c.label);opt.value=c.label;$("request-category").append(opt);}
   }catch{$("category-grid").textContent="Categories temporarily unavailable. Search by model above.";}
