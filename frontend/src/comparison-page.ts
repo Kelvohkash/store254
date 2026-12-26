@@ -406,10 +406,10 @@ img{max-width:100%}
 .cmp-overview-list + .cmp-specs-grid{margin-top:.75rem;border-top:1px solid var(--line-soft)}
 
 /* Disclaimer + Footer */
-.cmp-disclaimer{margin-top:1.75rem;padding:1rem 1.2rem;border-radius:1rem;background:#eef5f0;border:1px solid #d5e4da;color:#3d5347;font-size:.78rem;line-height:1.55;display:flex;align-items:flex-start;gap:.75rem}
-.cmp-disclaimer svg{width:1.15rem;height:1.15rem;color:var(--green);flex-shrink:0;margin-top:.1rem}
-.cmp-disclaimer strong{color:var(--ink)}
-.cmp-disclaimer ul{margin:.25rem 0 0;padding-left:1.05rem}
+.cmp-disclaimer{margin:0 0 .75rem;padding:.7rem .85rem;border-radius:.6rem;background:#fffbeb;border:1px solid #f0d28a;border-left:3px solid #b45309;color:#713f12;font-size:.83rem;line-height:1.5;display:flex;align-items:flex-start;gap:.65rem}
+.cmp-disclaimer svg{width:1.2rem;height:1.2rem;color:#92400e;flex-shrink:0;margin-top:.1rem}
+.cmp-disclaimer strong{font-weight:800}
+.cmp-disclaimer a{color:#713f12;font-weight:700;text-decoration:underline;text-underline-offset:.15em;white-space:nowrap}
 
 .cmp-footer{margin-top:2.5rem;border-top:1px solid var(--line);background:#fff}
 .cmp-footer-inner{max-width:1160px;margin:0 auto;padding:1.4rem 1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;font-size:.78rem;color:var(--muted)}
@@ -817,10 +817,15 @@ export function buildComparisonPageHtml(
           <div>
             <p class="eyebrow cmp-eyebrow">WHERE TO BUY IN KENYA</p>
             <h2 id="cmp-sellers-title">Compare seller prices</h2>
-            <p class="cmp-section-sub">${offers.length ? "Check stock, final price and warranty with the seller." : "Seller offers will appear here when available."}</p>
+            <p class="cmp-section-sub">${offers.length ? "Confirm the exact model, stock, final price, delivery fees and warranty with the seller." : "Seller offers will appear here when available."}</p>
           </div>
           ${product.id ? `<a class="cmp-btn cmp-btn-secondary cmp-offer-cta" id="cmp-add-price" href="#submit-price">Add your price</a>` : ""}
         </div>
+
+        <aside class="cmp-disclaimer" aria-label="Buyer safety">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg>
+          <div><strong>Never pay a seller in advance.</strong> Store254 is a price comparison service, not a seller. We do not collect purchase payments. Verify the seller, inspect the item and pay only upon receiving it. For online marketplaces, choose payment on delivery through their official checkout where available. <a href="/help#buying">Buying safely</a></div>
+        </aside>
 
         <div id="cmp-explorer" class="cmp-explorer" hidden>
           <div class="cmp-explorer-top">
@@ -876,10 +881,6 @@ export function buildComparisonPageHtml(
         <p id="cmp-submission-result" role="status" aria-live="polite"></p>
       </form>
     </details>` : ""}
-    <aside class="cmp-disclaimer" aria-label="Price comparison disclaimer">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <div><strong>Before you buy</strong><ul><li>Store254 compares prices. You buy directly from the seller.</li><li>Confirm the model, stock, delivery fees and warranty with the seller.</li></ul></div>
-    </aside>
   </main>
 
   <footer class="cmp-footer">

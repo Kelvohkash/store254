@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { buildComparisonPageHtml } from "../src/comparison-page.ts";
 import {
   BING_SITE_AUTH_TOKEN,
   DIRECTORY_CATEGORIES,
@@ -588,4 +589,25 @@ test("DIRECTORY_CATEGORIES includes portfolio & transport-rides and Portfolio Mo
   });
   assert.match(zeroPriceRetailSeo.title, /Portfolio Project/);
   assert.doesNotMatch(zeroPriceRetailSeo.ssrItemDetailHtml, /KES\s*0\b/i);
+});
+
+
+test("buyer warning appears before seller offers and is consistent across public guidance", () => {
+  const home = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(home, /aria-label="Buyer safety"/);
+  assert.ok(home.indexOf("Never pay a seller in advance.") < home.indexOf('id="product-grid"'));
+  for (const page of [home, buildPlatformHelpHtml(false).html, buildPlatformAboutHtml(false).html, buildPlatformTermsHtml(false).html]) {
+    assert.match(page, /Never pay a seller in advance\./i);
+    assert.match(page, /price comparison service|Store254 is not the seller/i);
+  }
+  for (const offers of [[], [{ sellerName: "Example shop", price: 4000, productUrl: "https://example.com/product" }]]) {
+    const html = buildComparisonPageHtml({ id: "fixture", title: "Fixture product", offers }, "fixture");
+    const warning = html.indexOf('aria-label="Buyer safety"');
+    assert.ok(warning > html.indexOf('id="compare-sellers"'));
+    assert.ok(warning < html.indexOf('id="cmp-offers-list"'));
+    assert.equal(html.match(/Never pay a seller in advance\./g)?.length, 1);
+    assert.match(html, /Store254 is a price comparison service, not a seller\./);
+    assert.match(html, /payment on delivery through their official checkout/);
+    assert.match(html, /href="\/help#buying">Buying safely<\/a>/);
+  }
 });
