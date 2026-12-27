@@ -382,10 +382,9 @@ test("about, help and legal pages describe the active comparison marketplace", (
   }
   const about = buildPlatformAboutHtml(false);
   assert.match(about.html, /"@type":"AboutPage"/);
-  assert.match(about.html, /One product, many sellers/);
+  for (const benefit of ["Find a better deal", "Save time shopping", "Find sellers near you", "Compare more than price", "See where prices come from", "Buy directly, safely"]) assert.ok(about.html.includes(`<strong>${benefit}.</strong>`));
   assert.doesNotMatch(about.html, /Prices in Kenyan shillings\./i);
-  assert.match(about.html, /Shop near you/);
-  assert.match(about.html, /Buy safely/);
+  assert.match(about.html, /Never pay a seller in advance\./i);
   const terms = buildPlatformTermsHtml(false);
   for (const id of ["copyright","jiji-listings","price-accuracy","payments"]) assert.ok(terms.html.includes(`id="${id}"`));
   assert.match(terms.html, /Kenya Copyright Act/);
