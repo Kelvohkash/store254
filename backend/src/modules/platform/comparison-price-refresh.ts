@@ -19,7 +19,7 @@ const AGENT = "Store254PriceCheck";
 const USER_AGENT = AGENT + "/1.0 (+https://store254.co.ke/)";
 const MAX_HTML = 1_500_000;
 const MAX_BIDS_PER_TICK = 5;
-const DAY = 86400;
+const WEEK = 7 * 86400;
 const object = (v: unknown): v is Dict => Boolean(v && typeof v === "object" && !Array.isArray(v));
 const canonicalHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
 const compact = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "");
@@ -188,22 +188,34 @@ export async function checkSellerLink(raw:string, identity:Identity, fetcher:Fet
   } catch { return {status:"UNVERIFIED"}; }
   return {status:"UNVERIFIED"};
 }
-// Only the scheduled handler runs the checker. Oldest unattempted bids first, at most daily.
+// Drive the queue from an indexed due-time range, not a join followed by a full
+// catalogue sort. Unsupported URLs are classified locally without network access;
+// revisiting those rows weekly lets newly approved hosts/identities recover.
+export const DUE_SELLER_PRICE_QUERY = `SELECT o.id,o.product_id,o.price,o.product_url,o.updated_at,p.title,p.brand,p.model,p.variant
+    FROM comparison_offers o INDEXED BY comparison_offers_price_refresh_due_idx
+    CROSS JOIN comparison_products p ON p.id=o.product_id
+    WHERE p.status='PUBLISHED' AND o.product_url IS NOT NULL AND trim(o.product_url)<>''
+      AND coalesce(o.price_refresh_attempted_at,0)<=?
+    ORDER BY coalesce(o.price_refresh_attempted_at,0) ASC,o.id ASC LIMIT ?`;
+const SAME_OFFER = `id=? AND product_id=? AND product_url=? AND price=? AND updated_at=?
+    AND EXISTS(SELECT 1 FROM comparison_products p WHERE p.id=comparison_offers.product_id AND p.status='PUBLISHED' AND p.title=? AND p.brand IS ? AND p.model IS ? AND p.variant IS ?)`;
+
+// The cron drains small batches through the week, but every link can be
+// attempted at most once in a rolling seven-day period (even if it failed).
 export async function refreshPublishedSellerPrices(db:D1Database, nowDate=new Date(), fetcher:Fetcher=fetch) {
   const now=Math.floor(nowDate.getTime()/1000);
-  // Previously unsupported links only re-enter when their host is reviewed and identity is usable.
-  // Keep first attempts for new links; once classified, unknown sources no longer consume daily slots.
-  const reviewedUrls=[...RETAIL_HOSTS].flatMap(host=>[`https://${host}/%`,`https://www.${host}/%`]);
-  const knownIdentity="((p.brand IS NOT NULL AND trim(p.brand)<>'' AND p.model GLOB '*[0-9]*') OR p.title IN ("+Object.keys(LEGACY).map(()=>"?").join(",")+"))";
-  const reviewedHost="("+reviewedUrls.map(()=>"lower(o.product_url) LIKE ?").join(" OR ")+")";
-  const {results}=await db.prepare(`SELECT o.id,o.product_id,o.price,o.product_url,o.updated_at,p.title,p.brand,p.model,p.variant
-    FROM comparison_offers o JOIN comparison_products p ON p.id=o.product_id
-    WHERE p.status='PUBLISHED' AND o.product_url IS NOT NULL AND trim(o.product_url)<>''
-      AND (o.price_refresh_attempted_at IS NULL OR o.price_refresh_attempted_at<=?)
-      AND (o.price_refresh_status IS NOT 'UNSUPPORTED' OR (${reviewedHost} AND ${knownIdentity}))
-    ORDER BY o.price_refresh_attempted_at ASC,o.id ASC LIMIT ?`).bind(now-DAY,...reviewedUrls,...Object.keys(LEGACY),MAX_BIDS_PER_TICK).all<OfferRow>();
+  const cutoff=now-WEEK;
+  const {results}=await db.prepare(DUE_SELLER_PRICE_QUERY).bind(cutoff,MAX_BIDS_PER_TICK).all<OfferRow>();
   const robots=new Map<string,string|null>();const totals:Record<string,number>={};
   for(const row of results){
+    const sameOffer=[row.id,row.product_id,row.product_url,row.price,row.updated_at,row.title,row.brand,row.model,row.variant] as const;
+    // Reserve the attempt before making a network request. Overlapping ticks
+    // cannot check the same link twice, and a terminated worker cannot cause a
+    // retry storm. Only a verified response advances price_checked_at.
+    const claim=await db.prepare(`UPDATE comparison_offers SET price_refresh_attempted_at=?
+      WHERE ${SAME_OFFER} AND coalesce(price_refresh_attempted_at,0)<=?`)
+      .bind(now,...sameOffer,cutoff).run();
+    if(!claim.meta.changes)continue;
     const identity=refreshIdentity(row);
     const check:Check=identity?await checkSellerLink(row.product_url,identity,fetcher,robots):{status:"UNSUPPORTED"};
     const verified=check.status==="VERIFIED"&&check.price!==undefined, price=verified?check.price!:row.price;
@@ -213,13 +225,10 @@ export async function refreshPublishedSellerPrices(db:D1Database, nowDate=new Da
       original_price=CASE WHEN ? THEN NULL ELSE original_price END,
       original_price_checked_on=CASE WHEN ? THEN NULL ELSE original_price_checked_on END,
       price_checked_at=CASE WHEN ? THEN ? ELSE price_checked_at END,
-      price_refresh_attempted_at=?,
       price_refresh_status=CASE WHEN price_refresh_status='OUT_OF_STOCK' AND ? NOT IN ('VERIFIED','OUT_OF_STOCK') THEN price_refresh_status ELSE ? END,
       updated_at=CASE WHEN ? THEN ? ELSE updated_at END
-      WHERE id=? AND product_id=? AND product_url=? AND price=? AND updated_at=?
-        AND (price_refresh_attempted_at IS NULL OR price_refresh_attempted_at<=?)
-        AND EXISTS(SELECT 1 FROM comparison_products p WHERE p.id=comparison_offers.product_id AND p.status='PUBLISHED' AND p.title=? AND p.brand IS ? AND p.model IS ? AND p.variant IS ?)`)
-      .bind(price,Number(changed),Number(changed),Number(verified),now,now,check.status,check.status,Number(changed),now,row.id,row.product_id,row.product_url,row.price,row.updated_at,now-DAY,row.title,row.brand,row.model,row.variant).run();
+      WHERE ${SAME_OFFER} AND price_refresh_attempted_at=?`)
+      .bind(price,Number(changed),Number(changed),Number(verified),now,check.status,check.status,Number(changed),now,...sameOffer,now).run();
     if(result.meta.changes)totals[check.status]=(totals[check.status]||0)+1;
     if(changed&&result.meta.changes)totals.changed=(totals.changed||0)+1;
   }

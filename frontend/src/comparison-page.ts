@@ -1,4 +1,4 @@
-import { PRIMARY_DOMAIN, escapeHtml } from "./seo";
+import { PRIMARY_DOMAIN, buildItemSeoTitle, escapeHtml, safeJsonLd } from "./seo";
 
 export function isJijiListing(value?: string | null): boolean {
   try { const host = new URL(value || "").hostname.toLowerCase(); return host === "jiji.co.ke" || host.endsWith(".jiji.co.ke"); }
@@ -8,6 +8,7 @@ export interface ComparisonOfferPayload {
   sellerName?: string;
   priceCheckedAt?: string | number | Date | null;
   priceRefreshAttemptedAt?: string | number | Date | null;
+  createdAt?: string | number | Date | null;
   priceRefreshStatus?: string | null;
   matchStatus?: string | null;
   delivery?: string;
@@ -62,7 +63,15 @@ function sanitizeHttpUrl(raw: unknown): string {
   }
 }
 
-const isIcecatImage = (url: string) => /^\/api\/platform\/comparisons\/icecat-image\/(?:[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}|[a-z0-9-]{1,110}\/[a-z0-9-]{1,110}-photo-\d{1,20})$/.test(url);
+const icecatImagePath = /^\/api\/platform\/comparisons\/icecat-image\/(?:[A-Za-z0-9_-]{1,64}\/\d{1,20}-[a-f0-9]{64}|[a-z0-9-]{1,110}\/[a-z0-9-]{1,110}-photo-\d{1,20})$/;
+const isIcecatImage = (url: string) => {
+  if (icecatImagePath.test(url)) return true;
+  try {
+    const parsed = new URL(url);
+    return (parsed.hostname === PRIMARY_DOMAIN || parsed.hostname === `www.${PRIMARY_DOMAIN}`)
+      && icecatImagePath.test(parsed.pathname);
+  } catch { return false; }
+};
 
 function sanitizeImageUrl(raw: unknown): string {
   const value = String(raw || "").trim();
@@ -116,6 +125,20 @@ function normalizeImages(product: ComparisonProductPayload): string[] {
     if (fallback) collected.push(fallback);
   }
   return collected.slice(0, 5);
+}
+
+// Icecat image access is subject to a non-indexable license route. Only share
+// ordinary approved product photo URLs with crawlers, including the sitemap.
+export function comparisonSearchImageUrls(product: ComparisonProductPayload): string[] {
+  return normalizeImages(product).filter(src => {
+    if (isIcecatImage(src)) return false;
+    try {
+      const url = new URL(src, `https://${PRIMARY_DOMAIN}`);
+      const host = url.hostname.toLowerCase();
+      return !/(^|\.)icecat\.(biz|com|nl)$/.test(host)
+        && !(host === PRIMARY_DOMAIN && url.pathname.startsWith("/api/platform/comparisons/icecat-image/"));
+    } catch { return false; }
+  }).map(src => src.startsWith("/") ? `https://${PRIMARY_DOMAIN}${src}` : src);
 }
 
 function formatAttrLabel(key: string): string {
@@ -520,13 +543,10 @@ export function buildComparisonPageHtml(
   const productImages = normalizeImages(product).filter(url => icecatCredits.length || !isIcecatImage(url));
   const credit = productImages.some(isIcecatImage) ? `<div class="cmp-license">Open Icecat gallery photos. ${icecatCredits.map(escapeHtml).join(" ")} Supplied “as is” without warranty. <a href="https://iceclog.com/open-content-license/">Open Content License</a> · <a href="https://iceclog.com/open-icecat-fair-use-policy/">Fair Use Policy</a></div>` : "";
   const primaryImage = productImages[0] || "";
-  const shareImages = productImages.filter(url => !isIcecatImage(url));
-  const shareImage = shareImages[0] || "";
-  const ogImageUrl = shareImage
-    ? shareImage.startsWith("/") ? `https://${PRIMARY_DOMAIN}${shareImage}` : shareImage
-    : "";
+  const shareImages = comparisonSearchImageUrls(product);
+  const ogImageUrl = shareImages[0] || "";
   const ogImageMeta = ogImageUrl
-    ? `<meta property="og:image" content="${escapeHtml(ogImageUrl)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImageUrl)}">`
+    ? `<meta property="og:image" content="${escapeHtml(ogImageUrl)}"><meta property="og:image:alt" content="${title}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImageUrl)}"><meta name="twitter:image:alt" content="${title}">`
     : `<meta name="twitter:card" content="summary">`;
 
   const { intro, specs } = parseDescriptionAndSpecs(product.description, product.attributes);
@@ -542,6 +562,7 @@ export function buildComparisonPageHtml(
       sellerName: String(offer.sellerName || "Seller").trim(),
       price: Number(offer.price || 0),
       priceCheckedAt: offer.priceCheckedAt,
+      createdAt: offer.createdAt,
       priceRefreshStatus: String(offer.priceRefreshStatus || ""),
       available: offer.priceRefreshStatus !== "OUT_OF_STOCK",
       originalPrice: Number(offer.originalPrice || 0),
@@ -570,11 +591,44 @@ export function buildComparisonPageHtml(
   const bestOffer = confirmedOffers.find((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0) || null;
   const sellerCount = new Set(confirmedOffers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
     .map((offer) => offer.sellerName.toLowerCase())).size;
-  const seoPageTitle = rawTitle.length + " | Price comparison in Kenya".length <= 80
-    ? `${rawTitle} | Price comparison in Kenya` : rawTitle;
-  const seoLead = lowestPrice > 0
-    ? `From ${formatKes(lowestPrice)}. Compare ${rawTitle} from ${sellerCount} Kenyan seller${sellerCount === 1 ? "" : "s"}.`
-    : `Compare ${rawTitle} in Kenya. See product specifications and available seller links.`;
+  // Search summaries must not promote uncertain refresh results or prices that differ
+  // from the listing shown to the visitor. A reviewed, manually listed price need not
+  // have an automated stock check; it must never imply stock availability.
+  const recentlyDated = (date: typeof allOffers[number]["priceCheckedAt"]) => {
+    const checked = date ? new Date(date).getTime() : NaN;
+    const age = Date.now() - checked;
+    return age >= 0 && age <= 7 * 24 * 60 * 60 * 1000;
+  };
+  const recentVerifiedStock = (offer: typeof allOffers[number]) =>
+    offer.priceRefreshStatus === "VERIFIED" && recentlyDated(offer.priceCheckedAt);
+  const seoOffers = confirmedOffers.filter(offer => offer.available && Number.isFinite(offer.price) && offer.price > 0
+    && (recentVerifiedStock(offer) ||
+      // A newly reviewed listing is a listed price, even when no automated parser
+      // is implemented for its seller. An attemptedAt/updatedAt value doesn't
+      // independently verify a price, so do not use either as proof.
+      (offer.priceRefreshStatus === "" && (recentlyDated(offer.priceCheckedAt) || recentlyDated(offer.createdAt))) ||
+      (offer.priceRefreshStatus === "UNSUPPORTED" && Boolean(offer.productUrl)
+        && (recentlyDated(offer.priceCheckedAt) || recentlyDated(offer.createdAt)))));
+  const seoPrices = seoOffers.map(offer => offer.price);
+  const seoLowestPrice = seoPrices.length && Math.min(...seoPrices) === lowestPrice ? lowestPrice : 0;
+  const brand = String(product.brand || "").trim();
+  const model = String(product.model || "").trim();
+  const priceLabel = seoLowestPrice > 0 ? `From ${formatKes(seoLowestPrice)}` : "";
+  let seoPageTitle = buildItemSeoTitle(rawTitle, priceLabel, "Store254", 90);
+  // The end of a lengthy listing title often holds the differentiating model.
+  // Preserve that exact code ahead of any truncation while retaining the readable
+  // product description and listed price.
+  if (model && !seoPageTitle.toLowerCase().includes(model.toLowerCase())) {
+    const identity = [brand, model].filter(Boolean).join(" ");
+    const remainder = [brand, model].filter(Boolean).reduce((name, value) =>
+      name.replaceAll(new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), ""), rawTitle)
+      .replace(/\s+/g, " ").trim();
+    seoPageTitle = buildItemSeoTitle([identity, remainder].filter(Boolean).join(" "), priceLabel, "Store254",
+      Math.max(90, Array.from(identity).length + Array.from(priceLabel).length + 5));
+  }
+  const seoLead = seoLowestPrice > 0
+    ? `From ${formatKes(seoLowestPrice)}. Compare ${rawTitle} from ${sellerCount} Kenyan seller${sellerCount === 1 ? "" : "s"}.`
+    : `Compare ${rawTitle} in Kenya. See product specifications and listed seller prices.`;
   const rawMeta = [seoLead, intro].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   const cut = Array.from(rawMeta).slice(0, 160).join("");
   const rawMetaDesc = Array.from(rawMeta).length > 160 ? cut.replace(/\s+\S*$/, "") + "…" : rawMeta;
@@ -687,27 +741,40 @@ export function buildComparisonPageHtml(
       }).join("")
     : `<div class="cmp-empty-offers">No seller offers are currently listed for this product. Check back soon.</div>`;
 
-  // Comparison pages report seller list prices, not Store254 inventory.
-  const structuredOffers = confirmedOffers.filter((offer) => offer.available && Number.isFinite(offer.price) && offer.price > 0)
-    .map((offer) => ({
-      "@type": "Offer", priceCurrency: "KES", price: offer.price, url: offer.productUrl || undefined,
-      seller: { "@type": "Organization", name: offer.sellerName },
-    }));
-  const jsonLdPayload: Record<string, unknown> = {
+  // Google product snippets support AggregateOffer for price-comparison sites.
+  // An individual Offer describes a merchant's own sale; Store254 never sells
+  // these products. Keep the aggregate even for one seller, without nested
+  // checkout/merchant offers. Only advertise rich results when genuine, crawlable
+  // product artwork and trustworthy listed prices are present.
+  const imageUrls = shareImages;
+  const eligibleForProductSnippet = imageUrls.length > 0 && seoLowestPrice > 0;
+  const jsonLdPayload = eligibleForProductSnippet ? {
     "@context": "https://schema.org",
     "@type": "Product",
     name: rawTitle,
     description: rawMetaDesc,
     url: canonicalUrl,
-    ...(shareImages.length
-      ? { image: shareImages.map((src) => (src.startsWith("/") ? `https://${PRIMARY_DOMAIN}${src}` : src)) }
-      : {}),
-    ...(structuredOffers.length > 1 ? {
-      offers: { "@type": "AggregateOffer", priceCurrency: "KES", lowPrice: lowestPrice, highPrice: highestPrice,
-        offerCount: structuredOffers.length, offers: structuredOffers },
-    } : structuredOffers.length === 1 ? { offers: structuredOffers[0] } : {}),
+    image: imageUrls,
+    ...(brand ? { brand: { "@type": "Brand", name: brand } } : {}),
+    ...(model ? { model } : {}),
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "KES",
+      lowPrice: seoLowestPrice,
+      highPrice: Math.max(...seoPrices),
+      offerCount: seoOffers.length,
+      // No stock claim for manually listed, stale or unavailable offers.
+      ...(seoOffers.every(recentVerifiedStock) ? { availability: "https://schema.org/InStock" } : {}),
+    },
+  } : {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: rawTitle,
+    description: rawMetaDesc,
+    url: canonicalUrl,
+    ...(imageUrls.length ? { image: imageUrls } : {}),
   };
-  const jsonLd = JSON.stringify(jsonLdPayload).replace(/</g, "\\u003c");
+  const jsonLd = safeJsonLd(jsonLdPayload);
 
   const fullSpecsSectionHtml = specs.length || overview.length
     ? `<section class="cmp-section" id="specifications" aria-labelledby="cmp-specs-title">
@@ -734,14 +801,14 @@ export function buildComparisonPageHtml(
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <link rel="icon" type="image/webp" href="/assets/store254Icon.webp">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <meta property="og:type" content="product">
+  <meta property="og:type" content="${eligibleForProductSnippet ? "product" : "website"}">
   <meta property="og:site_name" content="Store254">
   <meta property="og:title" content="${escapeHtml(seoPageTitle)}">
   <meta property="og:description" content="${metaDesc}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
   <meta name="twitter:title" content="${escapeHtml(seoPageTitle)}">
   <meta name="twitter:description" content="${metaDesc}">
-  ${lowestPrice > 0 ? `<meta property="product:price:amount" content="${lowestPrice}"><meta property="product:price:currency" content="KES">` : ""}
+  ${eligibleForProductSnippet ? `<meta property="product:price:amount" content="${seoLowestPrice}"><meta property="product:price:currency" content="KES">` : ""}
   ${ogImageMeta}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

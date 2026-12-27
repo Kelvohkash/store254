@@ -16,6 +16,8 @@ import { AppError } from "../../security/error-handler";
 import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 
 import { activeImageSources, storedImageUrls } from "./comparison-agent-media";
+import { isSafeMediaSegment } from "../tenant/tenant.routes";
+import { DEFAULT_PRIMARY_DOMAIN } from "../../config/constants";
 import { icecatFairUse, icecatImagePattern, icecatLicense, icecatPublicImagePattern, icecatPublicImagePath, icecatImageBasename, readIcecatPreviewImage } from "./comparison-icecat-preview";
 
 type ComparisonMediaRow = Pick<typeof comparisonProducts.$inferSelect,
@@ -151,9 +153,30 @@ comparisonsRouter.get("/slug/:slug", async (c) => {
 
 comparisonsRouter.get("/sitemap", async (c) => {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);
-  const data = await createDb(c.env.DB).select({ slug: comparisonProducts.slug, updatedAt: comparisonProducts.updatedAt })
-    .from(comparisonProducts).where(eq(comparisonProducts.status, "PUBLISHED"));
-  return c.json({ success: true, data: data.filter((item) => item.slug) });
+  const data = await createDb(c.env.DB).select({
+    slug: comparisonProducts.slug, updatedAt: comparisonProducts.updatedAt,
+    imageUrl: comparisonProducts.imageUrl, imageUrls: comparisonProducts.imageUrls,
+  }).from(comparisonProducts).where(eq(comparisonProducts.status, "PUBLISHED"));
+  const origin = `https://${DEFAULT_PRIMARY_DOMAIN}`;
+  return c.json({ success: true, data: data.filter(item => item.slug).map(item => {
+    // This endpoint is public: never expose raw image references, Icecat
+    // paths or external source URLs. Only the approved, first-party public
+    // media route belongs in a Google image sitemap.
+    const photos = new Set<string>();
+    for (const image of storedImageUrls(item.imageUrls, item.imageUrl)) {
+      try {
+        if (image.startsWith("//") || image.includes("..") || /[%\\\r\n]/.test(image.split(/[?#]/)[0])) continue;
+        const url = new URL(image, origin);
+        if (url.origin !== origin || url.username || url.password) continue;
+        const path = /^\/api\/media\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+        if (!path || !isSafeMediaSegment(path[1]) || !isSafeMediaSegment(path[2])) continue;
+        // R2 media is served by the pathname; omit query/fragment data.
+        photos.add(url.pathname);
+        if (photos.size === 5) break;
+      } catch { /* Invalid URL: do not send it to the crawler. */ }
+    }
+    return { slug: item.slug, updatedAt: item.updatedAt, imageUrls: [...photos] };
+  }) });
 });
 
 comparisonsRouter.get("/", async (c) => {

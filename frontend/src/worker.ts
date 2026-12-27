@@ -12,6 +12,7 @@ import {
   buildRobotsTxt,
   classifyHost,
   escapeHtml,
+  escapeXml,
   extractTenantSubdomain,
   parseStorefrontRoute,
   resolveTenantCanonicalOrigin,
@@ -21,7 +22,7 @@ import {
 } from "./seo";
 import {
   buildComparisonNotFoundHtml,
-  buildComparisonPageHtml, isJijiListing,
+  buildComparisonPageHtml, comparisonSearchImageUrls, isJijiListing,
 } from "./comparison-page";
 
 interface Env {
@@ -66,11 +67,13 @@ async function fetchCachedSeoJson<T>(
     try {
       const cached = await cache.match(cacheRequest);
       if (cached) {
-        if (!cached.ok) {
-          return { status: cached.status, data: null };
+        if (cached.ok) {
+          const json = (await cached.json()) as { success?: boolean; data?: T };
+          if (json?.success === true && json.data !== null && json.data !== undefined) {
+            return { status: cached.status, data: json.data };
+          }
         }
-        const json = (await cached.json()) as { success?: boolean; data?: T };
-        return { status: cached.status, data: json?.success ? (json.data ?? null) : null };
+        // Ignore previously cached errors or malformed envelopes.
       }
     } catch {
       // Cache lookup failed; fall through to live internal API request
@@ -82,30 +85,30 @@ async function fetchCachedSeoJson<T>(
     headers.set("CF-Connecting-IP", clientIp);
   }
 
-  const res = await api.fetch(new Request(`https://api.internal${apiPath}`, { method: "GET", headers }));
-  if (!res.ok) {
-    return { status: res.status, data: null };
-  }
-
-  const bodyText = await res.text();
-  if (cache) {
-    const cacheResponse = new Response(bodyText, {
-      status: res.status,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": `public, max-age=${ttlSeconds}`,
-      },
-    });
-    if (ctx) {
-      ctx.waitUntil(cache.put(cacheRequest, cacheResponse));
-    } else {
-      await cache.put(cacheRequest, cacheResponse);
-    }
-  }
-
   try {
+    const res = await api.fetch(new Request(`https://api.internal${apiPath}`, { method: "GET", headers }));
+    if (!res.ok) {
+      return { status: res.status, data: null };
+    }
+
+    const bodyText = await res.text();
     const parsed = JSON.parse(bodyText) as { success?: boolean; data?: T };
-    return { status: res.status, data: parsed?.success ? (parsed.data ?? null) : null };
+    if (parsed?.success !== true || parsed.data === null || parsed.data === undefined) {
+      return { status: 502, data: null };
+    }
+    if (cache) {
+      const cacheResponse = new Response(bodyText, {
+        status: res.status,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": `public, max-age=${ttlSeconds}`,
+        },
+      });
+      const save = cache.put(cacheRequest, cacheResponse).catch(() => {});
+      if (ctx) ctx.waitUntil(save);
+      else await save;
+    }
+    return { status: res.status, data: parsed.data };
   } catch {
     return { status: 502, data: null };
   }
@@ -363,27 +366,50 @@ export default {
       }
 
       if (hostInfo.isPlatformRoot) {
-        const { data: products } = await fetchCachedSeoJson<Array<{ slug: string; updatedAt?: string | number }>>(
+        const { data: products } = await fetchCachedSeoJson<Array<{ slug: string; updatedAt?: string | number; imageUrl?: string | null; imageUrls?: string[] | string | null }>>(
           env.API,
           "/api/platform/comparisons/sitemap",
-          "comparison-sitemap",
+          "comparison-sitemap-v2",
           { "X-Forwarded-Host": url.host },
           clientIp,
           ctx,
           120
         );
-        const baseSitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ["/", "/about", "/help", "/terms", "/privacy"].map(path => '<url><loc>https://' + PRIMARY_DOMAIN + path + '</loc></url>').join("\n") + "\n</urlset>";
-        const productUrls = (products || []).map((product) => [
-          "  <url>",
-          `    <loc>https://${PRIMARY_DOMAIN}/compare/${escapeHtml(product.slug)}</loc>`,
-          `    <lastmod>${new Date(product.updatedAt || Date.now()).toISOString().slice(0, 10)}</lastmod>`,
-          "    <changefreq>weekly</changefreq>",
-          "    <priority>0.8</priority>",
-          "  </url>",
-        ].join("\n")).join("\n");
+        // A transient backend/database failure is not an empty catalogue.
+        // Give crawlers a retryable error instead of publishing/caching a 200
+        // containing only five static URLs and losing product discovery.
+        const indexableProducts = Array.isArray(products)
+          ? products.filter(product => product && typeof product.slug === "string" && /^[a-z0-9-]+$/i.test(product.slug))
+          : null;
+        if (!indexableProducts || (products!.length > 0 && indexableProducts.length === 0)) {
+          return withSecurityHeaders(new Response(request.method === "HEAD" ? null : "Sitemap temporarily unavailable.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" },
+          }), { isLocalHost: hostInfo.isLocalHost });
+        }
+        const baseSitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + ["/", "/about", "/help", "/terms", "/privacy"].map(path => '<url><loc>https://' + PRIMARY_DOMAIN + path + '</loc></url>').join("\n") + "\n</urlset>";
+        const productUrls = indexableProducts.map((product) => {
+          const updated = product.updatedAt ? new Date(product.updatedAt) : null;
+          // Only index photos served by Store254's public media route: these
+          // are approved, first-party hosted product images. Icecat and
+          // external source domains must retain their independent crawl policy.
+          const photos = comparisonSearchImageUrls(product).filter(src => {
+            const photo = new URL(src);
+            return photo.origin === `https://${PRIMARY_DOMAIN}` && photo.pathname.startsWith("/api/media/");
+          });
+          return [
+            "  <url>",
+            `    <loc>https://${PRIMARY_DOMAIN}/compare/${escapeXml(product.slug)}</loc>`,
+            ...(updated && Number.isFinite(updated.getTime()) ? [`    <lastmod>${updated.toISOString().slice(0, 10)}</lastmod>`] : []),
+            "    <changefreq>weekly</changefreq>",
+            "    <priority>0.8</priority>",
+            ...[...new Set(photos)].map(src => `    <image:image><image:loc>${escapeXml(src)}</image:loc></image:image>`),
+            "  </url>",
+          ].join("\n");
+        }).join("\n");
         const sitemap = productUrls ? baseSitemap.replace("</urlset>", `${productUrls}\n</urlset>`) : baseSitemap;
         return withSecurityHeaders(
-          new Response(sitemap, {
+          new Response(request.method === "HEAD" ? null : sitemap, {
             headers: {
               "Content-Type": "application/xml; charset=utf-8",
               "Cache-Control": "public, max-age=300, stale-while-revalidate=600",

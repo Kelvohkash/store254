@@ -1,3 +1,4 @@
+import { asc, desc } from "drizzle-orm";
 import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const comparisonCategories = sqliteTable("comparison_categories", {
@@ -36,6 +37,7 @@ export const comparisonProducts = sqliteTable(
   },
   (table) => ({
     statusFeaturedIdx: index("comparison_products_status_featured_idx").on(table.status, table.isFeatured),
+    catalogueOrderIdx: index("comparison_products_catalogue_order_idx").on(table.status, desc(table.isFeatured), desc(table.updatedAt), asc(table.id)),
     slugUnique: uniqueIndex("comparison_products_slug_unique").on(table.slug),
   })
 );

@@ -22,7 +22,7 @@ describe("new Store254 catalog UI",()=>{
   const data1=[{id:"t",slug:"tv",title:"Example TV",model:"EX43-B",status:"PUBLISHED",offers:[offer]}, {id:"d",slug:"draft",title:"Draft TV",status:"DRAFT",offers:[offer]}];
   const data2=[{id:"a",slug:"woofer",title:"Example Woofer",status:"PUBLISHED",offers:[offer]}];
   const payload={title:"Example phone",brand:"Example",model:"PH-1",variant:"",category:"Phones",sellerName:"Demo shop",price:"10000",condition:"NEW",delivery:"YES",phone:"0700000000",productUrl:"",location:"Nairobi",contactEmail:"seller@example.test"};
-  const context={document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},location:new URL("https://store254.example/"),URL,URLSearchParams,FormData:class{constructor(_form:any){return Object.entries(payload)}},fetch:async (url:string,options?:any)=>{
+  const context={window:{addEventListener(){}},document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},location:new URL("https://store254.example/"),URL,URLSearchParams,FormData:class{constructor(_form:any){return Object.entries(payload)}},fetch:async (url:string,options?:any)=>{
    calls.push({url,options});if(url.includes("marketplace-categories.json"))return {ok:true,json:async()=>categories};
    if(url.includes("/counties"))return {ok:true,json:async()=>({counties:[]})};
    if(url.includes("product-requests"))return {ok:true,json:async()=>({success:true})};
@@ -61,7 +61,7 @@ describe("connected location discovery",()=>{
   for(let i=0;i<10;i++)products.push(product("nearstop-"+i,local(town.id)));
   products.push(product("nearstop-far",local("loc-distant","county-045")));
   let gpsCalls=0;
-  const context={document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},
+  const context={window:{addEventListener(){}},document:{getElementById:$,createElement:(tag:string)=>elem(tag),createTextNode:(txt:string)=>elem("#text",txt),querySelectorAll:()=>[]},
    location:new URL("https://store254.example/"),URL,URLSearchParams,clearTimeout,setTimeout, navigator:{geolocation:{getCurrentPosition(_ok:any,reject:any){gpsCalls++;reject(new Error("denied"))}}},
    fetch:async (url:string)=>{
     calls.push(url);if(url.includes("marketplace-categories.json"))return {ok:true,json:async()=>categories};

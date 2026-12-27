@@ -34,24 +34,25 @@ describe("comparison layout", () => {
   });
 
   it("uses exact-model and verified offer metadata without claiming seller stock", () => {
-    const first = { sellerName: "Example Seller", price: 1200, productUrl: "https://example.com/listing" };
-    const html = buildComparisonPageHtml({ title: "Example Model TV", description: "Model specifications here.",
+    const first = { sellerName: "Example Seller", price: 1200, productUrl: "https://example.com/listing", createdAt: new Date().toISOString() };
+    const html = buildComparisonPageHtml({ title: "Example Model TV", description: "Model specifications here.", imageUrl: "/api/media/platform/model-tv.webp",
       offers: [first, { ...first, sellerName: "Another Shop", price: 1400 }, { ...first, price: 0 }] }, "example");
-    expect(html).toContain("<title>Example Model TV | Price comparison in Kenya</title>");
+    expect(html).toMatch(/<title>Example Model TV[^<]*KES 1,200[^<]*<\/title>/);
     expect(html).toContain('name="description" content="From KES 1,200. Compare Example Model TV from 2 Kenyan sellers.');
     expect(html).toContain('property="product:price:amount" content="1200"');
     const data = (value: string) => JSON.parse(value.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)![1]);
     expect(data(html).offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: 1200, highPrice: 1400, offerCount: 2 });
-    expect(data(html).offers.offers[0]).not.toHaveProperty("availability");
-    expect(data(buildComparisonPageHtml({ title: "One", offers: [first] }, "one")).offers).toMatchObject({ "@type": "Offer", price: 1200 });
+    expect(data(html).offers).not.toHaveProperty("availability");
+    expect(data(html).offers).not.toHaveProperty("offers");
+    expect(data(buildComparisonPageHtml({ title: "One", imageUrl: "/api/media/platform/one.webp", offers: [first] }, "one")).offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: 1200, highPrice: 1200, offerCount: 1 });
     const empty = buildComparisonPageHtml({ title: "No offers", offers: [] }, "none");
     expect(data(empty)).not.toHaveProperty("offers");
     expect(empty).not.toContain('property="product:price:amount"');
   });
   it("mixes approximate Jiji listings into the seller list without influencing the hero or Google metadata", () => {
     const jiji = { sellerName:"Jiji", price:9299, productUrl:"https://jiji.co.ke/nairobi/htc3218a.html" };
-    const exact = { sellerName:"Exact shop", price:10200, productUrl:"https://example.com/htc3218" };
-    const html = buildComparisonPageHtml({title:"Vitron HTC3218",offers:[jiji,exact]},"vitron");
+    const exact = { sellerName:"Exact shop", price:10200, productUrl:"https://example.com/htc3218",createdAt:new Date().toISOString() };
+    const html = buildComparisonPageHtml({title:"Vitron HTC3218",imageUrl:"/api/media/platform/vitron.webp",offers:[jiji,exact]},"vitron");
     expect(html).toContain('href="/terms#jiji-listings"');
     expect(html).toContain("Approximate match; model, price and stock unverified");
     expect(html).not.toContain("Possible matches on Jiji");
@@ -59,7 +60,7 @@ describe("comparison layout", () => {
     expect(html).toContain('property="product:price:amount" content="10200"');
     expect(html).toContain("KES 9,299");
     const data=JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)![1]);
-    expect(data.offers).toMatchObject({price:10200,seller:{name:"Exact shop"}});
+    expect(data.offers).toMatchObject({"@type":"AggregateOffer",lowPrice:10200,highPrice:10200,offerCount:1});
     const only=buildComparisonPageHtml({title:"Potential match",offers:[jiji]},"potential");
     expect(only).not.toContain('property="product:price:amount"');
     expect(only).toContain("Unverified match");
@@ -134,9 +135,9 @@ describe("large offer explorer", () => {
     const id=(name:string)=>{if(!nodes.has(name))nodes.set(name,element());return nodes.get(name)!;};
     id("cmp-sort-select").value="PRICE_ASC";id("cmp-delivery-filter").value="ALL";
     const buttons=["ALL","ONLINE","PHYSICAL"].map(filterType=>element({filterType}));
-    const html=buildComparisonPageHtml({title:"Large example",offers:cards.map((card)=>({
+    const html=buildComparisonPageHtml({title:"Large example",imageUrl:"/api/media/platform/large.webp",offers:cards.map((card)=>({
       sellerName:card.dataset.offerName,price:Number(card.dataset.offerPrice),offerType:card.dataset.offerType,
-      coverage:card.dataset.coverage,delivery:card.dataset.delivery,countyId:card.dataset.county,
+      coverage:card.dataset.coverage,delivery:card.dataset.delivery,countyId:card.dataset.county,createdAt:new Date().toISOString(),
     }))},"large-example");
     const inline = html.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
     expect(() => new Script(inline)).not.toThrow();

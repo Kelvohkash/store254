@@ -14,7 +14,9 @@ routes = [
 # ─── Plain Environment Variables ────────────────────────────────────────────
 # Non-sensitive config — safe to store here in plaintext
 [triggers]
-crons = ["*/5 * * * *"]
+# Drain up to five due offers per tick (5,040/week); a rolling seven-day
+# per-offer cutoff prevents repeated source requests inside the same week.
+crons = ["*/10 * * * *"]
 
 [[kv_namespaces]]
 binding = "OAUTH_KV"

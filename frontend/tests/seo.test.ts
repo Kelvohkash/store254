@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildComparisonPageHtml } from "../src/comparison-page.ts";
+import worker from "../src/worker.ts";
 import {
   BING_SITE_AUTH_TOKEN,
   DIRECTORY_CATEGORIES,
@@ -610,4 +611,200 @@ test("buyer warning appears before seller offers and is consistent across public
     assert.match(html, /payment on delivery through their official checkout/);
     assert.match(html, /href="\/help#buying">Buying safely<\/a>/);
   }
+});
+
+function comparisonJsonLd(html: string) {
+  const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(match);
+  return JSON.parse(match[1]);
+}
+const comparisonFixture = {
+  title: "Acme X40 40-inch Smart TV",
+  brand: "Acme",
+  model: "X40",
+  imageUrl: "/api/media/platform/acme-x40.webp",
+};
+const freshPrice = {
+  sellerName: "Example dealer",
+  productUrl: "https://example.com/x40",
+  price: 20000,
+  priceRefreshStatus: "VERIFIED",
+  priceCheckedAt: new Date().toISOString(),
+};
+test("comparison search/image metadata uses the exact product and KES price, not a merchant sale", () => {
+  const html = buildComparisonPageHtml({
+    ...comparisonFixture,
+    offers: [
+      freshPrice,
+      { sellerName: "Classified advert", price: 800, productUrl: "https://jiji.co.ke/x40" },
+      { sellerName: "Sold out", price: 900, priceRefreshStatus: "OUT_OF_STOCK" },
+    ],
+  }, "acme-x40");
+  const schema = comparisonJsonLd(html);
+  assert.equal(schema["@type"], "Product");
+  assert.equal(schema.name, comparisonFixture.title);
+  assert.deepEqual(schema.brand, { "@type": "Brand", name: "Acme" });
+  assert.equal(schema.model, "X40");
+  assert.equal(schema.url, "https://store254.co.ke/compare/acme-x40");
+  assert.deepEqual(schema.image, ["https://store254.co.ke/api/media/platform/acme-x40.webp"]);
+  assert.deepEqual(schema.offers, {
+    "@type": "AggregateOffer", priceCurrency: "KES", lowPrice: 20000,
+    highPrice: 20000, offerCount: 1, availability: "https://schema.org/InStock",
+  });
+  assert.match(html, /<title>Acme X40 40-inch Smart TV \(From KES 20,000\) \| Store254<\/title>/);
+  assert.match(html, /property="og:title" content="Acme X40 40-inch Smart TV \(From KES 20,000\) \| Store254"/);
+  assert.match(html, /property="og:image:alt" content="Acme X40 40-inch Smart TV"/);
+  assert.match(html, /id="cmp-main-img"[^>]*alt="Acme X40 40-inch Smart TV"/);
+  assert.match(html, /property="product:price:amount" content="20000"/);
+  assert.equal(schema.gtin, undefined);
+  assert.equal(schema.mpn, undefined);
+});
+
+test("comparison offers aggregate reviewed list prices without making up stock or identifiers", () => {
+  const html = buildComparisonPageHtml({
+    title: "Generic example product", imageUrl: "/api/media/platform/item.webp",
+    offers: [freshPrice, { sellerName: "Manual seller", price: 21000, createdAt: new Date().toISOString() }],
+  }, "example");
+  const schema = comparisonJsonLd(html);
+  assert.deepEqual(schema.offers, {
+    "@type": "AggregateOffer", priceCurrency: "KES", lowPrice: 20000, highPrice: 21000, offerCount: 2,
+  });
+  assert.equal(schema.brand, undefined);
+  assert.equal(schema.model, undefined);
+  assert.equal(schema.gtin, undefined);
+});
+
+test("photos absent or excluded from crawler use do not produce incomplete Product rich markup", () => {
+  const icecatPath = "/api/platform/comparisons/icecat-image/acme-x40/acme-x40-photo-42";
+  for (const product of [
+    { ...comparisonFixture, imageUrl: null, offers: [freshPrice] },
+    { ...comparisonFixture, imageUrl: icecatPath, icecatAttribution: ["Database Right data-sheet 2026 Icecat. All rights reserved."], offers: [freshPrice] },
+    { ...comparisonFixture, imageUrl: "javascript:alert(1)", offers: [freshPrice] },
+    { ...comparisonFixture, offers: [] },
+  ]) {
+    const html = buildComparisonPageHtml(product, "acme-x40");
+    const schema = comparisonJsonLd(html);
+    assert.equal(schema["@type"], "WebPage");
+    assert.equal(schema.offers, undefined);
+    assert.doesNotMatch(html, /property="product:price:amount"/);
+    assert.doesNotMatch(html, /name="robots"[^>]*noindex/);
+    if (product.imageUrl === icecatPath) {
+      assert.match(html, /acme-x40-photo-42/);
+      assert.doesNotMatch(html, /property="og:image"[^>]*icecat-image/);
+      assert.equal(schema.image, undefined);
+    }
+  }
+});
+
+test("uncertain or stale cheaper prices remain visible but are not advertised to Google", () => {
+  for (const badOffer of [
+    { sellerName: "Blocked seller", price: 10000, priceRefreshStatus: "BLOCKED" },
+    { sellerName: "Changed listing", price: 10000, priceRefreshStatus: "UNVERIFIED" },
+    { sellerName: "Unsupported source", price: 10000, priceRefreshStatus: "UNSUPPORTED" },
+    { sellerName: "Old check", price: 10000, priceRefreshStatus: "VERIFIED", priceCheckedAt: new Date(Date.now() - 8 * 86400000).toISOString() },
+    { sellerName: "Future check", price: 10000, priceRefreshStatus: "VERIFIED", priceCheckedAt: new Date(Date.now() + 86400000).toISOString() },
+  ]) {
+    const html = buildComparisonPageHtml({ ...comparisonFixture, offers: [freshPrice, badOffer] }, "acme-x40");
+    assert.equal(comparisonJsonLd(html)["@type"], "WebPage");
+    assert.match(html, /KES 10,000/);
+    assert.doesNotMatch(html, /<title>[^<]*From KES/);
+    assert.doesNotMatch(html, /property="product:price:amount"/);
+  }
+});
+
+test("comparison sitemap returns retryable no-store errors for upstream failure, not a partial 200", async () => {
+  const url = "https://store254.co.ke/sitemap.xml";
+  for (const fetchApi of [
+    async () => new Response("database exhausted", { status: 500 }),
+    async () => { throw new Error("service unavailable"); },
+    async () => Response.json({ success: false, data: [] }),
+    async () => new Response("{broken"),
+    async () => Response.json({ success: true, data: { not: "an array" } }),
+    async () => Response.json({ success: true, data: [{ slug: 12 }] }),
+  ]) {
+    const response = await worker.fetch(new Request(url), { API: { fetch: fetchApi }, ASSETS: { fetch: () => { throw new Error("unexpected asset call"); } } } as any);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("retry-after"), "60");
+    assert.doesNotMatch(await response.text(), /<urlset/);
+  }
+});
+
+test("comparison sitemap uses real product URLs/lastmod and permits genuine empty catalogue", async () => {
+  const url = "https://store254.co.ke/sitemap.xml";
+  for (const products of [
+    [{ slug: "acme-x40", updatedAt: "2026-12-25T13:00:00Z" }, { slug: "other-item", updatedAt: "unknown" }],
+    [],
+  ]) {
+    const env = { API: { fetch: async () => Response.json({ success: true, data: products }) }, ASSETS: { fetch: () => { throw new Error("unexpected asset call"); } } } as any;
+    const response = await worker.fetch(new Request(url), env);
+    assert.equal(response.status, 200);
+    const xml = await response.text();
+    assert.match(xml, /<loc>https:\/\/store254\.co\.ke\/<\/loc>/);
+    if (products.length) {
+      assert.match(xml, /<loc>https:\/\/store254\.co\.ke\/compare\/acme-x40<\/loc>\s*<lastmod>2026-12-25<\/lastmod>/);
+      assert.doesNotMatch(xml, /<loc>https:\/\/store254\.co\.ke\/compare\/other-item<\/loc>\s*<lastmod>/);
+    }
+    const head = await worker.fetch(new Request(url, { method: "HEAD" }), env);
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+  }
+});
+
+test("public comparison entrypoint renders product-specific image metadata without an own-store sale", async () => {
+  const env = { API: { fetch: async () => Response.json({ success: true, data: { ...comparisonFixture, offers: [freshPrice] } }) },
+    ASSETS: { fetch: () => { throw new Error("unexpected asset call"); } } } as any;
+  const response = await worker.fetch(new Request("https://store254.co.ke/compare/acme-x40"), env);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.equal(comparisonJsonLd(html).offers["@type"], "AggregateOffer");
+  assert.match(html, /<title>Acme X40 40-inch Smart TV \(From KES 20,000\)/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/store254\.co\.ke\/compare\/acme-x40">/);
+});
+
+test("recent reviewed offers with unsupported automatic parsers retain a listed price, not a stock claim", () => {
+  const offer = { ...freshPrice, priceRefreshStatus: "UNSUPPORTED", priceCheckedAt: null, createdAt: new Date().toISOString() };
+  const schema = comparisonJsonLd(buildComparisonPageHtml({ ...comparisonFixture, offers: [offer] }, "acme-x40"));
+  assert.equal(schema.offers.lowPrice, 20000);
+  assert.equal(schema.offers.availability, undefined);
+  const expired = { ...offer, createdAt: new Date(Date.now() - 8 * 86400000).toISOString(), priceRefreshAttemptedAt: new Date().toISOString() };
+  assert.equal(comparisonJsonLd(buildComparisonPageHtml({ ...comparisonFixture, offers: [expired] }, "acme-x40"))["@type"], "WebPage");
+});
+
+test("long product result titles retain the exact model and listed price rather than generic copy", () => {
+  const model = "X40-UK(E)-2026";
+  const title = "Acme 40-inch Smart TV Full High Definition HDR Screen with Smart Applications Wireless Casting and Digital Broadcast " + model;
+  const html = buildComparisonPageHtml({ ...comparisonFixture, title, model, offers: [freshPrice] }, "acme-x40");
+  const searchTitle = html.match(/<title>([^<]*)<\/title>/)?.[1] || "";
+  assert.ok(searchTitle.includes(model));
+  assert.match(searchTitle, /From KES 20,000/);
+  assert.match(searchTitle, /Smart TV|40-inch/);
+  assert.equal(comparisonJsonLd(html).model, model);
+});
+
+test("image sitemap associates hosted photos with their exact product URL and excludes restricted/foreign photos", async () => {
+  const products = [
+    {
+      slug: "acme-x40",
+      imageUrls: JSON.stringify([
+        "/api/media/platform/acme-x40.webp?width=500&height=500",
+        "/api/platform/comparisons/icecat-image/acme-x40/acme-x40-photo-42",
+        "https://store254.co.ke/api/platform/comparisons/icecat-image/acme-x40/acme-x40-photo-42",
+        "https://foreign.example/product.webp",
+      ]),
+    },
+    { slug: "other-product", imageUrl: "/api/media/platform/other.webp" },
+    { slug: 12 }, // malformed row must not hide valid entries
+    { slug: "unsafe/bad" },
+  ];
+  const response = await worker.fetch(new Request("https://store254.co.ke/sitemap.xml"), {
+    API: { fetch: async () => Response.json({ success: true, data: products }) },
+    ASSETS: { fetch: () => { throw new Error("unexpected asset call"); } },
+  } as any);
+  assert.equal(response.status, 200);
+  const xml = await response.text();
+  assert.match(xml, /xmlns:image="http:\/\/www\.google\.com\/schemas\/sitemap-image\/1\.1"/);
+  assert.match(xml, /<loc>https:\/\/store254\.co\.ke\/compare\/acme-x40<\/loc>[\s\S]*?<image:loc>https:\/\/store254\.co\.ke\/api\/media\/platform\/acme-x40\.webp\?width=500&amp;height=500<\/image:loc>[\s\S]*?<\/url>/);
+  assert.match(xml, /<loc>https:\/\/store254\.co\.ke\/compare\/other-product<\/loc>[\s\S]*?<image:loc>https:\/\/store254\.co\.ke\/api\/media\/platform\/other\.webp<\/image:loc>[\s\S]*?<\/url>/);
+  assert.doesNotMatch(xml, /icecat-image|foreign\.example|compare\/12<|unsafe\/bad/);
 });
