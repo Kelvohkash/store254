@@ -24,6 +24,21 @@ describe("manufacturer image provenance", () => {
       expect(draftImageSchema.safeParse(sample("armcokenya.com", host)).success).toBe(false);
     },
   );
+  it("accepts the official Philips Kenya catalogue and global Philips image CDN", () => {
+    expect(draftImageSchema.safeParse(sample("philips.co.ke", "images.philips.com")).success).toBe(true);
+    const entry = sample("philips.co.ke", "images.philips.com");
+    entry.images[0].licenseBasis = "MANUFACTURER_REUSE_TERMS";
+    entry.images[0].rightsUrl = "https://www.philips.com/about/terms-of-use";
+    expect(draftImageSchema.safeParse(entry).success).toBe(true);
+  });
+  it.each(["images.philips.com.example.org", "images.samsung.com", "jumia.co.ke"])(
+    "rejects unrelated Philips image host %s", host => {
+      expect(draftImageSchema.safeParse(sample("philips.co.ke", host)).success).toBe(false);
+    },
+  );
+  it("does not allow Philips assets on other manufacturers", () => {
+    expect(draftImageSchema.safeParse(sample("armcokenya.com", "images.philips.com")).success).toBe(false);
+  });
   it("still requires a license basis and a valid rights reference", () => {
     const invalid = sample("armcokenya.com");
     invalid.images[0].rightsUrl = "not-a-url";

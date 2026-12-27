@@ -22,7 +22,10 @@ function publicHttps(raw: string): URL | undefined {
 
 function recognizedManufacturer(raw: string) {
   const host = publicHttps(raw)?.hostname;
-  return host && manufacturerDomains.find((domain) => host === domain || host.endsWith("." + domain));
+  const domain = host && manufacturerDomains.find((domain) => host === domain || host.endsWith("." + domain));
+  // The official Kenya Philips catalogue references its own global image CDN.
+  // Canonicalize only this verified manufacturer alias; unrelated hosts remain rejected.
+  return domain === "philips.co.ke" ? "philips.com" : domain;
 }
 
 const mediaSchema = z.object({
