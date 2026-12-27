@@ -654,7 +654,11 @@ platformAdminRouter.post("/comparison-submissions/:id/review",
 
 platformAdminRouter.get("/comparisons", async (c) => {
   if (!c.env?.DB) throw new AppError("Database not ready", 500);
-  return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB)) });
+  const productId = c.req.query("productId");
+  if (productId !== undefined && !productId.trim()) {
+    return c.json({ success: false, error: { message: "Product ID is required." } }, 400);
+  }
+  return c.json({ success: true, data: await readComparisonProducts(createDb(c.env.DB), productId) });
 });
 
 async function icecatPreviewIdentity(c: Context<AppEnv>) {

@@ -24,6 +24,8 @@
   let currentRoute;
   let loadingComparisonAdmin;
   let pendingModelRequest;
+  let reviewingSubmission = false;
+  const staleReviewedProducts = new Set();
 
   const errorEl = document.getElementById("comparison-form-error");
   const input = (id) => document.getElementById(id);
@@ -108,6 +110,7 @@
       try { id = editMatch ? decodeURIComponent(editMatch[1]) : null; } catch { id = ""; }
       const product = id ? products.find((item) => item.id === id) : null;
       const copy = !dataReady || !categoriesReady ? (dataError || "Loading the product editor…")
+        : (!isNew && staleReviewedProducts.has(id)) ? "This product has changed. Return to the catalog and choose Refresh before editing."
         : (!isNew && !product) ? "This product could not be found. Return to the catalog and choose an item." : "";
       notice.hidden = !copy;
       notice.textContent = copy;
@@ -933,22 +936,32 @@
     }
   }
 
+  function updateSubmissionCount(container) {
+    const count = container.querySelectorAll("[data-submission-id]").length;
+    const summary = container.querySelector("[data-submission-count]");
+    if (summary) summary.textContent = count ? `${count} ${count === 1 ? "price" : "prices"} awaiting review.` : "No prices awaiting review.";
+  }
+
   async function loadComparisonSubmissions() {
     const container = input("comparison-submissions-list");
     if (!container) return;
     container.textContent = "Loading submissions…";
     const result = await platformApiFetch("/comparison-submissions");
-    if (!result.ok || !Array.isArray(result.data.data)) {
+    if (!result.ok || !Array.isArray(result.data?.data)) {
       container.textContent = "Could not load submissions. Refresh to try again.";
       return;
     }
     const rows = result.data.data;
     if (!rows.length) { container.textContent = "No prices awaiting review."; return; }
-    container.innerHTML = rows.map(row => {
+    container.innerHTML = '<p data-submission-count></p>' + rows.map(row => {
+      const cardStart = `<article class="comparison-section-card" data-submission-id="${escapeHtml(row.id)}" data-submission-product="${escapeHtml(row.productId)}">`;
       let offer;
-      try { offer = JSON.parse(row.offerData); } catch { return ""; }
+      try { offer = JSON.parse(row.offerData); } catch { offer = null; }
+      if (!offer || typeof offer !== "object" || !offer.sellerName || !Number.isFinite(offer.price)) {
+        return cardStart + '<p>Submission data is incomplete. Refresh or contact support before reviewing.</p></article>';
+      }
       const url = safeHttpUrl(offer.productUrl);
-      return `<article class="comparison-section-card">
+      return `${cardStart}
         <strong>${escapeHtml(row.productTitle)} · ${escapeHtml(offer.sellerName)}</strong>
         <p>${escapeHtml(money(offer.price))} · Condition: ${escapeHtml(offer.condition)} · Delivery: ${escapeHtml(offer.delivery)}</p>
         ${offer.originalPrice ? `<p>Seller’s listed original: <s>${escapeHtml(money(offer.originalPrice))}</s> · checked ${escapeHtml(offer.originalPriceCheckedOn || "unknown")}</p>` : ""}
@@ -961,26 +974,65 @@
         </div>
       </article>`;
     }).join("");
+    updateSubmissionCount(container);
+  }
+
+  async function refreshReviewedProduct(productId) {
+    staleReviewedProducts.add(productId);
+    const activeEditor = comparisonBase + "/edit/" + encodeURIComponent(productId);
+    if (window.location.hash === activeEditor) {
+      editorKey = null;
+      applyComparisonRoute();
+    }
+    const latest = await platformApiFetch("/comparisons?productId=" + encodeURIComponent(productId));
+    const rows = latest.data?.data;
+    if (!latest.ok || !Array.isArray(rows) || rows.length !== 1 || rows[0].id !== productId) return false;
+    const index = products.findIndex(product => product.id === productId);
+    if (index < 0) return false;
+    products[index] = rows[0];
+    staleReviewedProducts.delete(productId);
+    renderProducts();
+    applyComparisonRoute();
+    return true;
   }
 
   input("comparison-submissions-list")?.addEventListener("click", async event => {
     const button = event.target.closest("[data-review-id]");
-    if (!button) return;
-    button.disabled = true;
-    const result = await platformApiFetch("/comparison-submissions/" + encodeURIComponent(button.dataset.reviewId) + "/review", {
-      method: "POST", body: JSON.stringify({ decision: button.dataset.decision })
-    });
-    if (!result.ok) {
-      showAdminToast(result.data.error?.message || "Could not review submission.", true);
-      button.disabled = false;
+    if (!button || reviewingSubmission) return;
+    if (loadingComparisonAdmin) {
+      showAdminToast("Wait for the catalog to finish loading, then review the submission.", true);
       return;
     }
-    showAdminToast("Submission reviewed.");
-    await loadComparisonSubmissions();
-    const latest = await platformApiFetch("/comparisons");
-    if (latest.ok && Array.isArray(latest.data.data)) {
-      products = latest.data.data;
-      renderProducts();
+    const card = button.closest("[data-submission-id]");
+    if (!card) return;
+    const container = event.currentTarget;
+    const productId = card.dataset.submissionProduct;
+    const decision = button.dataset.decision;
+    const buttons = card.querySelectorAll("[data-review-id]");
+    const refresh = input("comparison-refresh-button");
+    reviewingSubmission = true;
+    buttons.forEach(item => { item.disabled = true; });
+    if (refresh) refresh.disabled = true;
+    try {
+      const result = await platformApiFetch("/comparison-submissions/" + encodeURIComponent(button.dataset.reviewId) + "/review", {
+        method: "POST", body: JSON.stringify({ decision })
+      });
+      if (!result.ok || !result.data?.success) {
+        showAdminToast(result.data?.error?.message || "Could not review submission.", true);
+        if (result.status === 404 || result.status === 409) {
+          if (productId) await refreshReviewedProduct(productId);
+          await loadComparisonSubmissions();
+        }
+        return;
+      }
+      card.remove();
+      updateSubmissionCount(container);
+      const updated = decision !== "APPROVE" || await refreshReviewedProduct(productId);
+      showAdminToast(updated ? "Submission reviewed." : "Submission approved. Refresh the catalog before editing this product.", !updated);
+    } finally {
+      reviewingSubmission = false;
+      buttons.forEach(item => { item.disabled = false; });
+      if (refresh) refresh.disabled = false;
     }
   });
 
@@ -1001,6 +1053,7 @@
           throw new Error(result.data.error?.message || "Could not load comparison products.");
         }
         products = result.data.data;
+        staleReviewedProducts.clear();
         dataReady = true;
         void loadComparisonProductRequests();
         if (categoryResult.ok && Array.isArray(categoryResult.data.data)) {

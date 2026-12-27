@@ -313,3 +313,25 @@ describe("comparison Smart Ripple API",()=>{
   expect((await req(publicPath+"/ripple?locationId=not-a-centre")).status).toBe(404);
  });
 });
+
+it("refreshes only the selected comparison and its offers behind admin auth", async () => {
+  const { sqlite, req } = await setup();
+  const insert = sqlite.prepare("INSERT INTO comparison_products (id,title,status,created_at,updated_at) VALUES (?,?,?,1,1)");
+  const offer = sqlite.prepare("INSERT INTO comparison_offers (id,product_id,seller_name,price,offer_type,created_at,updated_at) VALUES (?, ?, 'Test Seller', 100, 'ONLINE', 1, 1)");
+  for (let i = 0; i < 1245; i++) {
+    insert.run("target-" + i, "Fixture model " + i, i === 3 ? "DRAFT" : "PUBLISHED");
+    offer.run("offer-" + i, "target-" + i);
+  }
+  const path = "/api/platform/admin/comparisons";
+  expect((await req(path + "?productId=target-3")).status).toBe(401);
+  const selected = await req(path + "?productId=target-3", undefined, {admin:true});
+  expect(selected.status).toBe(200);
+  const body = await selected.json() as any;
+  expect(body.data).toHaveLength(1);
+  expect(body.data[0]).toMatchObject({id:"target-3",status:"DRAFT",offers:[{id:"offer-3",productId:"target-3"}]});
+  const absent = await req(path + "?productId=none", undefined, {admin:true});
+  expect(await absent.json()).toEqual({success:true,data:[]});
+  expect((await req(path + "?productId=", undefined, {admin:true})).status).toBe(400);
+  const full = await req(path, undefined, {admin:true});
+  expect((await full.json() as any).data).toHaveLength(1245);
+});
