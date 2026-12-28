@@ -80,14 +80,15 @@
     const isNew = route === "/new";
     const tab = editMatch || isNew ? "editor"
       : route === "/submissions" ? "submissions"
+      : route === "/reviews" ? "reviews"
       : route === "/categories" ? "categories"
       : route === "/tools" ? "tools" : "catalog";
-    ["catalog", "editor", "submissions", "categories", "tools"].forEach((name) => {
+    ["catalog", "editor", "submissions", "reviews", "categories", "tools"].forEach((name) => {
       input(`comparison-panel-${name}`).hidden = tab !== name;
     });
     input("comparison-page-nav").hidden = tab === "editor";
     input("comparison-new-button").hidden = tab !== "catalog";
-    input("comparison-refresh-button").hidden = tab === "editor";
+    input("comparison-refresh-button").hidden = tab === "editor" || tab === "reviews";
     document.querySelectorAll("[data-comparison-page-link]").forEach((link) => {
       const active = link.dataset.comparisonPageLink === tab;
       link.classList.toggle("is-active", active);
@@ -96,10 +97,11 @@
     });
     const heading = input("comparison-page-heading");
     heading.textContent = { catalog: "Product catalog", editor: isNew ? "Add product" : "Edit product",
-      submissions: "Seller price submissions", categories: "Categories & filters", tools: "Import & agent connections" }[tab];
+      submissions: "Seller price submissions", reviews: "Customer reviews", categories: "Categories & filters", tools: "Import & agent connections" }[tab];
     setText("comparison-page-summary", { catalog: "Manage comparison products, benchmark prices, and seller offers.",
       editor: "Update this item's details, photos, and seller offers.",
       submissions: "Verify seller prices before they appear on live comparisons.",
+      reviews: "Review product experiences before making them public.",
       categories: "Organize the catalog and define shopper filters.",
       tools: "Import draft products or manage your agent connections." }[tab]);
     if (tab !== "editor") {

@@ -125,6 +125,7 @@
   else if(state.town&&row.jijiCount)body.append(el("div","No confirmed seller location","product-meta"));
   else if(state.county&&row.count)body.append(el("div",row.localCount?row.localCount+" matching local seller"+(row.localCount===1?"":"s"):"Nationwide offers only","product-meta"));
   body.append(visit);
+  const compare=window.Store254ProductCompare?.button(p);if(compare)body.append(compare);
   card.append(media,body);return card;
  }
  function render(){
@@ -240,6 +241,7 @@
     const categories=new Map((d.categories||[]).map(c=>[c.id,c.name]));
     for(const p of d.data){if(p.status==="PUBLISHED"&&/^[a-z0-9-]+$/i.test(String(p.slug||"")))catalogProducts.set(p.id,{...p,categoryName:categories.get(p.categoryId)||"Product"});}
     state.products=[...catalogProducts.values()];state.loaded=true;state.catalogMessage="";nextCatalogPage++;
+    window.Store254ProductCompare?.update(state.products,!d.pagination?.hasMore);
     if(!d.pagination?.hasMore){state.catalogComplete=true;break;}
     // Show results immediately, while clearly labelling the incomplete catalogue.
     if(batch===0||state.query||batch%5===0)render();

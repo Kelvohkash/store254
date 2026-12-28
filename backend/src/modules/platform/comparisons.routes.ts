@@ -13,6 +13,7 @@ import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { getWardByLocationId, getMappedWard } from "./location-search";
 import { getStaticConstituencies } from "./kenya-static-data";
 import { AppError } from "../../security/error-handler";
+import { comparisonReviewsRouter } from "./comparison-reviews.routes";
 import { comparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 
 import { activeImageSources, storedImageUrls } from "./comparison-agent-media";
@@ -34,6 +35,7 @@ function licensedGallerySources(product: ComparisonMediaRow) {
 
 export const comparisonsRouter = new Hono<AppEnv>();
 comparisonsRouter.route("/product-requests", comparisonProductRequestsRouter);
+comparisonsRouter.route("/reviews", comparisonReviewsRouter);
 
 async function readLocatedOffers(db: ReturnType<typeof createDb>, productIds: string[]) {
   // D1 caps bound parameters at 100. Both paged and legacy reads stay below it.

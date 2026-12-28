@@ -1,0 +1,9 @@
+.comparison-reviews{padding:1rem 1.2rem;margin:1rem 0}
+.comparison-reviews h2{font-size:1.2rem;margin:0 0 .7rem}
+.comparison-reviews .review-entry{padding:.8rem 0;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}
+.comparison-reviews .review-entry p{white-space:pre-line;margin:.35rem 0}
+.comparison-reviews .review-rating{font-weight:600;margin-left:.65rem;color:#166534}
+.comparison-reviews .review-pagination{display:flex;gap:.5rem;margin:.8rem 0}
+.comparison-reviews textarea{padding:.65rem;max-width:100%;width:100%;font:inherit;border:1px solid #cbd5e1;border-radius:.55rem;resize:vertical;background:white}
+.comparison-reviews form>p{font-size:.86rem;color:#475569}
+.comparison-reviews [hidden]{display:none!important}

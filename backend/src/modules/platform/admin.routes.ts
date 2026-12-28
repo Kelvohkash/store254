@@ -28,6 +28,7 @@ import { comparisonOfferSchema } from "./comparison-offer.schema";
 import { approveComparisonOffer } from "./comparison-approval";
 import { comparisonIdentityShape, comparisonIdentityValues, findComparisonDuplicate,
   hasComparisonIdentityInput, normalizedComparisonTitle, validateComparisonIdentity } from "./comparison-identity";
+import { adminComparisonReviewsRouter } from "./comparison-reviews.routes";
 import { adminComparisonProductRequestsRouter } from "./comparison-product-requests.routes";
 import { activeImageSources, storedImageUrls } from "./comparison-agent-media";
 import { icecatImagePattern, readIcecatPreview, readIcecatPreviewImage } from "./comparison-icecat-preview";
@@ -615,6 +616,7 @@ const comparisonMediaBodyLimit = bodyLimit({ maxSize: 6 * 1024 * 1024 });
 
 
 platformAdminRouter.route("/comparison-product-requests", adminComparisonProductRequestsRouter);
+platformAdminRouter.route("/comparison-reviews", adminComparisonReviewsRouter);
 
 platformAdminRouter.get("/comparison-submissions", async (c) => {
   if (!c.env?.DB) throw new AppError("Database binding not initialized.", 500);

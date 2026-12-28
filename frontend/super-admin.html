@@ -281,10 +281,21 @@
           <nav id="comparison-page-nav" class="comparison-subtabs" aria-label="Comparison pages">
             <a class="comparison-subtab" href="#product-comparisons" data-comparison-page-link="catalog">Catalog <span id="comparison-count" class="comparison-subtab-badge">—</span></a>
             <a class="comparison-subtab" href="#product-comparisons/submissions" data-comparison-page-link="submissions">Price submissions</a>
+            <a class="comparison-subtab" href="#product-comparisons/reviews" data-comparison-page-link="reviews">Customer reviews</a>
             <a class="comparison-subtab" href="#product-comparisons/categories" data-comparison-page-link="categories">Categories <span id="comparison-category-count" class="comparison-subtab-badge">0</span></a>
             <a class="comparison-subtab" href="#product-comparisons/tools" data-comparison-page-link="tools">Import &amp; connections</a>
           </nav>
 
+          <div id="comparison-panel-reviews" class="comparison-panel" hidden>
+            <div class="comparison-section-card">
+              <h3>Customer reviews</h3><p>Approve genuine product experiences. Remove spam, private information, unrelated comments or abuse. Reviews are not verified purchases.</p>
+              <div class="modal-actions"><label>Review status <select id="customer-review-status"><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label>
+              <button id="customer-review-refresh" type="button" class="modal-btn secondary">Load reviews</button></div>
+              <div id="customer-review-list" aria-live="polite">Choose Load reviews to see submissions.</div>
+              <button id="customer-review-prev" type="button" class="modal-btn secondary" hidden>Previous</button>
+              <button id="customer-review-next" type="button" class="modal-btn secondary" hidden>Next</button>
+            </div>
+          </div>
           <div id="comparison-panel-submissions" class="comparison-panel" hidden>
             <div class="comparison-section-card"><h3>New model requests</h3><p>Review the exact product before adding an offer. Requests are private until verified.</p><div id="comparison-product-requests-list" aria-live="polite">Open comparisons to load requests.</div></div>
             <div class="comparison-section-card"><h3>Store price submissions</h3><p>Check the seller, product page, condition and delivery details before approving a price.</p><div id="comparison-submissions-list" aria-live="polite">Open comparisons to load submissions.</div></div>
@@ -707,7 +718,8 @@
   </main>
   <script src="./scripts/admin/super-admin-api.js" defer></script>
   <script src="./scripts/admin/media-optimizer.js?v=20261223-photo-names" defer></script>
-  <script src="./scripts/admin/comparisons-admin.js?v=20261227-review-queue" defer></script>
+  <script src="./scripts/admin/comparisons-admin.js?v=20261228-customer-reviews" defer></script>
+  <script src="./scripts/admin/customer-reviews.js?v=20261228" defer></script>
   <script src="./scripts/admin/comparison-import.js" defer></script>
   <script src="./scripts/admin/super-admin-table.js" defer></script>
   <script src="./scripts/admin/super-admin-takedowns.js" defer></script>

@@ -1,3 +1,4 @@
+import { comparisonReviewSection } from "./comparison-reviews";
 import { PRIMARY_DOMAIN, buildItemSeoTitle, escapeHtml, safeJsonLd } from "./seo";
 
 export function isJijiListing(value?: string | null): boolean {
@@ -814,7 +815,7 @@ export function buildComparisonPageHtml(
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
-  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><style>${COMPARISON_PAGE_STYLES}</style>
+  <link rel="stylesheet" href="/styles/kenya-location-search.css?v=20261223-v6"><link rel="stylesheet" href="/styles/product-reviews.css?v=20261228"><style>${COMPARISON_PAGE_STYLES}</style>
 </head>
 <body>
   <header class="cmp-header">
@@ -871,8 +872,10 @@ export function buildComparisonPageHtml(
         </div>` : `<div class="cmp-price-empty">${marketPrice > 0 ? `Market price reference: <strong>${escapeHtml(formatKes(marketPrice))}</strong> · ` : ""}No active seller prices listed yet.</div>`}
 
         <div class="cmp-hero-ctas">
+          <a class="cmp-btn cmp-btn-secondary" href="/#compare=${encodeURIComponent(slug)}">Compare with other products</a>
           <a class="cmp-btn cmp-btn-primary" href="#compare-sellers">${offers.length ? "Compare sellers" : "See seller listings"}<span aria-hidden="true">↓</span></a>
           ${fullSpecsSectionHtml ? `<a class="cmp-btn cmp-btn-secondary" href="#specifications">Product specs</a>` : ""}
+          ${product.id ? `<a class="cmp-btn cmp-btn-secondary" href="#product-reviews">Customer reviews</a>` : ""}
         </div>
       </div>
       ${productImages.length ? `<div class="cmp-card cmp-gallery-card">${galleryHtml}${credit}</div>` : ""}
@@ -926,6 +929,8 @@ export function buildComparisonPageHtml(
       ${fullSpecsSectionHtml}
     </div>
 
+    ${comparisonReviewSection(product.id || "")}
+
     ${product.id ? `<details class="cmp-submission" id="submit-price">
       <summary>Submit your store’s price</summary>
       <p>For stores and platforms. Your offer will appear after Store254 reviews and approves it.</p>
@@ -968,6 +973,7 @@ export function buildComparisonPageHtml(
   </div>
   <div id="cmp-toast" class="cmp-toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="/scripts/product-reviews.js?v=20261228"></script>
   <script src="/scripts/kenya-location-search.js?v=20261223-v6"></script>
   <script>
   (() => {
