@@ -26,3 +26,5 @@
 .product-compare-dialog .pc-differences[hidden]{display:none}
 .product-compare-dialog .pc-differences input{width:auto}
 .pc-thumb{display:block;width:100%;height:78px;object-fit:contain;margin-bottom:.45rem;background:#fff;border-radius:4px}
+.pc-table tbody .pc-group th{background:#e1eee5;color:#234a32;font-weight:750;font-size:.84rem;position:static;width:auto;padding:.55rem .65rem}
+.pc-table td.pc-missing{color:#738278;font-size:.84rem}

@@ -1,10 +1,13 @@
 (() => {
   "use strict";
   const clean = value => String(value ?? "").toLowerCase().replace(/[_-]/g, " ").replace(/\s+/g, " ").trim();
+  const isNode=typeof module !== "undefined" && module.exports;
+  const templates=isNode?require("./comparison-templates.js"):window.Store254ComparisonTemplates;
+  const specifications=isNode?require("./comparison-specifications.js"):window.Store254ComparisonSpecifications;
   // Specific product types only, not parent categories. Match the title first;
   // category metadata is fallback for older model-only titles.
   const families = [
-    ["TV stands", /\b(?:tv|television)\s+(?:stand|wall mount|bracket)\b/],
+    ["TV stands", /\b(?:tv|television)\s+(?:stand|wall mount|bracket|cart)\b/],
     ["Air fryer ovens", /\bair\s*fryer ovens?\b/],
     ["Air fryers", /\bair\s*fryers?\b/],
     ["Microwaves", /\bmicrowaves?\b/],
@@ -57,24 +60,68 @@
     ["Beds", /\bbeds?\b/],
     ["Tyres", /\b(?:tyre|tire)s?\b/],
   ];
+  const additionalFamilies = [
+    ["Projectors", /\bprojectors?\b/],
+    ["Cooker hoods", /\b(?:built[ -]?in|chimney|island|under cabinet|telescopic(?: concealed)?|inclined|pyramid|curved glass|cooker|range) hoods?\b|\bbuilt in .* hood\b/],
+    ["Display coolers", /\b(?:showcase (?:chiller|cooler)|vertical cooler|display cooler)\b/],
+    ["Wine coolers", /\bwine (?:chiller|cooler)\b/],
+    ["Extension sockets", /\b(?:extension (?:cable|socket)|power extension|power socket cube|surge[ -]?protected extension)\b/],
+    ["Voltage protectors", /\b(?:voltage protector|voltage switcher|a\/c protector|ac protector)\b/],
+    ["Hair dryers", /\bhair dryers?\b/],
+    ["Hair straighteners", /\bhair straighteners?\b/],
+    ["Hand dryers", /\bhand dryers?\b/],
+    ["Garment steamers", /\bsteam station\b/],
+    ["Cookware", /\b(?:fry(?:ing)? pan|grill pan|non stick pan|casserole|griddle)\b/],
+    ["Scales", /\b(?:bathroom scale|weighing scale|body fat scale|kitchen scale|weighing)\b/],
+    ["Ironing boards", /\bironing boards?\b/],
+    ["Drying racks", /\bdrying racks?\b/],
+    ["Bread boxes", /\bbread box\b/],
+    ["Bins", /\bpedal bins?\b/],
+    ["Massagers", /\bmassagers?\b/],
+    ["Insect killers", /\binsect killers?\b/],
+    ["Ice makers", /\bice (?:cube )?makers?\b/],
+    ["Choppers", /\bchoppers?\b/],
+    ["Grinders", /\b(?:mix grinder|grinder)s?\b/],
+    ["Breakfast makers", /\bbreakfast makers?\b/],
+    ["Ugali makers", /\bugali makers?\b/],
+    ["Coffee makers", /\b(?:cappuccino|espresso) makers?\b/],
+    ["Sandwich makers", /\b(?:panini maker|sandwich press)\b/],
+    ["Juicers", /\bjuice extractor\b/],
+    ["Water dispensers", /\b(?:hot & cold .*dispenser|electric cooling dispenser|bottom load dispenser|hot and cold dispenser)\b/],
+    ["Water purifiers", /\b(?:gravity|ro) purifier\b/],
+    ["Scanners", /\bscanners?\b/],
+    ["Cooktops", /\bgas stove\b/],
+  ];
   function family(p) {
     const title = clean(p?.title);
+    // Reject bundles and replacement parts; their specs are not whole products.
+    if (/\b(?:bundle|spare jug|replacement jug|germ kill kit|remote control holder|air conditioner wall bracket|a\/c wall bracket)\b/.test(title)
+       || /\bjug for\b/.test(title)) return null;
+    const extra=additionalFamilies.find(([,pattern])=>pattern.test(title));
+    if(extra && !(["Grinders","Choppers"].includes(extra[0]) && /\bblender\b/.test(title)) && !(extra[0]==="Ice makers" && /\bwater dispenser\b/.test(title)))return extra[0];
+    if(/\bwasher\s*(?:&|and|\/)\s*dryer\b|\bwash(?:ing)? machine with dryer\b/.test(title))return "Washer dryers";
+    if(/\b(?:tumble dryer|heat pump dryer|condenser dryer|front load dryer|kg dryer|dryer, heat pump|dryer, condenser)\b/.test(title))return "Tumble dryers";
+    if(/\b(?:air conditioner|split ac|cassette ac|wall ac|portable ac|high wall|\d+k btu|\d[0-9,]+ btu)\b/.test(title))return "Air conditioners";
+    if(/\b(?:tv|television)\s+(?:stand|wall mount|bracket|cart)\b/.test(title))return "TV stands";
     // Accessory title even if it mentions a compatible device.
     if (/\b(?:screen protector|replacement (?:remote|part)|spare parts?|hdmi cable|tv box|tv remote|remote control for)\b/.test(title)
       || /^(?:[a-z0-9]+ ){0,2}(?:phone case|phone cover|remote control)\b/.test(title)) return null;
     if (/\b(?:charger|power bank)s?\b/.test(title)) return /\bpower bank/.test(title) ? "Power banks" : "Chargers";
     if (/\bpressure cooker\b/.test(title) && /\bair fryer\b/.test(title)) return "Pressure cooker air fryer combos";
+    if (/\bbuilt in\b/.test(title) && /\bovens?\b/.test(title) && !/\bmicrowave\b/.test(title)) return "Ovens";
     if (/\bair fryer ovens?\b|\bovens? with air fry(?:er|ing)?\b/.test(title)) return "Air fryer ovens";
     if (/\b(?:air fryer|microwave|cooktop|rice cooker|pressure cooker)\b/.test(title)) {
       return families.find(([name, pattern]) => ["Air fryers","Microwaves","Cooktops","Rice cookers","Pressure cookers"].includes(name) && pattern.test(title))?.[0] ?? null;
     }
+    if (/\b(?:soundbar|sound bar|woofer|subwoofer|speaker|home theatre|home theater)s?\b/.test(title))return /\bsound\s*bar\b/.test(title)?"Soundbars":"Home audio systems";
     if (/\b(?:tv|tvs|televisions?|smarttv)\b/.test(title) && !families[0][1].test(title)) return "Televisions";
     if (/\b(?:fridge|refrigerator)s?\b/.test(title)) return "Refrigerators";
     const found = families.find(([, pattern]) => pattern.test(title));
     if (found) return found[0];
     const description = clean(p?.description).split(/official model reference|https?:/)[0];
-    const described = families.filter(([name, pattern]) => name !== "TV stands" && pattern.test(description));
-    if (described.length === 1) return described[0][0];
+    const described = [...families,...additionalFamilies].filter(([name, pattern]) => name !== "TV stands" && pattern.test(description));
+    const unique = [...new Set(described.map(([name])=>name))];
+    if(unique.length===1)return unique[0];
     const category = clean(p?.categoryName);
     // Exact specific category only, never broad Electronics, Appliances, etc.
     const matches = families.filter(([, pattern]) => pattern.test(category));
@@ -89,61 +136,37 @@
     const list = (Array.isArray(p.offers) ? p.offers : []).filter(o => !isJiji(o) && o.priceRefreshStatus !== "OUT_OF_STOCK" && Number.isFinite(Number(o.price)) && Number(o.price) > 0);
     return { price: list.length ? Math.min(...list.map(o => Number(o.price))) : null, sellers: new Set(list.map(o => clean(o.sellerName)).filter(Boolean)).size };
   }
-  const aliases = {
-    brand:"Brand", manufacturer:"Brand", model:"Model", modelnumber:"Model", mpn:"Model",
-    variant:"Variant", colour:"Colour", color:"Colour", screensize:"Screen size",
-    displayresolution:"Resolution", resolution:"Resolution", refreshrate:"Refresh rate",
-    displaytype:"Display type", paneltype:"Display type", technology:"Display type", operatingsystem:"Operating system", os:"Operating system",
-    storage:"Storage", memory:"RAM", ram:"RAM", capacity:"Capacity", power:"Power", wattage:"Power",
-    washingcapacity:"Wash capacity", washcapacity:"Wash capacity", dryingcapacity:"Dry capacity", drycapacity:"Dry capacity",
-    energyclass:"Energy rating", energyrating:"Energy rating", hdmi:"HDMI", hdmiports:"HDMI ports", usbports:"USB ports"
-  };
   function specs(p) {
-    const map = new Map();
-    const put = (name, value) => {
-      if (value == null || typeof value === "object" || String(value).trim() === "") return;
-      const key = aliases[clean(name).replace(/[^a-z0-9]/g, "")] || String(name).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").trim();
-      if (!key || (key.length > 60) || /(?:url|image|link|description|source|internal|reference)/i.test(key)) return;
-      const canonical = clean(key), label = key.charAt(0).toUpperCase()+key.slice(1);
-      if (!map.has(canonical)) map.set(canonical, { label, value: typeof value === "boolean" ? value ? "Yes" : "No" : String(value).trim().slice(0, 240) });
-    };
-    put("Brand",p.brand); put("Model",p.model); put("Variant",p.variant);
-    try {
-      const attrs = typeof p.attributes === "string" ? JSON.parse(p.attributes) : p.attributes;
-      if (attrs && !Array.isArray(attrs) && typeof attrs === "object") Object.entries(attrs).forEach(([k,v])=>put(k,v));
-    } catch {}
-    for (const line of String(p.description || "").split(/\n+|[ \t]+[•·]\s*/)) {
-      const m = /^\s*[-–•]*\s*([\p{L}][\p{L}\p{N} +&/()._-]{0,40}):\s*(\S.*)$/u.exec(line);
-      if (m && !/^https?$/i.test(m[1])) put(m[1],m[2]);
-    }
-    const t = [p.title, String(p.description || "").split(/official model reference|https?:/i)[0]].filter(Boolean).join(" ");
-    if (family(p)==="Televisions") {
-      put("Screen size",t.match(/\b(\d{2,3})\s*(?:-\s*)?(?:inch(?:es)?\b|["″])/i)?.[1] && t.match(/\b(\d{2,3})\s*(?:-\s*)?(?:inch(?:es)?\b|["″])/i)[1]+" inch");
-      put("Resolution",t.match(/\b(?:8K|4K(?: UHD)?|Full HD|FHD|HD Ready|UHD)\b/i)?.[0]);
-      put("Display type",t.match(/\b(?:QD[ -]?Mini[ -]?LED|Mini[ -]?LED|QD[ -]?OLED|QNED|QLED|OLED|LED|LCD)\b/i)?.[0]);
-      put("Operating system",t.match(/\b(?:Google TV|Android TV|webOS(?:\s*\d+)?|Tizen|Roku TV)\b/i)?.[0]);
-    } else {
-      put("Capacity",t.match(/\b\d+(?:\.\d+)?\s*(?:kg|litres?|liters?|l)\b/i)?.[0]);
-      put("Power",t.match(/\b\d+(?:\.\d+)?\s*(?:watts?|w)\b/i)?.[0]);
-    }
-    return map;
+    const type=family(p);
+    const fields=templates.schema(type).flatMap(g=>g.fields);
+    return specifications.extract(p,type,fields);
   }
   const money = n => n == null ? "—" : "KES "+n.toLocaleString("en-KE");
   function rows(products) {
-    const offerRows = products.map(offers), specRows = products.map(specs);
-    const keys = [...new Set(specRows.flatMap(s => [...s.keys()]))].slice(0,60);
-    return [
-      { label:"Lowest listed price", values:offerRows.map(o=>money(o.price)) },
-      { label:"Listed sellers", values:offerRows.map(o=>String(o.sellers)) },
-      ...keys.map(k=>({ label:specRows.find(s=>s.has(k)).get(k).label, values:specRows.map(s=>s.get(k)?.value ?? "—") }))
+    const offerRows=products.map(offers), specRows=products.map(specs);
+    const type=family(products[0]), seen=new Set();
+    const result=[
+      {section:"Prices and sellers",label:"Lowest listed price",values:offerRows.map(o=>money(o.price))},
+      {section:"Prices and sellers",label:"Listed sellers",values:offerRows.map(o=>String(o.sellers))},
     ];
+    for(const group of templates.schema(type)){
+      for(const label of group.fields){
+        const k=clean(label);if(seen.has(k))continue;seen.add(k);
+        result.push({section:group.key,label,values:specRows.map(s=>s.get(k)?.value??"—")});
+      }
+    }
+    for(const k of new Set(specRows.flatMap(s=>[...s.keys()]))){
+      if(seen.has(k))continue;seen.add(k);
+      result.push({section:"Other listed specifications",label:specRows.find(s=>s.has(k)).get(k).label,values:specRows.map(s=>s.get(k)?.value??"—")});
+    }
+    return result;
   }
   // Suggest comparable models first by explicitly listed size, capacity,
   // resolution and display type, then price proximity. This is not a quality score.
   function similarity(a,b) {
     const left=specs(a),right=specs(b);
     let score=0;
-    for(const [k,weight] of [["screen size",8],["capacity",8],["resolution",4],["display type",2],["operating system",1]]){
+    for(const [k,weight] of [["screen size",8],["capacity",8],["wash capacity",8],["dry capacity",8],["cooling capacity",8],["oven capacity",6],["microwave type",5],["load type",4],["resolution",4],["display type",2],["operating system",1]]){
       if(left.has(k)&&right.has(k)&&clean(left.get(k).value)===clean(right.get(k).value))score+=weight;
     }
     const x=offers(a).price,y=offers(b).price;
@@ -163,7 +186,7 @@
   const panel=el("dialog",null,"product-compare-dialog");panel.id="product-compare-dialog";panel.setAttribute("aria-labelledby","product-compare-title");
   const header=el("div",null,"pc-header"), heading=el("h2","Compare products");heading.id="product-compare-title";
   const close=el("button","Close","button secondary");close.type="button";close.onclick=()=>panel.close();header.append(heading,close);
-  const explanation=el("p","Compare different models of the same product type. Prices are nationwide listed prices, not guaranteed quotes. Missing specifications are shown as —.");
+  const explanation=el("p","Compare models of the same product type. Prices are nationwide listed prices, not guaranteed quotes. — means not listed, not that a feature is absent.");
   const status=el("p",null,"pc-status");status.setAttribute("role","status");
   const picked=el("div",null,"pc-picked"), tableWrap=el("div",null,"pc-table-wrap"), searchLabel=el("label","Find a similar product"), search=el("input");
   search.type="search";search.placeholder="Brand or model";search.id="pc-search";searchLabel.htmlFor=search.id;
@@ -211,7 +234,13 @@
         th.append(a);tr.append(th);}thead.append(tr);table.append(thead);
       table.style.minWidth=(130+selected.length*175)+"px";
       const body=el("tbody");
-      for(const row of rows(selected)){if(differences.checked&&!row.values.includes("—")&&new Set(row.values.map(clean)).size===1)continue;const r=el("tr"),label=el("th",row.label);label.scope="row";r.append(label);row.values.forEach(v=>r.append(el("td",v)));body.append(r);}
+      let section="";
+      for(const row of rows(selected)){
+        if(differences.checked&&new Set(row.values.map(clean)).size===1)continue;
+        if(section!==row.section){section=row.section;const group=el("tr",null,"pc-group"),label=el("th",section);label.colSpan=selected.length+1;group.append(label);body.append(group);}
+        const r=el("tr"),label=el("th",row.label);label.scope="row";r.append(label);
+        row.values.forEach(v=>r.append(el("td",v,v==="—"?"pc-missing":null)));body.append(r);
+      }
       table.append(body);tableWrap.append(table);
     }
     renderCandidates();

@@ -27,7 +27,7 @@ test('explicit specs only: no refresh rate guess, normalize fields and mark unkn
   assert.deepEqual(row('Screen size'),['65 inch','65 inch','65 inch']);
   assert.deepEqual(row('Display type'),['QD-Mini LED','QD-Mini LED','QNED']);
   assert.deepEqual(row('Operating system'),['Google TV','Google TV','webOS24']);
-  assert.equal(row('Refresh rate'),undefined);
+  assert.deepEqual(row('Refresh rate'),['—','—','—']);
   assert.deepEqual(row('Lowest listed price'),['KES 123,900','KES 140,000','KES 127,000']);
   const withRate={...a,attributes:{refreshRate:'144 Hz',boostedMode:'240 Hz'}};
   const combined=rows([withRate,b]);
@@ -60,4 +60,49 @@ test("similarity favors same size and display without using a quality ranking",(
   const smaller={...a,description:"32-inch TCL 4K QD-Mini LED Google TV",offers:[]};
   assert.ok(similarity(a,b)>similarity(a,smaller));
   assert.ok(similarity(a,c)>similarity(a,smaller));
+});
+
+test("category templates retain useful missing rows and never mix unrelated fields",()=>{
+  const micro={title:"VON VMS-206DGK Digital Solo Microwave Oven - 20L Sand Black",description:"Solo Microwave Capacity: 20 Litres Power Output: 700W; Power Input: 1100W Digital Control 6 Power Levels 6 Auto-cook menus Defrost: by time or weight"};
+  const other={title:"Ramtons 20 LITERS DIGITAL MICROWAVE WHITE",description:"Capacity: 20 Liters Microwave power output: 700W 11 microwave power levels 99 minutes digital timer"};
+  const result=rows([micro,other]);const row=k=>result.find(x=>x.label===k)?.values;
+  assert.deepEqual(row("Capacity"),["20 L","20 L"]);
+  assert.deepEqual(row("Microwave output"),["700 W","700 W"]);
+  assert.deepEqual(row("Input power"),["1100 W","—"]);
+  assert.deepEqual(row("Power levels"),["6","11"]);
+  assert.deepEqual(row("Child lock"),["—","—"]);
+  assert.equal(row("Screen size"),undefined);
+  assert.equal(result.find(x=>x.label==="Microwave output").section,"Cooking");
+});
+test("classification uses the main product rather than accessory or extra functionality",()=>{
+  const cases=[
+    ["VON VXC1006TNL Tilt TV Cart, 50 - 98 inch","TV stands"],
+    ["VON 287L Vertical Cooler", "Display coolers"],
+    ["Von 12/8Kg Front Load Washer & Dryer 1400RPM","Washer dryers"],
+    ["Von 10Kg Front Load Dryer, Heat Pump","Tumble dryers"],
+    ["Armco ABK-18/24AC 18000/24000 BTU air conditioner wall bracket",null],
+    ["VON VAC-183RSTMK 18,000 BTU High Wall Split AC", "Air conditioners"],
+    ["1.5 litres jug for RM/391",null],
+    ["Smart Bottom Loading Water Dispenser with Ice Maker","Water dispensers"],
+    ["VON VBDF6131X Telescopic Concealed Hood, 60cm","Cooker hoods"],
+    ["RAMTONS BLENDER+MILL+CHOPPER 1.5 LITERS","Blenders"],
+    ["Epson EB W51 Projector","Projectors"],
+    ["Mika 60cm 73L built-in oven with air fry","Ovens"],
+    ["Kitchen Starter Bundle",null]
+  ];for(const [title,expected] of cases)assert.equal(family({title}),expected,title);
+});
+test("separate washer dryer capacities, no made-up zero or conflated wattage",()=>{
+  const washer={title:"Von 12/8Kg Front Load Washer & Dryer 1400RPM, Direct Drive Motor",description:"12/8Kg Dryer with 1400RPM Direct Drive Motor"};
+  const values=specs(washer);assert.equal(values.get("wash capacity").value,"12 kg");assert.equal(values.get("dry capacity").value,"8 kg");
+  assert.equal(values.get("spin speed").value,"1400 rpm");
+  assert.equal(specs({title:"Wine chiller 63 bottles",description:"10 W Interior lamp"}).get("power"),undefined);
+  assert.equal(specs({title:"Microwave 20L",description:"30L capacity"}).get("capacity"),undefined);
+});
+test("all supported current product families have independent schema and grouped row coverage",()=>{
+  const {types,schema}=createRequire(import.meta.url)("../scripts/storefront/comparison-templates.js");
+  assert.ok(Object.keys(types).length>=50);
+  for(const [type,sections] of Object.entries(types)){
+    assert.ok(sections.length>0,type);
+    assert.ok(schema(type).flatMap(s=>s.fields).length>=8,type);
+  }
 });
